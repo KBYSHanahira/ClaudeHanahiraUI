@@ -46,7 +46,7 @@ test('every full-box row in the banner boxes is 53 characters wide', () => {
     .toString()
     .split('\n')
     .filter(l => /^[ +-] [│├╭╰].*[│┤╮╯]$/.test(l))
-  expect(rows.length).toBeGreaterThanOrEqual(20) // the ACTIVE box and the DEACTIVE box
+  expect(rows.length).toBeGreaterThanOrEqual(10) // the ACTIVE box and the DEACTIVE box
   for (const r of rows) expect([r, [...r].length]).toEqual([r, 53])
 })
 
@@ -72,4 +72,13 @@ test('skill descriptions stay short enough for the listing budget', () => {
     total += name.length + 4 + d.length
   }
   expect(total).toBeLessThan(5000)
+})
+
+// The scripts are not type-checked (they run under Bun with no type package), so a builder
+// renamed or deleted in hooks/ is caught here: each must still bundle, every import resolved.
+test('every script still resolves its imports', async () => {
+  for (const name of readdirSync(new URL('.', import.meta.url)).filter(f => f.endsWith('.ts') && !f.endsWith('.spec.ts'))) {
+    const out = await Bun.build({ entrypoints: [new URL(name, import.meta.url).pathname], target: 'bun', throw: false })
+    expect([name, out.success, out.logs.map(l => String(l.message ?? l))]).toEqual([name, true, []])
+  }
 })

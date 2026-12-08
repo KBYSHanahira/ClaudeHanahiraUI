@@ -7,6 +7,7 @@ A look-up for work that leans on the session's own equipment: MCP servers and co
 - **Connected servers and connectors** show up as tools, often with a server prefix. Their own instructions, when the session shows them, are how they want to be used.
 - **Tools listed by name only** have to be loaded before they can be called. Search for them by what they do (`slack send`, `database query`) and load everything the task will need in one go.
 - **The machine's own tools**: `gh`, `git`, `psql`, `docker`, `curl`. Check one exists before building a plan on it.
+- **A server to build, add or fix**, rather than use: the `hanahira-claude-ui-mcp` companion.
 - **Nothing fits**: say in a line which kind of connector would do it, and offer the next best route. Do not imitate a tool by guessing at its results.
 
 ## 2. Pick the most direct tool

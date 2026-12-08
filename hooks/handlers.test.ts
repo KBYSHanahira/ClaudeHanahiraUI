@@ -2,7 +2,7 @@
 // here: whatever the engine or a tool hands over, the user's action goes through and its result
 // comes back unchanged (the band's own failure is the band's alone).
 import { describe, expect, test } from 'claude-code/testing'
-import { register } from './register'
+import { noteMode, pressLevel, register, runJob, saveDefault } from './register'
 import { accentFor, prettyModel } from './agents'
 
 type Handler = (...a: any[]) => any
@@ -127,6 +127,236 @@ describe('handlers against kept state', () => {
   const drain = async (gen: AsyncGenerator<unknown, unknown>) => { let s = await gen.next(); while (!s.done) s = await gen.next(); return s.value }
   // The kept state is this block's alone: no other test file may find it set.
   const done = () => void ((globalThis as { __bandState?: unknown }).__bandState = undefined)
+
+  test('a compaction keeps the mode: told to the summarizer, noted after the summary, read back by the band', async () => {
+    state.clear()
+    const $ = live()
+    const compact = one('session.compact')
+    const summary = { role: 'user', text: 'Summary: ...', toolUses: [], handle: 'h1' }
+    let told: { instructions?: string } = {}
+    const core = async (e: { instructions?: string }) => ((told = e), { messages: [summary] })
+    // OFF: nothing changes on the way down or up.
+    expect(await compact($, { trigger: 'manual', messages: [] }, core)).toEqual({ messages: [summary] })
+    expect(told.instructions).toBeUndefined()
+    // ON: the summarizer is told, and the note follows the summary, once.
+    state.set('skill', { on: true, loaded: ['core', 'data'] })
+    const out = await compact($, { trigger: 'auto', instructions: 'keep the plan', messages: [] }, core)
+    expect(told.instructions).toContain('keep the plan')
+    expect(told.instructions).toContain('mode is ON')
+    expect(out.messages).toHaveLength(2)
+    expect(out.messages[1].text).toContain('hanahira-claude-ui-data')
+    // A subagent's compaction passes through untouched.
+    told = {}
+    expect(await compact($, { trigger: 'auto', agentId: 'a1', messages: [] }, core)).toEqual({ messages: [summary] })
+    expect(told.instructions).toBeUndefined()
+    // A precompute is told the same, so its summary can be used later, but gets no note.
+    told = {}
+    expect(await compact($, { trigger: 'precompute', messages: [] }, core)).toEqual({ messages: [summary] })
+    expect(told.instructions).toContain('mode is ON')
+    // A note already in the result (from an earlier compaction) is not doubled.
+    const again = await compact($, { trigger: 'manual', messages: [] }, async () => ({ messages: [summary, { ...out.messages[1], handle: 'h2' }] }))
+    expect(again.messages).toHaveLength(2)
+    // The band reads the transcript after the compaction: still ON, the parts kept.
+    state.set('skill', { on: false, loaded: [] })
+    const after = engine({ ...live(), session: { ...live().session, messages: async () => out.messages } })
+    await one('session.start')(after, {}, async () => 's')
+    expect(state.get('skill')).toEqual({ on: true, loaded: ['core', 'data'] })
+    done()
+  })
+
+  test('a compaction whose hook another plugin skipped: the mode holds, and the next prompt adds the note once', async () => {
+    state.clear()
+    const head = 'This session is being continued from a previous conversation that ran out of context. The user typed "/Hanahira Claude UI off" earlier.'
+    const summary = (uuid: string) => ({ role: 'user', text: `${head} (${uuid})`, toolUses: [] })
+    const appended: unknown[] = []
+    const withRows = (rows: unknown[]) => {
+      const $ = live()
+      return engine({ ...$, session: { ...$.session, messages: async () => rows, append: async (a: unknown) => void appended.push(a) } })
+    }
+    state.set('skill', { on: true, loaded: ['core', 'mcp'] })
+    // An append that fails is tried again on the next prompt.
+    const failing = engine({ ...live(), session: { ...live().session, messages: async () => [summary('u0')], append: async () => { throw new Error('busy') } } })
+    await one('prompt.submit')(failing, { text: 'first' }, async () => 'ok')
+    await one('prompt.submit')(withRows([summary('u0')]), { text: 'second' }, async () => 'ok')
+    expect(appended).toHaveLength(1)
+    appended.length = 0
+    // Rows before the summary are history it replaced: an old "off" there switches nothing.
+    await one('session.start')(withRows([{ role: 'user', text: '/Hanahira Claude UI off', toolUses: [] }, summary('u9')]), {}, async () => 's')
+    expect(state.get('skill')).toEqual({ on: true, loaded: ['core', 'mcp'] })
+    // The band reads the compacted history: no switch is left in it, and the quoted "off" switches nothing.
+    await one('session.start')(withRows([summary('u1'), { role: 'user', text: 'next', toolUses: [] }]), {}, async () => 's')
+    expect(state.get('skill')).toEqual({ on: true, loaded: ['core', 'mcp'] })
+    // The person's next prompt: the note goes in after the summary, once.
+    const submit = one('prompt.submit')
+    const $ = withRows([summary('u1')])
+    expect(await submit($, { text: 'test the mcp skill' }, async () => 'ok')).toBe('ok')
+    expect(appended).toHaveLength(1)
+    const text = (appended[0] as { message: { content: { text: string }[] } }).message.content[0]!.text
+    expect(noteMode(text)).toEqual({ on: true, loaded: ['core', 'mcp'] })
+    await submit($, { text: 'and again' }, async () => 'ok')
+    expect(appended).toHaveLength(1)
+    // Read back inside a reminder under the plugin's line, it still counts as the note.
+    expect(noteMode(`<system-reminder>\nhanahira-claude-ui-ssh:\n${text}\n</system-reminder>`)).toEqual({ on: true, loaded: ['core', 'mcp'] })
+    // A summary the hook already noted gets no second note; nor does one while the mode is OFF.
+    await submit(withRows([summary('u2'), { role: 'user', text, toolUses: [] }]), { text: 'go' }, async () => 'ok')
+    state.set('skill', { on: false, loaded: [] })
+    await submit(withRows([summary('u3')]), { text: 'go' }, async () => 'ok')
+    expect(appended).toHaveLength(1)
+    done()
+  })
+
+  test('a main turn ending puts this session on the Board, named by its first plain prompt', async () => {
+    state.clear()
+    const store = new Map<string, unknown>()
+    const make = () => {
+      const $ = live()
+      return engine({ ...$, session: { ...($.session as object), id: async () => 'sess-1' }, store: { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => void store.set(k, v), keys: async () => [...store.keys()], delete: async (k: string) => void store.delete(k) }, ui: { log() {}, toast() {} } })
+    }
+    await one('prompt.submit')(make(), { text: '/Hanahira Claude UI ultra' }, async () => 'ok')
+    await one('prompt.submit')(make(), { text: 'fix   the\nlogin bug' }, async () => 'ok')
+    await one('prompt.submit')(make(), { text: 'and the logout' }, async () => 'ok')
+    await one('turn.complete')(make(), { durationMs: 2000 }, async () => 'ok')
+    await one('turn.complete')(make(), { durationMs: 2000 }, async () => 'ok')
+    expect([...store.keys()]).toEqual(['board:sess-1'])
+    expect(store.get('board:sess-1')).toMatchObject({ id: 'sess-1', task: 'fix the login bug', turns: 2 })
+    // Past 100 sessions the oldest goes; the session just written stays.
+    for (let i = 0; i < 100; i++) store.set(`board:old-${i}`, { id: `old-${i}`, lastAt: i + 1 })
+    await one('turn.complete')(make(), { durationMs: 2000 }, async () => 'ok')
+    expect([...store.keys()].filter(k => k.startsWith('board:'))).toHaveLength(100)
+    expect(store.has('board:old-0')).toBe(false)
+    expect(store.has('board:sess-1')).toBe(true)
+    // The list an earlier version kept moves to one key a session and goes; a row already moved wins.
+    store.clear()
+    store.set('board', [{ id: 'sess-1', lastAt: 5, turns: 7, task: 'older' }, { id: 'gone', lastAt: 3, turns: 2 }])
+    await one('turn.complete')(make(), { durationMs: 2000 }, async () => 'ok')
+    expect(store.has('board')).toBe(false)
+    expect(store.get('board:gone')).toMatchObject({ id: 'gone', turns: 2 })
+    expect(store.get('board:sess-1')).toMatchObject({ turns: 8 })
+    done()
+  })
+
+  test('Review and Audit send the job as the person, and the mode reads ON from it', async () => {
+    state.clear()
+    const sent: unknown[] = []
+    const make = (rows: unknown[] = []) => {
+      const $ = live()
+      return engine({ ...$, session: { ...$.session, messages: async () => rows }, command: { run: async (a: unknown) => void sent.push(a) }, ui: { log() {}, toast() {} } })
+    }
+    for (const job of ['review', 'audit'] as const) await runJob(make() as never, job)
+    expect(sent).toEqual(['review', 'audit'].map(j => ({ command: 'band:hanahira-claude-ui', args: j })))
+    state.set('skill', { on: false, loaded: [] })
+    await one('turn.complete')(make([{ role: 'user', text: '<command-name>/band:hanahira-claude-ui</command-name>\n<command-args>review</command-args>', toolUses: [] }]), {}, async () => 'ok')
+    expect((state.get('skill') as { on: boolean }).on).toBe(true)
+  })
+
+  test('a press holds until its own row: an older press of that level, a cancelled queue and a typed switch', async () => {
+    state.clear()
+    const store = new Map<string, unknown>()
+    const make = (rows: unknown[] = []) => {
+      const $ = live()
+      return engine({ ...$, session: { ...($.session as object), messages: async () => rows }, store: { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => void store.set(k, v) }, command: { run: async () => ({}) }, ui: { log() {}, toast() {} } })
+    }
+    const row = (args: string) => ({ role: 'user', text: `<command-name>/band:hanahira-claude-ui</command-name>\n<command-args>${args}</command-args>`, toolUses: [] })
+    const end = (rows: unknown[]) => one('turn.complete')(make(rows), {}, async () => 'ok')
+    const level = () => state.get('skill') as { on: boolean; level?: string }
+    // FULL long ago, then off: a new FULL press waiting in the queue is not that old row.
+    const history = [row('on'), row('off')]
+    await pressLevel(make(history) as never, 'full')
+    await end(history)
+    expect(level()).toMatchObject({ on: true, level: 'full' })
+    await end([...history, row('on')])
+    expect(level()).toMatchObject({ on: true, level: 'full' })
+    // Its row read, the press holds nothing: a later off in the transcript is read as off.
+    await end([...history, row('on'), row('off')])
+    expect(level().on).toBe(false)
+    // A press whose command was taken off the queue stops holding after two turns.
+    await pressLevel(make([]) as never, 'ultra')
+    await end([])
+    await end([])
+    expect(level()).toMatchObject({ on: true, level: 'ultra' })
+    await end([])
+    expect(level().on).toBe(false)
+    // A switch the person types wins over a press still waiting.
+    await pressLevel(make([]) as never, 'lite')
+    await one('prompt.submit')(make([]), { text: 'Hanahira Claude UI off' }, async () => 'ok')
+    await end([{ role: 'user', text: 'Hanahira Claude UI off', toolUses: [] }])
+    expect(level().on).toBe(false)
+    done()
+  })
+
+  test('the saved level waits past another command for the first real prompt', async () => {
+    state.clear()
+    const store = new Map<string, unknown>([['defaultLevel', 'lite']])
+    const make = () => {
+      const $ = live()
+      return engine({ ...$, store: { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => void store.set(k, v) }, ui: { log() {}, toast() {} } })
+    }
+    await one('session.start')(make(), {}, async () => 's')
+    let seen: { context?: string[] } = {}
+    await one('prompt.submit')(make(), { text: '/model' }, async (e: { context?: string[] }) => ((seen = e), 'ok'))
+    expect(seen.context).toBeUndefined()
+    await one('prompt.submit')(make(), { text: 'fix the bug' }, async (e: { context?: string[] }) => ((seen = e), 'ok'))
+    expect(seen.context?.[0]).toContain('ON at the lite level')
+    done()
+  })
+
+  test('the level buttons: a press sets the level and says it as the person; Save makes new chats start there', async () => {
+    state.clear()
+    const store = new Map<string, unknown>()
+    const sent: unknown[] = []
+    const toasts: string[] = []
+    const make = (rows: unknown[] = []) => {
+      const $ = live()
+      return engine({
+        ...$,
+        session: { ...$.session, messages: async () => rows },
+        store: { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => void store.set(k, v) },
+        command: { run: async (a: unknown) => void sent.push(a) },
+        ui: { log() {}, toast: (t: string) => void toasts.push(t) },
+      })
+    }
+    await pressLevel(make() as never, 'lite')
+    expect(state.get('skill')).toEqual({ on: true, loaded: [], level: 'lite' })
+    expect(sent).toEqual([{ command: 'band:hanahira-claude-ui', args: 'lite' }])
+    await pressLevel(make() as never, 'full')
+    expect((sent[1] as { args: string }).args).toBe('on')
+    // A skill loading later keeps the level picked.
+    await one('tool.call:{"tool":"Skill"}')(make(), { tool: 'Skill', skill: 'hanahira-claude-ui-data' }, async () => 'ok')
+    expect(state.get('skill')).toEqual({ on: true, loaded: ['data'], level: 'full' })
+    await pressLevel(make() as never, 'ultra')
+    await saveDefault(make() as never)
+    expect(store.get('defaultLevel')).toBe('ultra')
+    expect(toasts.at(-1)).toContain('ULTRA')
+    // The pressed command is read back from the transcript: nothing is held any more.
+    await one('turn.complete')(make([{ role: 'user', text: '<command-name>/band:hanahira-claude-ui</command-name>\n<command-args>ultra</command-args>', toolUses: [] }]), {}, async () => 'ok')
+    // A new chat (no rows) starts at the saved level; its first prompt tells Claude, once.
+    state.set('skill', { on: false, loaded: [] })
+    await one('session.start')(make([]), {}, async () => 's')
+    expect(state.get('skill')).toEqual({ on: true, loaded: [], level: 'ultra' })
+    let seen: { context?: string[] } = {}
+    await one('prompt.submit')(make([]), { text: 'fix the login bug' }, async (e: { context?: string[] }) => ((seen = e), 'ok'))
+    expect(seen.context?.[0]).toContain('ON at the ultra level')
+    await one('prompt.submit')(make([]), { text: 'and the logout' }, async (e: { context?: string[] }) => ((seen = e), 'ok'))
+    expect(seen.context).toBeUndefined()
+    // A chat with rows already (a resume, a reload) is not switched by the default.
+    state.set('skill', { on: false, loaded: [] })
+    await one('session.start')(make([{ role: 'user', text: 'hi', toolUses: [] }]), {}, async () => 's')
+    expect(state.get('skill')).toEqual({ on: false, loaded: [] })
+    // OFF: the mode off, said as the person's command.
+    await pressLevel(make() as never, 'off')
+    expect((sent.at(-1) as { args: string }).args).toBe('off')
+    // Pressed mid-turn: the turn's end reads a transcript without the press, and the press holds.
+    const older = [{ role: 'user', text: 'Hanahira Claude UI ultra', toolUses: [] }]
+    await one('turn.complete')(make(older), {}, async () => 'ok')
+    expect(state.get('skill')).toEqual({ on: false, loaded: [] })
+    await pressLevel(make() as never, 'lite')
+    await one('turn.complete')(make(older), {}, async () => 'ok')
+    expect((state.get('skill') as { level?: string }).level).toBe('lite')
+    // Once its row is read back, the transcript decides again.
+    await one('turn.complete')(make([...older, { role: 'user', text: '/Hanahira Claude UI lite', toolUses: [] }]), {}, async () => 'ok')
+    expect((state.get('skill') as { level?: string }).level).toBe('lite')
+    done()
+  })
 
   test('a response is counted: tokens, model, speed and the usage reading', async () => {
     state.clear()

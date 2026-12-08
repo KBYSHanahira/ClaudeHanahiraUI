@@ -1,41 +1,29 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Agent, Info, Outcome, Skill, Stats, Tokens, Usage } from '../types'
+import type { Agent, Info, Level, Outcome, Skill, Stats, Tokens, Usage } from '../types'
 import { agentChipParts, agentSpec, agentStats, kindLabel, prettyModel, settledStatus, shellFates, shellSeen, taskNotice, visibleAgents } from './agents'
 import {
   HUE,
   INK,
-  PILL,
-  badgeSvg,
   base,
-  cardSvg,
   clip,
-  countSvg,
   fmtClock,
   fmtCost,
   fmtElapsed,
   fmtReset,
   fmtSpeed,
   fmtTokens,
-  glideHolder,
-  glideStyle,
-  pillSvg,
-  ROW,
   liveSpeed,
-  speedScale,
-  tickerSvg,
-  type Since,
+  steadySpeed,
   themed,
   tokensPerSec,
-  MOTION,
 } from './chat'
 export { clip }
-import { SEAM, TELEMETRY, branchChipSvg, hudCellParts, hudCellSvg, hudChipSvg, hudContextParts, hudContextSvg, slabSvg, stripeSvg, telemetrySvg } from './hud'
-import type { HudBar } from './hud'
-import { iconGroup, iconSvg } from './icons'
+import { BOARD_MAX, boardRows, fmtWhen, nextRow } from './board'
+import { BOARD_W, HEAT_H, METRICS, METRIC_LABEL, RANGES, type Metric, type Range, activity, areaSvg, boardView, fmtMetric, fmtSpan, heatSvg, kpiSvg, projectColors } from './boardview'
+import { HUD_CHIP, TELEMETRY, detailColSvg, hudChipSvg, slabSvg, telemetrySvg } from './hud'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from './version'
-import type { IconName } from './icons'
 
 const remember = <V,>(m: Map<string, V>, k: string, v: V) => {
   m.set(k, v)
@@ -64,9 +52,6 @@ const tokens = atom({ plugin: 'hanahira-claude-ui', key: 'tokens' } as const, NO
 const EMPTY: Stats = { tools: 0, byTool: {}, files: [], last: null }
 const NO_USAGE: Usage = { usd: null, percent: null, tokens: null, window: null, limits: [] }
 
-// `tone`: the tile is a state (`short`, in this colour), read under the value when stacked.
-// `spark`: the state tile's motion, drawn in the surface's frame while Claude works (not set today).
-type Tile = { key: string; icon: IconName; percent: number | null; big: string; caption: string; sub?: string; short: string; detail?: string; color?: string; calm?: boolean; tone?: string; spark?: { pulse?: boolean; enterFrom?: string }; toggle?: { on: boolean; enter?: number | null; motion?: boolean }; reel?: Since<string> | null; from?: Since<number> | null; name?: string; bars?: HudBar[] }
 // Output speed of the latest main-thread response, and the best seen: the ring fills against it.
 const speed = atom({ plugin: 'hanahira-claude-ui', key: 'speed' } as const, { tps: null as number | null, peak: 0 })
 // How often the live speed is taken while a response streams, in ms. It is not drawn then: the
@@ -146,19 +131,48 @@ const askScoped = async ($: EngineInterface) => {
 export const sameLimits = (a: Usage['limits'], b: Usage['limits']) =>
   Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((l, i) => l?.kind === b[i]?.kind && l?.percentUsed === b[i]?.percentUsed && l?.resetsAt === b[i]?.resetsAt)
 
+// The compaction window (`rawMaxTokens` of a summary breakdown, counted locally). The person can
+// change it mid-session (/autocompact, /config) and the plain usage call does not carry it, so it is
+// asked for at most every COMPACT_MS, and at once (`force`) after a turn or a change of setting.
+let compactWindow: number | null = null
+let compactAskedAt = -Infinity
+const COMPACT_MS = 10_000
+/** Reads the compaction window again; true when it changed. */
+export const learnCompact = async ($: EngineInterface, force = false) => {
+  const now = await $.clock.now()
+  if (!force && now - compactAskedAt < COMPACT_MS) return false
+  compactAskedAt = now
+  const raw = (await $.session.usage({ breakdown: 'summary' }).catch(() => null))?.context?.breakdown?.rawMaxTokens
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0 || raw === compactWindow) return false
+  compactWindow = raw
+  return true
+}
+/** After a change of setting: the window read again, and the band's figures with it. */
+const relearnCompact = async ($: EngineInterface) => {
+  if (!(await learnCompact($, true))) return
+  const fresh = await $.session.usage().catch(() => null)
+  if (fresh) await update($, usage, () => toUsage(fresh))
+}
+
 /**
  * The engine's usage answer as the band keeps it. Any field can be missing (an older engine, a
  * session not bound yet): a missing figure is null and draws as a dash, never a throw or "NaN".
  */
-export const toUsage = (f: unknown): Usage => {
+export const toUsage = (f: unknown, compact: number | null = compactWindow): Usage => {
   const u = (f && typeof f === 'object' ? f : {}) as { cost?: { usd?: unknown } | null; context?: { percent?: unknown; tokens?: unknown; window?: unknown } | null; rateLimits?: unknown }
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
   const rows = Array.isArray(u.rateLimits) ? (u.rateLimits as { kind?: unknown; percentUsed?: unknown; resetsAt?: unknown }[]) : []
+  // The window the app measures against is the compaction window when one is set below the
+  // model's (a person's auto-compact setting): 225k of 400k reads 56%, not 23% of 1M.
+  const model = num(u.context?.window)
+  const tokens = num(u.context?.tokens)
+  const window = compact !== null && compact > 0 && model !== null && compact < model ? compact : model
+  const percent = window !== model && tokens !== null && window ? Math.round((tokens / window) * 100) : num(u.context?.percent)
   return {
     usd: num(u.cost?.usd),
-    percent: num(u.context?.percent),
-    tokens: num(u.context?.tokens),
-    window: num(u.context?.window),
+    percent,
+    tokens,
+    window,
     limits: rows
       .filter(l => !!l && typeof l.kind === 'string' && num(l.percentUsed) !== null)
       .map(l => ({ kind: l.kind as string, percentUsed: l.percentUsed as number, ...(typeof l.resetsAt === 'string' ? { resetsAt: l.resetsAt } : {}) })),
@@ -172,6 +186,7 @@ export const toUsage = (f: unknown): Usage => {
  * their own pace.
  */
 const refreshUsage = async ($: EngineInterface) => {
+  await learnCompact($)
   const fresh = await $.session.usage().catch(() => null)
   if (!fresh) return
   const next = toUsage(fresh)
@@ -193,12 +208,20 @@ const agents = atom({ plugin: 'hanahira-claude-ui', key: 'agents' } as const, []
 const skill = atom({ plugin: 'hanahira-claude-ui', key: 'skill' } as const, { on: false, loaded: [] } as Skill)
 // How the latest main turn ended; none before the first one ends, and none while one runs.
 const outcome = atom({ plugin: 'hanahira-claude-ui', key: 'outcome' } as const, null as Outcome | null)
-const SKILL_ON = HUE.signal // FOUNDRY's signal orange: the mode is awake
-const SKILL_OFF = INK.detail // asleep: quiet grey, nothing is wrong
 export const asSkill = (v: unknown): Skill => {
   const s = v as Partial<Skill> | null | undefined
   const loaded = Array.isArray(s?.loaded) ? s.loaded.filter((x): x is string => typeof x === 'string') : []
-  return { on: s?.on === true, loaded }
+  const level = asLevel(s?.level)
+  return level ? { on: s?.on === true, loaded, level } : { on: s?.on === true, loaded }
+}
+/** A level as stored, or undefined for anything else. */
+export const asLevel = (v: unknown): Level | undefined => (v === 'lite' || v === 'full' || v === 'ultra' ? v : undefined)
+/** The level a command's words name: `lite`, `ultra`, `full` for a bare or plain `on`; null for none (`review`, ...). */
+export const levelOf = (args: string): Level | null => {
+  const a = args.trim().replace(/^["'`]+/, '').toLowerCase()
+  if (/^lite\b/.test(a)) return 'lite'
+  if (/^ultra\b/.test(a)) return 'ultra'
+  return a === '' || /^(?:on|full)\b/.test(a) ? 'full' : null
 }
 /** Which part of Hanahira Claude UI a skill is ('core', 'design', ...), or null for any other skill. */
 export const hanahiraPart = (name: string): string | null => {
@@ -224,7 +247,9 @@ const END_TH = '(?![฀-๿])(?![^.!\\n]*\\?)'
 // `turn on …?` is still a request; `how do I use …?` is a question.
 const SWITCH_ON = new RegExp(
   [
-    `${NAME}[\\s:]+(?:v\\d+\\s+)?(?:on|ultra)${WORD}${ASKED}`,
+    `${NAME}[\\s:]+(?:v\\d+\\s+)?(?:on|lite|full|ultra)${WORD}${ASKED}`,
+    // A job as the command itself (the band's Review, Audit): it switches the mode on too.
+    `^\\s*\\/${NAME}\\s+(?:review|audit)${WORD}`,
     `${NOT}\\bturn\\s+on\\s+(?:the\\s+)?${NAME}\\b${WORD}`,
     `${NOT}\\buse\\s+(?:the\\s+)?${NAME}\\b(?!\\s+(?:repo|plugin|skills?|code|band|mod)\\b)${WORD}${ASKED}`,
     `${NOT_TH}เปิด\\s*(?:โหมด\\s*)?${NAME}`,
@@ -247,7 +272,7 @@ const SWITCH_OFF = new RegExp(
  * unless its argument is `off`. The engine names the command (`{ name, args }`, newer engines);
  * else the text does, typed (`/name args`) or as the engine wraps it (`<command-name>`).
  */
-export const skillCommand = (text: string, command?: unknown): { part: string; on: boolean; status?: boolean } | null => {
+export const skillCommand = (text: string, command?: unknown): { part: string; on: boolean; status?: boolean; level?: Level } | null => {
   const c = command as { name?: unknown; args?: unknown } | null | undefined
   const typed =
     /^\s*\/(\S+)(?:\s+(.*))?$/s.exec(text) ??
@@ -259,7 +284,10 @@ export const skillCommand = (text: string, command?: unknown): { part: string; o
   // `status` asks and switches nothing; `off` (or ปิด) switches off; a bare command is `on`.
   const a = args.trim().replace(/^["'`]+/, '')
   if (/^status\b/i.test(a)) return { part, on: true, status: true }
-  return { part, on: !/^(?:off\b|ปิด)/i.test(a) }
+  const on = !/^(?:off\b|ปิด)/i.test(a)
+  // Only the core's own command picks the level; a companion's names its part alone.
+  const level = on && part === 'core' ? levelOf(a) : null
+  return level ? { part, on, level } : { part, on }
 }
 // A transcript row as `$.session.messages()` gives it, as far as the mode needs it.
 type ModeRow = { role: string; text?: string; toolUses?: readonly { tool: string; input: Record<string, unknown> }[]; toolResults?: readonly unknown[] }
@@ -276,7 +304,7 @@ export const modeFrom = (rows: readonly ModeRow[], seed: Skill = { on: false, lo
   // `held`: an `off` from before these rows still holds (the switch has left a full window).
   let off = held
   const load = (part: string) => {
-    if (!off) mode = { on: true, loaded: mode.loaded.includes(part) ? mode.loaded : [...mode.loaded, part] }
+    if (!off) mode = { ...mode, on: true, loaded: mode.loaded.includes(part) ? mode.loaded : [...mode.loaded, part] }
   }
   for (const r of rows) {
     if (!r || typeof r !== 'object') continue
@@ -287,6 +315,14 @@ export const modeFrom = (rows: readonly ModeRow[], seed: Skill = { on: false, lo
       }
       continue
     }
+    // The compaction summary quotes the person's old messages: none of it is a switch now.
+    if (isSummary(r)) continue
+    // The note a compaction left: the mode as it stood when the history was summarized.
+    const kept = typeof r.text === 'string' && !r.toolResults?.length ? noteMode(r.text) : null
+    if (kept) {
+      if (!off) mode = mode.level ? { ...kept, level: mode.level } : kept
+      continue
+    }
     const text = (typeof r.text === 'string' ? r.text : '').replace(NOT_TYPED, ' ')
     if (r.toolResults?.length || !text.trim()) continue
     const cmd = skillCommand(text)
@@ -295,11 +331,71 @@ export const modeFrom = (rows: readonly ModeRow[], seed: Skill = { on: false, lo
     const s = cmd ? (cmd.on ? 'on' : 'off') : modeSwitch(text)
     off = s === 'off'
     if (s === 'off') mode = { on: false, loaded: [] }
-    else if (cmd) load(cmd.part)
-    else if (s === 'on') mode = { ...mode, on: true }
+    else if (cmd) {
+      load(cmd.part)
+      if (cmd.level) mode = { ...mode, level: cmd.level }
+    } else if (s === 'on') {
+      const level = levelIn(text)
+      mode = level ? { ...mode, on: true, level } : { ...mode, on: true }
+    }
   }
   return mode
 }
+/** The level the person's own words name for the mode ("Hanahira Claude UI lite"), the last one; null for none. */
+export const levelIn = (text: string): Level | null => {
+  let last: string | null = null
+  for (const m of text.matchAll(new RegExp(`${NAME}[\\s:]+(?:v\\d+\\s+)?(lite|full|ultra|on)${WORD}`, 'gi'))) last = m[1]!.toLowerCase()
+  return last === null ? null : last === 'on' ? 'full' : (last as Level)
+}
+// A compaction replaces the history with a summary, and the switch and the skill loads go with
+// it: the mode would read OFF afterwards, to the model and to the band. While the mode is ON, a
+// note goes after the summary, saying it is ON and naming the parts to load again.
+const NOTE_TAG = 'hanahira-claude-ui-mode'
+const NOTE_RE = new RegExp(`<${NOTE_TAG} state="on" parts="([a-z, -]*)">`)
+/** The note kept after a compaction's summary while the mode is ON. */
+export const modeNote = (s: Skill): string => {
+  const parts = s.loaded.length ? s.loaded : ['core']
+  const names = parts.map(p => (p === 'core' ? 'hanahira-claude-ui' : `hanahira-claude-ui-${p}`))
+  return (
+    `<${NOTE_TAG} state="on" parts="${parts.join(', ')}">\n` +
+    'Hanahira Claude UI mode was ON when this conversation was compacted, and it stays ON: the summary above replaced the switch. ' +
+    `Before the next reply, load these skills again through the Skill tool, by the names the session lists (some installs prefix them): ${names.join(', ')}. ` +
+    'Then follow the mode as before, opening every reply with its banner line. Only the person switching it off ends it.\n' +
+    `</${NOTE_TAG}>`
+  )
+}
+/** The mode a compaction note records, or null for any other text. */
+export const noteMode = (text: string): Skill | null => {
+  const m = NOTE_RE.exec(text)
+  // Appended through `$.session.append`, it may read back inside a reminder under a line naming the plugin.
+  const head = text.trimStart().replace(/^<system-reminder>\s*(?:[^\n<]*\n)?\s*/, '')
+  if (!m || !head.startsWith(`<${NOTE_TAG}`)) return null
+  const loaded = m[1]!.split(',').map(x => x.trim()).filter(x => /^[a-z][a-z-]*$/.test(x))
+  return { on: true, loaded }
+}
+// The engine's compaction summary, a user row that opens the history after a compaction. An
+// organization's plugin may send `session.compact` on past this plugin's hook, so the summary
+// itself is how the mode tells a compaction happened.
+const SUMMARY_HEAD = 'This session is being continued from a previous conversation'
+export const isSummary = (r: ModeRow): boolean =>
+  r?.role === 'user' && typeof r.text === 'string' && !r.toolResults?.length && r.text.trimStart().startsWith(SUMMARY_HEAD)
+/**
+ * Where the newest compaction summary in `rows` stands and whether a mode note follows it:
+ * null when there is no summary.
+ */
+export const summaryNoted = (rows: readonly ModeRow[]): { at: number; noted: boolean } | null => {
+  let at = -1
+  for (let i = rows.length - 1; i >= 0; i--) if (isSummary(rows[i]!)) { at = i; break }
+  if (at < 0) return null
+  const noted = rows.slice(at + 1).some(r => r?.role === 'user' && typeof r.text === 'string' && noteMode(r.text) !== null)
+  return { at, noted }
+}
+/** What the summarizer is told while the mode is ON, after any instructions it already has. */
+export const compactInstructions = (given: string | undefined, s: Skill): string =>
+  [given?.trim(), `State in the summary that Hanahira Claude UI mode is ON (parts loaded: ${(s.loaded.length ? s.loaded : ['core']).join(', ')}).`]
+    .filter(Boolean)
+    .join('\n\n')
+
 /** The last switch in a prompt, or null; code and quoted lines are not the person's switch. */
 export const modeSwitch = (text: string): 'on' | 'off' | null => {
   // Another command's arguments (`/review Hanahira Claude UI off path`) are not a switch.
@@ -312,21 +408,7 @@ export const modeSwitch = (text: string): 'on' | 'off' | null => {
   const off = last(SWITCH_OFF)
   return on < 0 && off < 0 ? null : off > on ? 'off' : 'on'
 }
-// The widest each compact-band column has been, per layout: a column only ever widens, so a
-// value that gains or loses a digit while a turn runs never moves its neighbours.
-const colMax = new Map<string, number>()
-// The narrowest layout (its place in the band's list) taken while Claude works. A turn's loops
-// (the bar, the status chip, the agents' marks, the telemetry rail) start over whenever the grid
-// changes shape, so while a turn runs the band may step to a narrower layout but never back to a
-// wider one: a figure flickering at the edge of the room cannot flip it to and fro. The wider
-// layout comes back once the turn is over, when nothing loops.
-let layoutFloor = 0
 const efforts = new Map<string, string>()
-// A change plays once, in CSS inside its picture (see MOTION in chat.ts): rings, meters and the
-// speed needle glide (glideHolder). Figures change at once (see `reel` in the band's render).
-// Each holds where it came from while it plays, so a redraw then sends the same picture.
-// Held as long as the mascot's hop plays (twinkleMs), or its last frames are cut.
-const glides = glideHolder(MOTION.glideMs, MOTION.twinkleMs)
 
 const tick = atom({ plugin: 'hanahira-claude-ui', key: 'tick' } as const, 0)
 
@@ -335,17 +417,8 @@ const seconds = atom({ plugin: 'hanahira-claude-ui', key: 'seconds' } as const, 
 const info = atom({ plugin: 'hanahira-claude-ui', key: 'info' } as const, null)
 
 // Look and feel: edit these.
-// Ring size in px: also sets how close the two rows of tiles sit.
-const RING = 38
 
-// The px between two cards of the grid, drawn as an empty picture so it is exact (a Box gap is
-// in cells). With each card's own margin the cards sit 8px apart.
-const GRID_GAP = 4
-const blankArt = (width: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 1" width="${width}" height="1"><rect width="${width}" height="1" fill="none"/></svg>`
-const GAP_ART = blankArt(GRID_GAP)
 
-// Stat cards: least width in cells, so they do not shrink to their text.
-const CARD_MIN = 18
 
 const THEME = {
   // FOUNDRY: one signal orange on warm black (palette in chat.ts, look in hud.ts).
@@ -482,35 +555,6 @@ export const tone = (percent: number) => (percent >= 85 ? '#f2879a' : percent >=
 // A limit's colour says how near it is: calm fur, butter from 60%, rose from 85%.
 export const ringColor = (percent: number) => (percent >= 85 ? HUE.ember : percent >= 60 ? HUE.amber : THEME.warm)
 
-/** A donut gauge as SVG: a dim track and an arc from 12 o'clock, clockwise. */
-export const ringSvg = (percent: number, color: string, size: number, opts: { icon?: IconName; bigIcon?: boolean; from?: Since<number> | number | null } = {}) => {
-  // `bigIcon`, for a ring drawn small: a thinner ring and a larger icon, so the icon still
-  // reads as what it is at a text row's height.
-  const stroke = opts.bigIcon ? 3.5 : 5
-  const r = (44 - stroke) / 2
-  const c = 2 * Math.PI * r
-  const length = (p: number) => (Math.max(0, Math.min(100, p)) / 100) * c
-  const arc = length(percent)
-  // With `from`, the arc glides there from that reading (glideHolder), in CSS.
-  const dash = (p: number) => `${length(p).toFixed(2)} ${c.toFixed(2)}`
-  // A disc tinted the arc's colour fills the middle, and the icon fills the disc: big enough
-  // to read at a glance, so the gauge reads as one piece.
-  const disc = `<circle cx="22" cy="22" r="${opts.bigIcon ? 17 : 15}" fill="${color}" fill-opacity="0.13"/>`
-  const track = `${disc}<circle cx="22" cy="22" r="${r}" fill="none" stroke="#2e2a26" stroke-width="${stroke}"/>`
-  const fill =
-    arc > 0
-      ? `<circle cx="22" cy="22" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${dash(percent)}" transform="rotate(-90 22 22)" class="arc"/>` +
-        glideStyle('arc', 'stroke-dasharray', dash, opts.from, percent)
-      : ''
-  const iconPx = opts.bigIcon ? 25 : 20
-  const mark = opts.icon ? iconGroup(opts.icon, color, 22 - iconPx / 2, 22 - iconPx / 2, iconPx, opts.bigIcon ? 2.3 : 2.1) : ''
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="${size}" height="${size}">${track}${fill}${mark}</svg>`
-}
-
-/** One-cell ring for a surface that cannot draw SVG; no reading draws an empty ring, never a full one. */
-export const glyph = (percent: number) =>
-  !Number.isFinite(percent) || percent < 12.5 ? '○' : percent < 37.5 ? '◔' : percent < 62.5 ? '◑' : percent < 87.5 ? '◕' : '●'
-
 export const limitLabel = (kind: string): string => {
   // A model's own week standing alone (no all-models week beside it) is named, not shown as its key.
   const m = kind.startsWith('seven_day_') && kind.length > 10 ? kind.slice(10).replace(/_/g, ' ') : null
@@ -539,9 +583,6 @@ export const streamChars = (c: { kind: string; text?: unknown; json?: unknown })
 
 /** The share left of 100, from 0 to 100 whatever the engine reports. */
 const share = (percentUsed: number) => Math.min(100, Math.max(0, 100 - Math.round(percentUsed)))
-
-/** What is left of a rate limit, as a share. */
-export const limitLeft = (percentUsed: number) => (Number.isFinite(percentUsed) ? `${share(percentUsed)}% left` : '—')
 
 /** The limit's name on the compact band, where every character costs room on one line. */
 /** A weekly limit kept for one model alone (`seven_day_fable`): that model's name, else null. */
@@ -581,45 +622,7 @@ export const shortLimitLabel = (kind: string) =>
 
 const short = (tool: string) => tool.replace(/^mcp__.*__/, '')
 
-type PillSpec = { text: string; fg: string; bg: string; color?: string; running?: boolean; icon?: 'check' | 'cross' | 'ban'; minWidth?: number }
 
-const PILL_GLYPH = { check: '✓', cross: '✕', ban: '⊘' }
-
-/**
- * A status at the right of a row, in the row's own grammar: a tile tinted the state's colour
- * with its mark (a check, a cross, dots while running), then the word in that colour, as the
- * left side shows the kind's tile and verb. A bare figure (+12, −3) is the word alone. Held to a
- * width (`minWidth`), it stays a capsule. Without SVG, a tinted text block.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const pillEl = (els: { Text: any; Svg: any; Box?: any }, p: PillSpec) => {
-  const { Text, Svg, Box } = els
-  if (!Svg) {
-    const label = p.icon ? `${PILL_GLYPH[p.icon]} ${p.text}` : p.text
-    return <Text backgroundColor={p.bg} color={p.fg} bold>{` ${label} `}</Text>
-  }
-  if (p.minWidth !== undefined || !Box) {
-    const b = pillSvg(p.text, p.fg, p.bg, ROW.pill, p.running === true, p.icon, p.minWidth)
-    // An image, never a frame: a frame reloads (and blanks) whenever its picture changes.
-    return <Svg source={b.svg} alt={p.text} width={b.width} height={b.height} />
-  }
-  const color = p.color ?? p.fg
-  const mark = p.running ? 'dots' : p.icon
-  const word = p.text.charAt(0).toUpperCase() + p.text.slice(1)
-  return (
-    <Box gap={1} alignItems="center">
-      {mark ? <Svg source={badgeSvg(color, mark, ROW.tile, p.running === true)} alt={mark} width={ROW.tile} height={ROW.tile} /> : null}
-      <Text weight="semibold" color={color}>{word}</Text>
-    </Box>
-  )
-}
-
-/** A small icon where the surface draws SVG, else a plain glyph. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const iconEl = (els: { Text: any; Svg: any }, name: IconName, color: string, size: number, fallback: string) => {
-  const { Text, Svg } = els
-  return Svg ? <Svg source={themed(iconSvg(name, color, size))} alt={name} width={size} height={size} /> : <Text dimColor>{fallback}</Text>
-}
 
 // A second beat while an agent runs: it can outlive the turn that started it.
 let agentTicker: { cancel: () => void } | null = null
@@ -676,8 +679,8 @@ const CRUDE_RISK = /\bdown\b[\s\S]*(?:\s-\w*v|--volumes)|\bufw\b[\s\S]*\benable\
 // of the file, as the engine lets `$` be handed only to a function declared here.
 const loadPart = ($: EngineInterface, part: string) =>
   update($, skill, v => {
-    const { loaded } = asSkill(v)
-    return { on: true, loaded: loaded.includes(part) ? loaded : [...loaded, part] }
+    const now = asSkill(v)
+    return { ...now, on: true, loaded: now.loaded.includes(part) ? now.loaded : [...now.loaded, part] }
   })
 
 // The mode, read again from the transcript: it outlives a reload, and a skill load whose event
@@ -685,11 +688,231 @@ const loadPart = ($: EngineInterface, part: string) =>
 // The person's last switch was `off`: it holds until they write again, so a skill loading
 // (to say "off", or later) switches nothing back on.
 let switchedOff = false
-const reconcileMode = async ($: EngineInterface) => {
+const reconcileMode = async ($: EngineInterface, turnEnded = false) => {
   const rows = await $.session.messages().catch(() => null)
   // The engine hands over its newest 4096 rows: once the window is full, the switch may have left
   // it, so the mode kept so far is where the reading starts.
-  if (Array.isArray(rows)) await update($, skill, v => (rows.length >= 4096 ? modeFrom(rows as readonly ModeRow[], asSkill(v), switchedOff) : modeFrom(rows as readonly ModeRow[])))
+  // After a compaction the switch has left the history too: the mode kept so far is the start.
+  if (!Array.isArray(rows)) return
+  const all = rows as readonly ModeRow[]
+  // Only what follows the newest summary is read: anything before it is history the summary replaced.
+  const found = summaryNoted(all)
+  const after = found ? all.slice(found.at + 1) : all
+  await update($, skill, v => {
+    const now = asSkill(v)
+    const m = found || all.length >= 4096 || startedByDefault ? modeFrom(after, now, switchedOff) : modeFrom(after)
+    // A press whose command still waits for the session to be idle is in no row yet: it holds
+    // until its row is read back.
+    // Only rows written since the press count: an older press of the same level is history.
+    // A full window has shifted, so its newest rows stand in for them.
+    if (pendingPress) {
+      const to = pendingPress
+      const since = all.length >= 4096 ? all.slice(-PRESS_TAIL) : all.slice(Math.min(pressFrom, all.length))
+      if (since.some(r => r?.role === 'user' && typeof r.text === 'string' && isPress(r.text, to))) pendingPress = null
+      // A press whose command never arrives (taken off the queue) stops holding after a few turns.
+      else if (turnEnded && ++pressTurns > PRESS_TURNS) pendingPress = null
+      else return pendingPress === 'off' ? { on: false, loaded: [] } : { ...m, on: true, level: pendingPress }
+    }
+    // A level picked before is in no row the transcript reads back.
+    return m.on && !m.level && now.level ? { ...m, level: now.level } : m
+  })
+}
+
+// The level the person saved for new chats (the band's Save), in the plugin's own store.
+const DEFAULT_KEY = 'defaultLevel'
+// This chat began ON from the saved default: the transcript holds no switch, so the mode kept
+// so far is where a reading starts. `pendingDefault`: the level the model is still to be told.
+let startedByDefault = false
+let pendingDefault: Level | null = null
+/** What the model reads beside the first prompt of a chat that the saved default switched on. */
+export const defaultNote = (level: Level): string =>
+  `<hanahira-claude-ui-mode state="on" level="${level}" source="saved-default">\n` +
+  `Hanahira Claude UI mode is ON at the ${level} level: the user saved it as the default for new chats with the Save button on the plugin's band. ` +
+  'Before replying, load the hanahira-claude-ui skill through the Skill tool (by the name the session lists; some installs prefix it) and follow it, opening every reply with its banner line.\n' +
+  '</hanahira-claude-ui-mode>'
+/** A new chat (no rows yet) starts at the saved level, unless that is OFF. */
+const applyDefault = async ($: EngineInterface) => {
+  const rows = await $.session.messages().catch(() => null)
+  if (!Array.isArray(rows) || rows.length > 0) return
+  const level = asLevel(await $.store.get(DEFAULT_KEY).catch(() => undefined))
+  if (!level) return
+  // Set again after a reload too: until the first prompt, the model has not been told.
+  startedByDefault = true
+  pendingDefault = level
+  if (!asSkill(await read($, skill)).on) await update($, skill, v => ({ ...asSkill(v), on: true, level }))
+}
+/** A press on the band's level buttons: the mode set at once, and said to Claude as the person's command. */
+// A press whose command has not reached the transcript yet (it waits for the session to be idle).
+let pendingPress: Level | 'off' | null = null
+// How many transcript rows there were at the press, and the turns ended since without its row.
+let pressFrom = 0
+let pressTurns = 0
+// Turns a press holds without its row: the turn it was pressed in, then the one its command runs.
+const PRESS_TURNS = 2
+// Rows read for the press once the engine's 4096-row window is full and indexes shift.
+const PRESS_TAIL = 50
+const pressText = (to: Level | 'off') => `/Hanahira Claude UI ${to === 'full' ? 'on' : to}`
+/**
+ * The core skill's own command, run as the person would type it (`/<plugin>:hanahira-claude-ui
+ * ultra`): the host refuses a prompt that starts with `/` from a plugin, and the skill's command
+ * loads the skill itself with the word as its argument.
+ */
+export const runSkill = ($: EngineInterface, args: string) => $.command.run({ command: `${$.plugin.name}:hanahira-claude-ui`, args })
+/** Whether a transcript row is the band's press of `to`, in either form it is written. */
+const isPress = (text: string, to: Level | 'off') => {
+  if (text.trim() === pressText(to)) return true
+  const c = skillCommand(text)
+  return !!c && c.part === 'core' && !c.status && (to === 'off' ? !c.on : c.on && (c.level ?? 'full') === to)
+}
+export const pressLevel = async ($: EngineInterface, to: Level | 'off') => {
+  switchedOff = to === 'off'
+  pendingDefault = null
+  const rows = await $.session.messages().catch(() => null)
+  pressFrom = Array.isArray(rows) ? rows.length : 0
+  pressTurns = 0
+  pendingPress = to
+  await update($, skill, v => (to === 'off' ? { on: false, loaded: [] } : { ...asSkill(v), on: true, level: to }))
+  // A command that never goes out holds nothing back.
+  await runSkill($, to === 'full' ? 'on' : to).catch(err => {
+    pendingPress = null
+    throw err
+  })
+}
+/** The band's Save: the level showing now becomes where every new chat starts. */
+export const saveDefault = async ($: EngineInterface) => {
+  const s = asSkill(await read($, skill))
+  const value: Level | 'off' = s.on ? (s.level ?? 'full') : 'off'
+  await $.store.set(DEFAULT_KEY, value)
+  $.ui.toast(value === 'off' ? 'Hanahira Claude UI: new chats start OFF' : `Hanahira Claude UI: new chats start at ${LEVEL_LABEL[value]}`)
+  await update($, tick, n => (n ?? 0) + 1)
+}
+// Every control on the band and the Board is drawn as a button in the band's chip: the outline
+// chip at rest, the filled one (with its mark) for the one in use, as the status chip draws them.
+// A Button holds text alone, so on a desktop the chip is a picture with the press laid over it:
+// a chromeless Button of blank cells, clipped to the chip, on top. Under the pointer a second
+// chip, amber, shows over the first. A terminal gets a filled plate behind the label.
+// `swatch` puts a colour mark before the label (a project's colour).
+type Kit = Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Button' | 'Text'> & {
+  Svg: ReturnType<EngineInterface['ui']['resolve']> extends infer T ? (T extends { Svg: infer S } ? S : never) | null : never
+}
+const PLATE = { face: '#3b3530', hover: '#4f4740', lit: HUE.signal, litHover: HUE.amber } as const
+const plateButton = (
+  { Box, Button, Text, Svg }: Kit,
+  o: { key: string; label: string; title: string; lit?: boolean; litColor?: string; tone?: string; swatch?: string; onPress: () => void },
+) => {
+  const face = o.lit ? (o.litColor ?? PLATE.lit) : PLATE.face
+  const ink = o.lit ? HUE.night : (o.tone ?? INK.value)
+  if (Svg) {
+    const chip = (hot: boolean) =>
+      o.lit
+        ? hudChipSvg({ label: o.label, color: hot ? PLATE.litHover : (o.litColor ?? PLATE.lit), fill: true })
+        : hudChipSvg({ label: o.label, color: INK.label, tint: hot ? HUE.amber : o.tone, ...(o.swatch ? { pad: 19 } : {}) })
+    const rest = chip(false)
+    const hot = chip(true)
+    const swatch = o.swatch ? `<rect x="${HUD_CHIP.lean + 6}" y="${HUD_CHIP.height / 2 - 3}" width="6" height="6" fill="${o.swatch}"/>` : ''
+    // The swatch sits where a filled chip has its mark; an outline chip makes room for it.
+    const art = (c: { svg: string }) => themed(o.swatch && !o.lit ? c.svg.replace('</svg>', `${swatch}</svg>`) : c.svg)
+    return (
+      <Box key={`${o.key}-plate`} position="relative" flexShrink={0}>
+        <Svg source={art(rest)} alt={o.title} width={rest.width} height={rest.height} />
+        <Box position="absolute" top={0} left={0} display="none" hover={{ display: 'flex' }}>
+          <Svg source={art(hot)} alt={o.title} width={hot.width} height={hot.height} />
+        </Box>
+        <Box position="absolute" top={0} left={0} right={0} bottom={0} overflow="hidden">
+          <Button key={o.key} label={o.title} plain onPress={o.onPress}>
+            {/* One blank line kept narrower than the chip: a line that overflows, or wraps and is
+                clipped, gets the app's cut-off mark drawn over the chip. */}
+            <Text color="#00000000">{'\u00a0'.repeat(Math.max(2, Math.floor(rest.width / 10)))}</Text>
+          </Button>
+        </Box>
+      </Box>
+    )
+  }
+  return (
+    <Box key={`${o.key}-plate`} flexShrink={0}>
+      <Button key={o.key} label={o.title} plain onPress={o.onPress} hover={{ backgroundColor: o.lit ? PLATE.litHover : PLATE.hover }}>
+        {o.swatch ? <Text backgroundColor={face} color={o.swatch}>{' ■'}</Text> : null}
+        <Text backgroundColor={face} color={ink} bold>{` ${o.label.toUpperCase()} `}</Text>
+      </Button>
+    </Box>
+  )
+}
+
+// The Board: every session's latest figures, kept across sessions, shown in a pane of its own.
+// One store key a session (`board:<id>`): sessions share the store, and each writes only its own
+// row, so two turns ending at once lose nothing. `board` holds the list an earlier version kept.
+const BOARD_KEY = 'board'
+const BOARD_ROW = 'board:'
+/** Every row on the Board, read from the store. */
+const readBoard = async ($: EngineInterface) => {
+  const keys = (await $.store.keys().catch(() => [] as string[])).filter(k => k.startsWith(BOARD_ROW))
+  const [legacy, ...rows] = await Promise.all([BOARD_KEY, ...keys].map(k => $.store.get(k).catch(() => undefined)))
+  return { keys, rows: boardRows([...(Array.isArray(legacy) ? legacy : []), ...rows]) }
+}
+const BOARD_PANE = 'hanahira-board'
+// What the Board shows: the range, one project or all, and the charted figure. Kept while the plugin runs.
+const boardPick: { range: Range; project: string | null; metric: Metric } = { range: '30d', project: null, metric: 'ms' }
+// The task the Board names a session by: the person's first prompt in it that is not a command.
+const taskNames = new Map<string, string>()
+/** This session's row on the Board, brought up to date as a main turn ends. */
+const recordBoard = async ($: EngineInterface) => {
+  const [where, useRaw, tkRaw, run, stRaw, mdl, skNow, id, nowMs] = await Promise.all([
+    read($, info), read($, usage), read($, tokens), read($, runMs), read($, stats), read($, model), read($, skill), $.session.id(), $.clock.now(),
+  ])
+  const tk = (tkRaw ?? {}) as Partial<Tokens>
+  const sk = asSkill(skNow)
+  const row = {
+    id,
+    project: base(typeof where?.name === 'string' ? where.name : '') || THEME.fallbackTitle,
+    branch: where?.branch ?? null,
+    task: taskNames.get(id) ?? null,
+    model: mdl ?? null,
+    level: sk.on ? LEVEL_LABEL[sk.level ?? 'full'] : 'OFF',
+    usd: typeof useRaw?.usd === 'number' ? useRaw.usd : null,
+    tokens: (tk.input ?? 0) + (tk.output ?? 0) + (tk.cacheRead ?? 0) + (tk.cacheWrite ?? 0),
+    out: tk.output ?? 0,
+    runMs: run ?? 0,
+    tools: typeof stRaw?.tools === 'number' ? stRaw.tools : 0,
+    lastAt: nowMs,
+  }
+  // The list an earlier version kept moves to a key a session, once, so it is trimmed and carried on.
+  const legacy = await $.store.get(BOARD_KEY).catch(() => undefined)
+  if (Array.isArray(legacy)) {
+    const had = new Set(await $.store.keys().catch(() => [] as string[]))
+    for (const r of boardRows(legacy)) if (!had.has(`${BOARD_ROW}${r.id}`)) await $.store.set(`${BOARD_ROW}${r.id}`, r)
+    await $.store.delete(BOARD_KEY)
+  }
+  await $.store.set(`${BOARD_ROW}${id}`, nextRow(await $.store.get(`${BOARD_ROW}${id}`).catch(() => undefined), row))
+  // Past BOARD_MAX sessions, the oldest rows go.
+  const { rows } = await readBoard($)
+  for (const old of rows.slice(BOARD_MAX)) await $.store.delete(`${BOARD_ROW}${old.id}`).catch(() => undefined)
+}
+/** The band's Review and Audit: the skill's job, sent in the user's name like a level. */
+export const runJob = ($: EngineInterface, job: 'review' | 'audit') => runSkill($, job)
+const LEVEL_LABEL: Record<Level | 'off', string> = { off: 'OFF', lite: 'LITE', full: 'FULL', ultra: 'ULTRA' }
+
+// The Detail grid's column widths in px, each the widest it has been while the column count held:
+// a figure gaining a digit widens its column once and never makes the rows step back and forth.
+let gridCols = 0
+const gridW: number[] = []
+// The summaries already given a note by this process, so one compaction gets one note.
+const notedSummaries = new Set<string>()
+/**
+ * The fallback for a compaction this plugin's hook never saw: while the mode is ON and the
+ * newest summary has no note after it, the note is appended, to ride the next request.
+ */
+const noteAfterSummary = async ($: EngineInterface) => {
+  const s = asSkill(await read($, skill))
+  if (!s.on || switchedOff) return
+  const rows = (await $.session.messages().catch(() => null)) as readonly (ModeRow & { uuid?: string })[] | null
+  if (!Array.isArray(rows)) return
+  const found = summaryNoted(rows)
+  if (!found) return
+  const key = rows[found.at]!.uuid ?? rows[found.at]!.text ?? ''
+  if (notedSummaries.has(key)) return
+  // Marked only once a note is there: a failed append is tried again on the next prompt.
+  if (!found.noted) await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: modeNote(s) }] } })
+  notedSummaries.add(key)
 }
 
 const locate = async ($: EngineInterface) => {
@@ -834,10 +1057,6 @@ export const register: Register = on => {
   let beatSecs = 0
   // When the running turn last re-read the engine's figures (refreshUsage), in ms.
   let usageAt = 0
-  // One redraw as the last motion under way ends, so the band rests on its plain pictures even
-  // with nothing else to redraw it (a turn just ended): a surface that stopped painting a
-  // picture mid-motion (a window out of focus) then shows where it rests, not a frame of it.
-  let restDue = 0
   // Characters of streamed text per output token, learned from each finished response, so the
   // live speed reads in tokens; 4 until the first response has been measured.
   let charsPerToken = 4
@@ -847,12 +1066,14 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await quiet(() => locate($))
     await quiet(() => reconcileMode($))
+    await quiet(() => applyDefault($))
     // Cards still running from before a reload: the beat that settles them starts again.
     await quiet(async () => {
       if (asList(await read($, agents)).some(a => a.status === 'running')) agentBeat($)
     })
     // Fresh figures at load, so a change of shape (a new field) shows at once, not next turn.
     await quiet(async () => {
+      await learnCompact($)
       const fresh = await $.session.usage().catch(() => null)
       if (!fresh) return
       const now = toUsage(fresh)
@@ -865,6 +1086,7 @@ export const register: Register = on => {
   // Spend and context fill, as the status line has them.
   on('session.measure', async ($, e, next) => {
     await quiet(async () => {
+      await learnCompact($)
       const now = toUsage(e)
       await update($, usage, () => now)
       // Only an account with a weekly limit has a week counted per model.
@@ -879,6 +1101,10 @@ export const register: Register = on => {
   // passes it on past this one, and the engine then prints a skipped-hook line on every load.
 
   on('prompt.submit', async ($, e, next) => {
+    // Told beside the prompt, unseen by the person: the saved default switched this chat on.
+    let told: string | null = null
+    // /autocompact, /config and /model can move the window the context is measured against.
+    if (/^\s*\/(?:autocompact|config|model)\b/i.test(e.text)) $.clock.after(800, () => void relearnCompact($).catch(() => undefined))
     await quiet(async () => {
     // A background task's notification settles its card (an agent's or a command's) and,
     // being nobody's typing, switches nothing.
@@ -904,13 +1130,58 @@ export const register: Register = on => {
     const s = cmd ? (cmd.on ? 'on' : 'off') : typed ? modeSwitch(e.text) : null
     // Only the person's own prompt sets it: a notification arriving mid-turn must not clear an `off`.
     if (typed) switchedOff = s === 'off'
+    if (typed && !cmd && s === null && e.text.trim() && !e.text.trimStart().startsWith('/')) {
+      const sid = await $.session.id().catch(() => '')
+      if (sid && !taskNames.has(sid)) taskNames.set(sid, clip(e.text.trim().replace(/\s+/g, ' '), 60))
+    }
+    // A switch the person types wins over a press still waiting for its row.
+    if (typed && (s !== null || cmd)) pendingPress = null
+    if (typed && pendingDefault) {
+      // The person's first prompt: a switch of theirs says it all; another command (`/model`,
+      // `/compact`) is not a prompt for the model, so the note waits for the first one that is.
+      if (s !== null || cmd) pendingDefault = null
+      else if (!e.text.trimStart().startsWith('/')) {
+        told = defaultNote(pendingDefault)
+        pendingDefault = null
+      }
+    }
     if (s === 'off') await update($, skill, () => ({ on: false, loaded: [] }))
-    else if (cmd) await loadPart($, cmd.part)
-    else if (s === 'on') await update($, skill, v => ({ ...asSkill(v), on: true }))
+    else if (cmd) {
+      await loadPart($, cmd.part)
+      const level = cmd.level
+      if (level) await update($, skill, v => ({ ...asSkill(v), level }))
+    } else if (s === 'on') {
+      const level = levelIn(e.text)
+      await update($, skill, v => (level ? { ...asSkill(v), on: true, level } : { ...asSkill(v), on: true }))
+    }
+    // The person's first prompt after a compaction whose hook was skipped: the note goes in now.
+    if (typed && !cmd && s === null) await noteAfterSummary($)
     })
-    return next(e)
+    const note = told as string | null
+    return note ? next({ ...e, context: [...(e.context ?? []), note] }) : next(e)
   })
     // If the hook itself fails or overruns its budget, the action still goes through, once.
+    .catch(($, e, next) => next(e))
+
+  // A compaction drops the switch with the history: while the mode is ON, the summarizer is told
+  // to keep it, and a note after the summary says so and names the skills to load again. Only
+  // the main conversation's own compactions. A `precompute` gets the same instructions, so the
+  // compaction that follows can use what it computed, but no note: the mode may have changed by
+  // the time it is used, and the compaction that installs it adds the note then.
+  on('session.compact', async ($, e, next) => {
+    let mode: Skill | null = null
+    await quiet(async () => {
+      const s = asSkill(await read($, skill))
+      if (s.on && !switchedOff && e.agentId === undefined) mode = s
+    })
+    const kept = mode as Skill | null
+    if (!kept) return next(e)
+    const done = await next({ ...e, instructions: compactInstructions(e.instructions, kept) })
+    if (e.trigger === 'precompute' || !done || done.skip !== undefined || !Array.isArray(done.messages)) return done
+    const others = done.messages.filter(m => !(m.role === 'user' && typeof m.text === 'string' && noteMode(m.text)))
+    return { ...done, messages: [...others, { role: 'user' as const, text: modeNote(kept), toolUses: [] }] }
+  })
+    // If the hook itself fails or overruns its budget, the compaction still goes through, once.
     .catch(($, e, next) => next(e))
 
   on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
@@ -1186,7 +1457,7 @@ export const register: Register = on => {
         // response's own average (below) counts the wait for its first piece, so it reads under
         // the live speed. Only a rate held for a full second counts: a buffered burst read live
         // would set a peak no real speed reaches, and the needle would sit near zero after it.
-        const held = liveSpeed(samples, at, { charsPerToken, windowMs: LIVE_WINDOW_MS + 400, minMs: PEAK_HOLD_MS }) ?? 0
+        const held = steadySpeed(samples, at, { charsPerToken, windowMs: LIVE_WINDOW_MS + 400, minMs: PEAK_HOLD_MS }) ?? 0
         pendingSpeed = { tps, held: Math.max(held, pendingSpeed?.held ?? 0) }
       }
     } finally {
@@ -1240,6 +1511,14 @@ export const register: Register = on => {
     return r
   })
 
+  // A setting changed in /config or by /autocompact: the context may now be measured against
+  // another window. The command's own row lands as a prompt, so both are watched.
+  on('config.set', async ($, e, next) => {
+    const r = await next(e)
+    $.clock.after(500, () => void relearnCompact($).catch(() => undefined))
+    return r
+  })
+
   on('turn.complete', async ($, e, next) => {
     // A subagent's turn closes its own card; only the main turn closes the clock.
     const agentId = (e as unknown as { agentId?: string }).agentId
@@ -1274,7 +1553,9 @@ export const register: Register = on => {
     }
     await quiet(() => locate($))
     await quiet(() => reconcileAgents($))
-    await quiet(() => reconcileMode($))
+    await quiet(() => reconcileMode($, true))
+    await quiet(() => relearnCompact($))
+    await quiet(() => recordBoard($))
     await quiet(() => update($, tick, n => (n ?? 0) + 1))
     return next(e)
   })
@@ -1300,16 +1581,6 @@ export const register: Register = on => {
       read($, outcome),
       read($, scoped),
     ])
-    // What the band draws: each figure as stored, and where a change came from while it plays
-    // (see MOTION in chat.ts): `reel` for a figure written out, `from` for a ring or meter.
-    // Figures change at once, with no slot roll. On Desktop a roll can play only as a run of new
-    // pictures, two or three a second for each figure while Claude works, and the new value only
-    // settles once the roll ends: a figure that rolls looks late and choppy. Meters still glide.
-    const reel = (_key: string, _text: string): Since<string> | null => null
-    // Values change at once, with no motion (the user's choice: a glide on Desktop plays as a
-    // run of new pictures and makes the figures look late). Only the mascot's hop as the mode
-    // wakes still plays, once, from its moment (`glides`).
-    const from = (_key: string, _v: number | null): Since<number> | null => null
 
     const obj = <T,>(v: T | null | undefined): Partial<T> => (v && typeof v === 'object' ? v : {})
     const fin = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -1328,6 +1599,10 @@ export const register: Register = on => {
     }
     const sp = { tps: fin(obj(spRaw).tps), peak: fin(obj(spRaw).peak) ?? 0 }
     const sk = asSkill(skNow)
+    // The level buttons: the one showing now, and the one new chats start at (Save).
+    const levelNow: Level | 'off' = sk.on ? (sk.level ?? 'full') : 'off'
+    const savedRaw = await $.store.get(DEFAULT_KEY).catch(() => undefined)
+    const levelSaved: Level | 'off' = asLevel(savedRaw) ?? 'off'
     // The looping pictures (status dot, loading bar, working chip) are drawn in the surface's
     // sandboxed frame while Claude works, where a loop keeps running: as a plain image a loop
     // would show one still frame and move only when the band redraws. Idle they hold no loop,
@@ -1339,44 +1614,20 @@ export const register: Register = on => {
     const runShown = (run ?? 0) + liveMs
     const shownSecs = live ? beatSecs : secs
     const shownTools = fin(st.tools) ?? 0
-    const elapsedArt =
-      shownSecs === null ? null : tickerSvg(fmtElapsed(shownSecs), { from: reel('elapsed', fmtElapsed(shownSecs)), minText: '59m 59s' })
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Text, Button } = $.ui.resolve(e)
+    const table = $.ui.resolve(e)
+    const Svg = 'Svg' in table ? table.Svg : null
+    const kit = { Box, Button, Text, Svg }
 
-    // Long names are cut, so a deep folder or branch never squeezes the bar out of the row.
+    // Long names are cut, so a deep folder or branch never pushes the controls off the line.
     const title = clip(base(typeof where?.name === 'string' ? where.name : '') || THEME.fallbackTitle, 32)
     const branch = where?.branch ? clip(where.branch, 28) : null
     const titleArt = slabSvg(title)
-
-    const table = $.ui.resolve(e)
-    const Svg = 'Svg' in table ? table.Svg : null
-
-
-    // Overall figures, as five cards: spend, tokens, time spent running, model, and UI version.
     const allTokens = (tk.input ?? 0) + (tk.output ?? 0) + (tk.cacheRead ?? 0) + (tk.cacheWrite ?? 0)
-    // `roll` names the figure's slot roll: a new value rolls in over the old one.
-    const cards: { label: string; value: string; icon: IconName; color: string; roll?: string }[] = [
-      { label: 'Cost', value: use.usd === null ? '—' : `≈${fmtCost(use.usd)}`, icon: 'coin' as IconName, color: '#f3cf7a', roll: 'usd' },
-      { label: 'Tokens', value: fmtTokens(allTokens), icon: 'hash' as IconName, color: '#a9b6ec', roll: 'tokens' },
-      // Live: it counts every second while a turn runs, on the band's beat, each second rolling
-      // in like the other figures (only the digits that change turn).
-      { label: 'Run time', value: fmtClock(Math.floor(runShown / 1000) * 1000), icon: 'timer' as IconName, color: '#8fdcb9', roll: 'time' },
-      { label: 'Model', value: mdl ? prettyModel(mdl) : '—', icon: 'sparkles' as IconName, color: HUE.petal, roll: 'model' },
-      // The compact band shows the version as dim text in the top row instead.
-      ...(THEME.compact ? [] : [{ label: 'UI', value: `v${VERSION} ${SKILLS_FROM}`, icon: 'cube' as IconName, color: '#f6b896' }]),
-    ]
-
-    const cardArt = cards.map(c => cardSvg(c.label, c.value, { icon: c.icon, iconColor: c.color }))
-
-    // Room for three digits, so the count growing never shifts the version after it.
-    const countArt = countSvg(shownTools, { minWidth: countSvg(999).width })
-
-    // The compact band's top-line chips: status, tool count and version in the stats' own tile
-    // look. Status is held as wide as 'working' and the count as wide as three digits, so
-    // nothing on the line moves when a turn starts or the count grows.
     const toolWord = shownTools === 1 ? 'tool' : 'tools'
-    // Working in petal pink; once the turn ends, how it went: success in green, error, stopped, or idle
-    // before the first turn. Held as wide as the widest, so nothing after it moves.
+
+    // Working in the accent; once the turn ends, how it went, or idle before the first turn.
+    // Held as wide as the widest, so nothing after it moves.
     type Status = 'working' | Outcome | 'idle'
     const STATUS: Record<Status, Parameters<typeof hudChipSvg>[0]> = {
       working: { color: THEME.working, label: 'working', fill: true, motion: true },
@@ -1388,53 +1639,10 @@ export const register: Register = on => {
     const status: Status = e.props.isWorking ? 'working' : (endedAs ?? 'idle')
     const statusWord = status === 'done' ? 'Success' : status[0]!.toUpperCase() + status.slice(1)
     const statusW = Math.max(...Object.values(STATUS).map(o => hudChipSvg({ ...o, motion: false }).natural))
-    // The bar rests green unless the turn went wrong.
-    const barRest = status === 'done' ? THEME.done : INK.track
-    // The turn's clock, framed like the count: as wide as '59m 59s' from the start, so the
-    // chips after it do not step right as it grows. Each second rolls in on the beat.
-    const timeW = hudChipSvg({ color: INK.label, label: '', icon: 'clock', pad: 6, value: '59m 59s' }).natural
-    const chips = [
-      ...(shownSecs !== null
-        ? [{ key: 'time', alt: `elapsed ${fmtElapsed(shownSecs)}`, art: hudChipSvg({ color: INK.label, label: '', icon: 'clock', pad: 6, value: fmtElapsed(shownSecs), reel: reel('elapsed', fmtElapsed(shownSecs)), minWidth: timeW }) }]
-        : []),
-      { key: 'status', alt: statusWord, art: hudChipSvg({ ...STATUS[status], minWidth: statusW }) },
-      { key: 'tools', alt: `${shownTools} tool ${shownTools === 1 ? 'call' : 'calls'}`, art: hudChipSvg({
-        color: INK.label,
-        label: toolWord,
-        value: String(shownTools),
-        reel: reel('tools', String(shownTools)),
-        minWidth: hudChipSvg({ color: '', label: 'tools', value: '999' }).natural,
-      }) },
-      // The version, then which copy it is in a chip of its own: yellow for SSH, red for the account.
-      { key: 'version', alt: `UI v${VERSION}`, art: hudChipSvg({ color: INK.detail, label: `v${VERSION}` }) },
-      { key: 'source', alt: `${SKILLS_FROM} copy`, art: hudChipSvg({ color: INK.detail, label: SKILLS_FROM, tint: SKILLS_FROM === 'SSH' ? HUE.hazard : HUE.ember }) },
-    ]
-
-    // Pixel width of the loading bar: what the row leaves after everything else on it, so the
-    // pill and the counter are never pushed past the edge. Text is estimated per character;
-    // the time gets room for its widest form, so the bar does not twitch as the seconds grow.
-    const textPx = (t: string, bold = false) => Math.ceil(t.length * (bold ? 8.2 : 7.6))
-    const gapPx = 8
-    // The top line is two groups: who (dot, folder, branch) and how it goes (time, status,
-    // count, version). When both do not fit on one line, the second group takes a line of its
-    // own, whole, instead of running past the frame; the bar goes where there is room for it.
-    const branchArt = branch ? branchChipSvg(branch) : null
-    const leftPx = slabSvg(title).width + (branchArt ? gapPx + branchArt.width : 0) + 3 * gapPx
-    const rightPx =
-      // The clock counts for what it took before it had a frame (an icon and its figures), so
-      // the frame's few px more never move the bar or the chips to another line.
-      (14 + gapPx + textPx('59m 59s')) +
-      (THEME.compact
-        ? chips.filter(c => c.key !== 'time').reduce((w, c) => w + c.art.width + gapPx, 0)
-        : pillSvg('working', PILL.busy.fg, PILL.busy.bg, 24, true).width + countArt.width + 2 * gapPx) +
-      gapPx
-    // The frame's and the line card's padding and border, and slack for font differences.
-    const framePx = 4 * gapPx + 24 + 4 * 8
-    const topRoomPx = e.props.bodyColumns * 8 - framePx
+    const statusArt = hudChipSvg({ ...STATUS[status], minWidth: statusW })
 
     // The agent strip: running agents first, then the ones that finished lately.
     const crew = visibleAgents(asList(roster), nowMs, { max: THEME.listAgents, keepMs: THEME.keepFinishedMs })
-    // Each a small one-line card in two pictures (agentChipParts): the name holds still, the ring runs on.
     // A running agent's ring turns by its own state, not the session's: a background agent works on
     // while the session sits idle, and a ring that stopped then would read as stuck.
     const crewCards = crew.shown.map(a => {
@@ -1442,517 +1650,289 @@ export const register: Register = on => {
       return { a, moving, art: agentChipParts(a, { padBottom: THEME.stripGap, motion: moving }) }
     })
 
-    // A week counted for one model alone (`seven_day_fable`) is no cell of its own: it is a
-    // second meter in the 7-day cell, under the week's. With no 7-day window it stays a cell.
+    // A week counted for one model alone (`seven_day_fable`) is no column of its own: it is named
+    // under the week's. With no 7-day window it stays a column.
     const weekly = use.limits.some(l => l.kind === 'seven_day')
     const limitTiles = use.limits
       .filter(l => !(weekly && weeklyModel(l.kind)))
       .map(l => ({ ...l, models: l.kind === 'seven_day' ? use.limits.filter(m => weeklyModel(m.kind)) : [] }))
-    // Stat tiles: a ring when the figure is a percentage, else the icon.
-    const speedPct = sp.tps === null ? 0 : Math.min(100, (sp.tps / speedScale(sp.peak ?? 0)) * 100)
-    const tiles: Tile[] = [
+
+    // The mode's level as one small segmented switch: chromeless Buttons (a desktop's native
+    // button is taller than the band's chips), the level in use an orange plate, the rest quiet,
+    // then one glyph for Save. What the level means is in the MODE cell, not repeated here.
+    const press = (l: Level | 'off') => () => void pressLevel($, l).catch(err => $.ui.log(`band: level ${l}: ${err instanceof Error ? err.message : String(err)}`))
+    const saved = levelSaved === levelNow
+    const modeRow = (
+      // On a pane too narrow for one line, it wraps under itself rather than run past the band.
+      <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
+        {(['off', 'lite', 'full', 'ultra'] as const).map(l =>
+          plateButton(kit, { key: `level-${l}`, label: LEVEL_LABEL[l], title: `Hanahira Claude UI ${LEVEL_LABEL[l]}`, lit: levelNow === l, litColor: l === 'off' ? INK.detail : undefined, onPress: press(l) }),
+        )}
+        {saved ? (
+          <Text color={INK.detail}>{' ✓'}</Text>
+        ) : (
+          plateButton(kit, { key: 'level-save', label: '⤓ SAVE', title: `Save ${LEVEL_LABEL[levelNow]} for new chats (now ${LEVEL_LABEL[levelSaved]})`, tone: HUE.amber, onPress: () => void saveDefault($).catch(err => $.ui.log(`band: save: ${err instanceof Error ? err.message : String(err)}`)) })
+        )}
+      </Box>
+    )
+    const crewEl = crewCards.length > 0 ? (
+      <Box columnGap={1} rowGap={0} alignItems="center" flexWrap="wrap">
+        {crewCards.map(({ a, moving, art }) =>
+          Svg ? (
+            <Box key={`agent-${a.id}`} flexDirection="row">
+              <Svg source={themed(art.body.svg)} alt={`${kindLabel(a)} ${a.name}: ${a.kind === 'shell' ? 'running in the background' : `${agentSpec(a)} · ${agentStats(a)}`}`} width={art.body.width} height={art.body.height} />
+              <Svg source={themed(art.mark.svg)} alt={`${a.name} ${a.status === 'running' ? 'working' : a.status}`} width={art.mark.width} height={art.mark.height} {...(moving ? { isInteractive: true } : {})} />
+            </Box>
+          ) : (
+            <Text key={`agent-${a.id}`} dimColor>{`◈ ${kindLabel(a)} · ${a.name}${agentSpec(a) ? ` · ${agentSpec(a)}` : ''} · ${a.status === 'running' ? 'working' : a.status}`}</Text>
+          ),
+        )}
+        {crew.more > 0 ? <Text dimColor>{`+${crew.more} more`}</Text> : null}
+      </Box>
+    ) : null
+    const fail = (what: string) => (err: unknown) => $.ui.log(`band: ${what}: ${err instanceof Error ? err.message : String(err)}`)
+    // Quiet text buttons on the right of the top line: the skill's two jobs, then the Board.
+    const action = (key: string, label: string, title: string, onPress: () => void) => plateButton(kit, { key, label, title, onPress })
+    const actions = (
+      <Box flexDirection="row" alignItems="center" columnGap={1} flexShrink={0}>
+        {action('job-review', 'Review', 'Hanahira Claude UI review: the current change', () => void runJob($, 'review').catch(fail('review')))}
+        {action('job-audit', 'Audit', 'Hanahira Claude UI audit: the whole repository', () => void runJob($, 'audit').catch(fail('audit')))}
+        {action('board', 'Board', 'Open the Board: every session, its spend and its time', () =>
+          void $.ui.open({ id: BOARD_PANE, title: 'Hanahira Board' }).then(r => (r.isPlaced ? undefined : $.ui.toast(`Board: ${'reason' in r ? r.reason : 'no place to show it'}`))).catch(fail('board')),
+        )}
+      </Box>
+    )
+
+    // The Detail band: one line of controls, one strip of figures, the rail. Every figure the
+    // HUD shows is here, each as a caption, the value and one line under it.
+    const pctText = (p: number | null | undefined) => (typeof p === 'number' && Number.isFinite(p) ? `${Math.round(p)}%` : '—')
+    const cols: { key: string; label: string; value: string; sub?: string; percent?: number | null; color?: string; more?: { percent: number | null; color: string }[] }[] = [
       {
         key: 'context',
-        icon: 'brain' as IconName,
+        label: 'Context',
+        value: pctText(use.percent),
+        sub: [contextLeft(use.tokens, use.window, use.percent), use.window !== null ? fmtTokens(use.window) : null].filter(Boolean).join(' · '),
         percent: use.percent,
-        big: use.percent === null || !Number.isFinite(use.percent) ? '—' : `${Math.round(use.percent)}%`,
-        caption: use.tokens !== null && use.window !== null ? `context · ${fmtTokens(use.tokens)}/${fmtTokens(use.window)}` : 'context used',
-        // What is left stays on every layout; the window's size is the detail given up first.
-        short: ['context', contextLeft(use.tokens, use.window, use.percent)].filter(Boolean).join(' · '),
-        detail: use.window !== null ? `${fmtTokens(use.window)} window` : undefined,
+        color: ringColor(use.percent ?? 0),
       },
       ...limitTiles.map(l => ({
         key: l.kind,
-        name: shortLimitLabel(l.kind),
-        // Its meter, and one more for each model the week is also counted for on its own.
-        bars: [
-          { ...(l.models.length ? { label: 'all' } : {}), percent: l.percentUsed, color: ringColor(l.percentUsed), from: from(`limit-${l.kind}`, l.percentUsed) },
-          ...l.models.map(m => ({ label: weeklyModel(m.kind)!, percent: m.percentUsed, color: m.percentUsed >= 60 ? ringColor(m.percentUsed) : HUE.steel, from: from(`limit-${m.kind}`, m.percentUsed) })),
-        ],
-        icon: (l.kind === 'five_hour' ? 'hourglass' : l.kind === 'seven_day' ? 'calendar' : 'gauge') as IconName,
+        label: shortLimitLabel(l.kind),
+        value: pctText(l.shown),
+        sub: [fmtReset(l.resetsAt, nowMs)?.replace(/^resets in /, 'resets '), ...l.models.map(m => `${weeklyModel(m.kind)} ${pctText(m.percentUsed)}`)].filter(Boolean).join(' · '),
         percent: l.percentUsed,
-        big: fin(l.shown) === null ? '—' : `${Math.round(l.shown)}%`,
-        reel: reel(`limit-${l.kind}`, `${Math.round(l.shown)}%`),
-        from: from(`limit-${l.kind}`, l.percentUsed),
-        caption: `of ${limitLabel(l.kind)}`,
-        sub: fmtReset(l.resetsAt, nowMs) ?? undefined,
-        short: `${shortLimitLabel(l.kind)} · ${limitLeft(l.shown)}`,
-        // "resets 12m", not a bare "12m": beside "49% left" a lone span reads as time left.
-        detail: fmtReset(l.resetsAt, nowMs)?.replace(/^resets in /, 'resets ') ?? undefined,
+        color: ringColor(l.percentUsed),
+        more: l.models.map(m => ({ percent: m.percentUsed, color: m.percentUsed >= 60 ? ringColor(m.percentUsed) : HUE.steel })),
       })),
-      // Model speed: the ring fills against the best seen this session, and never turns red.
-      {
-        key: 'speed',
-        icon: 'bolt' as IconName,
-        // Against a round full scale clear of the best seen, as on a speedometer's dial.
-        percent: speedPct,
-        big: sp.tps === null ? '—' : fmtSpeed(sp.tps),
-        caption: 'tokens / sec',
-        sub: sp.peak > 0 ? `peak ${fmtSpeed(sp.peak)}` : undefined,
-        short: 'tok/s',
-        detail: sp.peak > 0 ? `peak ${fmtSpeed(sp.peak)}` : undefined,
-        color: THEME.accent,
-        calm: true,
-        name: 'tok/s',
-        // Charged while the turn streams: blue from the first token a second, purple from 100, red from 200.
-        // No glide: a new reading comes several times a second while Claude streams, so a glide
-        // would never end and every redraw would be a new picture. At that rate the meter's steps
-        // already read as motion.
-        bars: [{ percent: speedPct, color: HUE.ember }],
-      },
-      // Hanahira Claude UI mode: active or not and the skills' version, under the name, and the
-      // companions loaded beside the core.
-      {
-        key: 'skill',
-        name: 'mode',
-        icon: 'sparkle' as IconName,
-        percent: null,
-        big: 'Hanahira',
-        caption: `Claude UI V${SKILLS_VERSION} ${sk.on ? 'active' : 'deactive'}`,
-        short: `${sk.on ? 'Active' : 'Deactive'} · V${SKILLS_VERSION}`,
-        detail: sk.on ? sk.loaded.filter(p => p !== 'core').join(', ') || undefined : undefined,
-        color: sk.on ? SKILL_ON : SKILL_OFF,
-        tone: sk.on ? SKILL_ON : SKILL_OFF,
-        // A switch, as on a smart-home panel: it slides over once as the mode switches on.
-        // How long ago the mode woke (a glide held like the figures'), so the mascot's hop is
-        // anchored to that moment and never replays on a later redraw.
-        toggle: { on: sk.on, enter: glides.from('mascot-awake', sk.on ? 1 : 0, nowMs)?.age ?? null, motion: sk.on && e.props.isWorking },
-      },
+      { key: 'cost', label: 'Cost', value: use.usd === null ? '—' : fmtCost(use.usd), sub: 'this session' },
+      { key: 'tokens', label: 'Tokens', value: fmtTokens(allTokens), sub: `${fmtTokens(tk.output ?? 0)} out · ${fmtTokens(tk.cacheRead ?? 0)} cached` },
+      { key: 'time', label: 'Run time', value: fmtClock(Math.floor(runShown / 1000) * 1000), sub: `${shownSecs === null ? 'no turn yet' : `turn ${fmtElapsed(shownSecs)}`} · ${shownTools} ${toolWord}` },
+      { key: 'speed', label: 'Speed', value: sp.tps === null ? '—' : `${fmtSpeed(sp.tps)}`, sub: sp.peak > 0 ? `tok/s · peak ${fmtSpeed(sp.peak)}` : 'tok/s' },
+      { key: 'model', label: 'Model', value: mdl ? prettyModel(mdl) : '—', sub: sk.on ? `UI V${SKILLS_VERSION} · ${sk.loaded.filter(p => p !== 'core').length} companions` : `UI V${SKILLS_VERSION} · off` },
     ]
-    // A tile's ring (or, where pictures are not drawn, a glyph of it), at either size.
-    const ringEl = (t: Tile, size: number) =>
-      t.percent === null ? (
-        iconEl({ Text, Svg }, t.icon, t.color ?? THEME.accent, size, '◆')
-      ) : Svg ? (
-        <Svg
-          source={ringSvg(t.percent, t.color ?? ringColor(t.percent), size, { icon: t.icon })}
-          alt={`${t.big} ${t.caption}`}
-          width={size}
-          height={size}
-        />
-      ) : (
-        <Text color={t.color ?? ringColor(t.percent)}>{glyph(t.percent)}</Text>
-      )
-
-    // The compact band's cells: gauges (context, limits, speed) over figures (the cards'
-    // values). Each column is as wide as its widest cell, so the two rows line up.
-    // `bare` leaves the detail out (the reset time, the token count, the peak): the first
-    // thing given up when a row would not fit on one line.
-    // How a cell spells itself: `line`, everything on one line; `stack`, the value and its name
-    // over the rest in smaller lines (narrower, every detail kept); `tall`, the value alone
-    // over everything else (narrower still); `bare`, one line without the detail.
-    type Mode = 'line' | 'stack' | 'tall' | 'bare'
-    // `live`: the cell moves, so it is drawn in the surface's frame.
-    type Cell = { key: string; alt: string; value: string; label: string; bareLabel: string; live?: boolean; draw: (width?: number, mode?: Mode, height?: number) => ReturnType<typeof hudCellSvg>; parts: (width?: number, mode?: Mode, height?: number, indexEnd?: number) => ReturnType<typeof hudCellParts> }
-    // Context is the hero line above the grid (below); the other gauges share the grid.
-    // What a gauge's cell is drawn from.
-    const cellArgs = (t: Tile, width: number | undefined, mode: Mode, height: number | undefined): Parameters<typeof hudCellSvg> => {
-      const [, ...rest] = t.short.split(' · ')
-      const sub = [...(t.toggle ? [t.short] : rest), ...(t.detail ? [t.detail] : [])].join(' · ')
-      return [
-        t.name ?? t.short.split(' · ')[0]!,
-        t.big,
-        {
-          index: String(index(`tile-${t.key}`)).padStart(2, '0'),
-          width,
-          height,
-          reel: t.reel,
-          ...(t.bars ? { bars: t.bars } : {}),
-          ...(mode !== 'bare' && sub ? { sub } : {}),
-          ...(t.toggle ? { toggle: t.toggle, tone: t.tone, series: { text: 'Jupiter Series', color: t.toggle.on ? HUE.amber : INK.detail } } : {}),
-        },
-      ]
+    // Gauges (context, limits, speed) over figures (cost, tokens, run time, model).
+    const GAUGE = new Set(['context', 'speed', ...limitTiles.map(l => l.kind)])
+    const grid = [cols.filter(c => GAUGE.has(c.key)), cols.filter(c => !GAUGE.has(c.key))]
+    const k = Math.max(...grid.map(r => r.length))
+    if (gridCols !== k) {
+      gridCols = k
+      gridW.length = 0
     }
-    // Each cell's faint number: its place on the grid, gauges first.
-    // One draw per (width, mode, height) in a redraw: the layout measures every cell under each
-    // layout it tries, then its height, then draws it, and each of those built the whole picture.
-    const once = (f: Cell['draw']): Cell['draw'] => {
-      const made = new Map<string, ReturnType<Cell['draw']>>()
-      return (width, mode, height) => {
-        const k = `${width}|${mode}|${height}`
-        let v = made.get(k)
-        if (!v) made.set(k, (v = f(width, mode, height)))
-        return v
-      }
-    }
-    const order = [...tiles.filter(t => t.key !== 'context').map(t => `tile-${t.key}`), ...cards.map(c => `card-${c.label}`)]
-    const index = (key: string) => order.indexOf(key) + 1
-    const gaugeCells: Cell[] = tiles.filter(t => t.key !== 'context').map(t => ({
-      key: `tile-${t.key}`,
-      // Everything the cell shows, once: the figure, what is left, the reset, each model's own meter.
-      alt: [`${t.big} ${t.caption}`, t.short, t.detail, ...(t.bars ?? []).filter(b => b.label && b.label !== 'all').map(b => `${b.label} ${fin(b.percent) === null ? '—' : `${Math.round(b.percent!)}%`}`)].filter(Boolean).join(', '),
-      value: t.big,
-      label: [t.short, t.detail].filter(Boolean).join(' · '),
-      bareLabel: t.short,
-      live: t.spark !== undefined || t.toggle?.motion === true,
-      // A HUD cell (hudCellSvg): its name on the slab, the figure, its meters, and under them
-      // what is left and the detail on one dim line, which `bare` leaves out.
-      draw: once((width, mode = 'line', height) => hudCellSvg(...cellArgs(t, width, mode, height))),
-      parts: (width, mode = 'line', height, indexEnd) => { const [name, big, o] = cellArgs(t, width, mode, height); return hudCellParts(name, big, { ...o, indexEnd }) },
-    }))
-    const figureCells: Cell[] = cards.map(c => {
-      const label = c.label.toLowerCase()
-      const figureOpts = (width?: number, height?: number) => ({ index: String(index(`card-${c.label}`)).padStart(2, '0'), width, height, rule: THEME.accent, reel: c.roll ? reel(c.roll, c.value) : null })
-      return {
-        key: `card-${c.label}`,
-        alt: `${c.label} ${c.value}`,
-        value: c.value,
-        label,
-        bareLabel: label,
-        // A figure has no meter: a short accent rule under it instead.
-        draw: once((width, _mode, height) => hudCellSvg(label, c.value, figureOpts(width, height))),
-        parts: (width, _mode, height, indexEnd) => hudCellParts(label, c.value, { ...figureOpts(width, height), indexEnd }),
-      }
+    const colW = Array.from({ length: k }, (_, j) => {
+      const w = Math.max(gridW[j] ?? 0, ...grid.map(r => (r[j] ? detailColSvg(r[j]!.label, r[j]!.value, { sub: r[j]!.sub }).width : 0)))
+      gridW[j] = w
+      return w
     })
-    // The stats sit on a grid: gauges in the first lines, figures under them, k columns to a
-    // line, each column as wide as its widest cell, so every line lines up with the others.
-    // The layouts, widest first; the band takes the first that fits its room: every cell on
-    // one line; every cell stacked, then tall (still two lines of stats, every detail kept,
-    // each line taller); one line without details; two columns (then without details); one column. A
-    // narrower or wider band so picks a whole layout, never a cell that wrapped on its own.
-    // Room is estimated at 8px a cell, less the frame, its padding and some slack.
-    const roomPx = e.props.bodyColumns * 8 - 4 * 8 - 16
-    // The hero line: the context figure at 20px and its meter, the one thing drawn big. On a
-    // band too narrow for the figure, meter and words on one line, the meter goes under.
-    const ctxOpts = {
-      left: contextLeft(use.tokens, use.window, use.percent),
-      window: use.window !== null ? `${fmtTokens(use.window)} window` : null,
-      warn: use.percent !== null && use.percent >= 85,
-      // The figure rolls in and the meter's blocks light up to it.
-      from: reel('context', use.percent === null ? '—' : `${Math.round(use.percent)}%`),
-      fromPercent: from('context', use.percent),
-    }
-    const ctxColor = ringColor(use.percent ?? 0)
-    // Between two cards, a spacer picture of this many px (GRID_GAP): a Box gap is counted in
-    // cells, whose px width the band cannot know, and the rows must come out one exact width.
-    const cellGapPx = GRID_GAP
-    const across = Math.max(gaugeCells.length, figureCells.length, 1)
-    const layouts: { k: number; mode: Mode }[] = [
-      { k: across, mode: 'line' },
-      { k: across, mode: 'bare' },
-      ...(across > 2 ? ([{ k: 2, mode: 'line' }, { k: 2, mode: 'bare' }] as const) : []),
-      { k: 1, mode: 'bare' },
-    ]
-    const chunk = (row: Cell[], k: number) =>
-      Array.from({ length: Math.ceil(row.length / k) }, (_, i) => row.slice(i * k, i * k + k))
-    const measured = new Map<string, { lines: Cell[][]; colW: number[] }>()
-    const widthsFor = (k: number, mode: Mode) => {
-      const had = measured.get(`${k}:${mode}`)
-      if (had) return had
-      const lines = [...chunk(gaugeCells, k), ...chunk(figureCells, k)]
-      const got = {
-        lines,
-        colW: Array.from({ length: k }, (_, j) =>
-          Math.max(0, ...lines.map(l => l[j]?.draw(undefined, mode).natural ?? 0)),
-        ),
-      }
-      measured.set(`${k}:${mode}`, got)
-      return got
-    }
-    const lineW = (ws: number[]) => ws.reduce((a, b) => a + b, 0) + cellGapPx * Math.max(0, ws.length - 1)
-    // The layout is chosen from what the cells need now. The widest a column has been only pads
-    // the chosen layout, and only while it still fits: one wide value (a long reset time, four
-    // companions) must not hold the band on a narrower layout after it has gone.
-    const fitAt = layouts.findIndex(l => lineW(widthsFor(l.k, l.mode).colW) <= roomPx)
-    const at = Math.max(fitAt < 0 ? layouts.length - 1 : fitAt, e.props.isWorking ? Math.min(layoutFloor, layouts.length - 1) : 0)
-    layoutFloor = at
-    const natural = { ...layouts[at]!, ...widthsFor(layouts[at]!.k, layouts[at]!.mode) }
-    const held = natural.colW.map((w, j) => Math.max(w, colMax.get(`${natural.k}:${natural.mode}:${j}`) ?? 0))
-    const picked = { ...natural, colW: lineW(held) <= roomPx ? held : natural.colW }
-    picked.colW.forEach((w, j) => colMax.set(`${picked.k}:${picked.mode}:${j}`, w))
-    // One system: every column the same width where the room allows it, so the grid reads as a
-    // grid; else each column keeps its own (the rows still line up).
-    const evenW = picked.colW.map(() => Math.max(...picked.colW))
-    const chosen = { ...picked, colW: lineW(evenW) <= roomPx ? evenW : picked.colW }
-    // The grid's width as drawn: the least the band is. The band itself takes the pane's whole
-    // width, which it cannot know in px (a cell's px differ with the app's text size), so the
-    // surface's own layout gives it: every cell and the context line are cut at a seam, and a
-    // filler in the cut takes what room the line has left (`stretch`). All rows so end on the
-    // pane's right edge, whatever its size.
-    const gridPx = lineW(chosen.colW)
-    // What a column is short of the widest (none where the columns were drawn even).
-    const evenPx = (j: number) => Math.max(...chosen.colW) - (chosen.colW[j] ?? 0)
-    const ctxWidth = gridPx
-    const ctxLine = hudContextSvg(use.percent, ctxColor, { ...ctxOpts, width: ctxWidth })
-    // On its own glass card, like the cells under it; too narrow for one line, the meter goes under.
-    const ctxArt = hudContextParts(use.percent, ctxColor, { ...ctxOpts, stack: ctxLine.natural > ctxWidth, width: ctxWidth })
-    // A picture in three (hudCellParts): its two ends as drawn, and between them the filler, in
-    // a box that starts from no width, grows into the room left and clips the filler to it.
-    type Parts = ReturnType<typeof hudCellParts> | ReturnType<typeof hudContextParts>
-    // `art.even`: a cell narrower than its line's widest has a second filler that makes it up,
-    // one that starts that wide and gives way first where the line is short of room: with room,
-    // every cell of a line comes out the same width (and its faint number at the same place);
-    // without, each still shows whole.
-    const stretch = (key: string, art: Parts, alt: string, props: { isInteractive?: boolean } = {}) => {
-      if (!Svg) return []
-      type Piece = { svg: string; width: number }
-      const pic = (k: string, of: (r: { left: Piece; fill: Piece; right: Piece; even: Piece | null }) => Piece | null) => (
-        <Svg key={k} source={of(art as never)!.svg} alt={k === key ? alt : 'gap'} width={of(art as never)!.width} height={art.height} {...props} />
-      )
-      return [
-        pic(key, r => r.left),
-        ...('even' in art && art.even
-          ? [
-              <Box key={`${key}-even`} flexGrow={0} flexShrink={1} minWidth={0} overflow="hidden">
-                {pic(`${key}-even-p`, r => r.even)}
-              </Box>,
-            ]
-          : []),
-        <Box key={`${key}-fill`} width={0} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-          {pic(`${key}-fill-p`, r => r.fill)}
-        </Box>,
-        pic(`${key}-end`, r => r.right),
-      ]
-    }
-    // Every cell of a line is as tall as its tallest, so the line reads as one row.
-    const lineH = chosen.lines.map(line => Math.max(0, ...line.map((c, j) => c.draw(chosen.colW[j], chosen.mode).height)))
-    // The top line fits the same width: past it, its second group takes a line of its own.
-    const headRoomPx = Math.min(topRoomPx, gridPx - 24)
-    const stacked = leftPx + rightPx > headRoomPx
-    // The bar sits on the top line only with room to read as a bar (THEME.barMin px); with
-    // less it takes a line of its own under it. Stacked, the name's line is the bar's.
-    const barInline = stacked ? leftPx + THEME.barMin <= headRoomPx : leftPx + rightPx + THEME.barMin <= headRoomPx
-    // On a line of its own and still too wide: the version chip, the least needed, gives way.
-    const versionChip = chips.find(c => c.key === 'version')
-    const showVersion = !(THEME.compact && stacked && versionChip && rightPx > headRoomPx)
-    // Whatever this draw set moving, the band draws its plain pictures as the last of it ends.
-    const motionLeft = glides.left(nowMs)
-    if (motionLeft > 0 && nowMs + motionLeft > restDue) {
-      restDue = nowMs + motionLeft
-      $.clock.after(motionLeft + 20, () => void update($, tick, n => (n ?? 0) + 1).catch(() => undefined))
-    }
-
     return (
-      // The band takes the pane's whole width; its rows stretch to it (`stretch`).
       <Box flexDirection="column">
-          {crewCards.length > 0 ? (
-            <Box columnGap={1} rowGap={0} alignItems="center" flexWrap="wrap">
-              {crewCards.map(({ a, moving, art }) =>
-                Svg ? (
-                  <Box key={`agent-${a.id}`} flexDirection="row">
-                    <Svg source={themed(art.body.svg)} alt={`${kindLabel(a)} ${a.name}: ${a.kind === 'shell' ? 'running in the background' : `${agentSpec(a)} · ${agentStats(a)}`}`} width={art.body.width} height={art.body.height} />
-                    <Svg source={themed(art.mark.svg)} alt={`${a.name} ${a.status === 'running' ? 'working' : a.status}`} width={art.mark.width} height={art.mark.height} {...(moving ? { isInteractive: true } : {})} />
-                  </Box>
-                ) : (
-                  <Text key={`agent-${a.id}`} dimColor>{`◈ ${kindLabel(a)} · ${a.name}${agentSpec(a) ? ` · ${agentSpec(a)}` : ''} · ${a.status === 'running' ? 'working' : a.status}`}</Text>
-                ),
-              )}
-              {crew.more > 0 ? <Text dimColor>{`+${crew.more} more`}</Text> : null}
-            </Box>
-          ) : null}
-      <Box
-        flexDirection="column"
-        paddingX={1}
-        {...(THEME.frame ? { borderStyle: 'round', borderColor: THEME.warm } : {})}
-      >
-        <Box
-          flexDirection={stacked ? 'column' : 'row'}
-          columnGap={1}
-          alignItems={stacked ? 'stretch' : 'center'}
-          // On a surface that draws the cards, the top line gets one of its own.
-        >
-          <Box gap={1} alignItems="center" flexGrow={1} flexShrink={1} minWidth={0}>
+        {crewEl}
+        <Box flexDirection="column" paddingX={1} {...(THEME.frame ? { borderStyle: 'round', borderColor: THEME.warm } : {})}>
+          <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1}>
             {Svg ? (
-              // The session's name on its slab; the branch after it, as a path.
               <Svg source={themed(titleArt.svg)} alt={title} width={titleArt.width} height={titleArt.height} />
             ) : (
-              <Box gap={1} alignItems="center">
-                <Text color={THEME.working}>●</Text>
-                <Text bold>{title}</Text>
-              </Box>
+              <Text bold color={HUE.signal}>{title}</Text>
             )}
-            {branch && branchArt && Svg ? (
-              // The branch in a gold frame, after the slab.
-              <Svg source={themed(branchArt.svg)} alt={`branch ${branch}`} width={branchArt.width} height={branchArt.height} />
-            ) : branch ? (
-              <Text dimColor>{`// ${branch}`}</Text>
-            ) : null}
-            {Svg && barInline ? (
-              // The bar takes what its line leaves, as the surface lays it out (from no width,
-              // growing): bodyColumns * 8 undercounts Desktop's row, and a bar sized from it
-              // came out under the cut-off and was dropped. Drawn THEME.barPx wide and clipped to fit.
-              <Box flexGrow={1} flexShrink={1} minWidth={0} alignItems="center">
-                <Box width={0} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-                  <Svg
-                    source={themed(stripeSvg(THEME.barPx, THEME.barHeight, THEME.bar, { live: e.props.isWorking, rest: barRest, padBottom: THEME.barGap, motion: true }))}
-                    alt={statusWord}
-                    width={THEME.barPx}
-                    height={THEME.barHeight + THEME.barGap}
-                    {...loop}
-                  />
-                </Box>
-              </Box>
-            ) : null}
-          </Box>
-          <Box gap={1} alignItems="center" flexShrink={0}>
-            {shownSecs !== null && !(THEME.compact && Svg) ? (
-              // As wide as '59m 59s' from the start, so the pill does not step right as it grows.
-              <Box gap={1} alignItems="center" minWidth={9}>
-                {iconEl({ Text, Svg }, 'clock', '#aaa49b', 14, '⏱')}
-                {Svg ? (
-                  // Each second rolls in on the beat, like the band's figures.
-                  <Svg source={themed(elapsedArt!.svg)} alt={`elapsed ${fmtElapsed(shownSecs)}`} width={elapsedArt!.width} height={elapsedArt!.height} />
-                ) : (
-                  <Text dimColor>{fmtElapsed(shownSecs)}</Text>
-                )}
-              </Box>
-            ) : null}
-            {THEME.compact && Svg ? (
-              chips
-                .filter(c => showVersion || (c.key !== 'version' && c.key !== 'source'))
-                .map(c => <Svg key={`chip-${c.key}`} source={themed(c.art.svg)} alt={c.alt} width={c.art.width} height={c.art.height} {...(c.key === 'status' ? loop : {})} />)
+            {branch ? <Text color={INK.detail}>{`// ${branch}`}</Text> : null}
+            {modeRow}
+            {Svg ? (
+              <Svg key="chip-status" source={themed(statusArt.svg)} alt={statusWord} width={statusArt.width} height={statusArt.height} {...loop} />
             ) : (
-              <Box gap={1} alignItems="center">
-              {pillEl(
-                { Text, Svg },
-                // Idle is held as wide as working, so nothing after the pill moves when a turn starts.
-                e.props.isWorking
-                  ? { text: 'working', running: true, ...PILL.busy }
-                  : { text: 'idle', fg: INK.label, bg: INK.line, minWidth: pillSvg('working', PILL.busy.fg, PILL.busy.bg, 24, true).width },
-              )}
-              {Svg ? (
-                <Svg source={themed(countArt.svg)} alt={`${shownTools} tool ${shownTools === 1 ? 'call' : 'calls'}`} width={countArt.width} height={countArt.height} />
-              ) : (
-                <Text dimColor>{`⚡ ${shownTools} ${shownTools === 1 ? 'tool' : 'tools'}`}</Text>
-              )}
-              {THEME.compact ? <Text dimColor>{`v${VERSION} ${SKILLS_FROM}`}</Text> : null}
-              </Box>
+              <Text color={e.props.isWorking ? HUE.signal : INK.label}>{`● ${statusWord.toLowerCase()}`}</Text>
             )}
+            <Box flexGrow={1} />
+            {actions}
           </Box>
-        </Box>
-
-        {Svg && !barInline ? (
-          // No room beside the name for a bar worth the name: it runs under the top line, the
-          // band's whole width: drawn THEME.barPx wide and clipped to the room, like the cells' fillers.
-          <Box flexDirection="row">
-            <Box width={0} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-              <Svg
-                source={themed(stripeSvg(THEME.barPx, THEME.barHeight, THEME.bar, { live: e.props.isWorking, rest: barRest, padBottom: THEME.barGap, motion: true }))}
-                alt={statusWord}
-                width={THEME.barPx}
-                height={THEME.barHeight + THEME.barGap}
-                {...loop}
-              />
-            </Box>
-          </Box>
-        ) : null}
-        {THEME.compact ? (
-          Svg ? (
-            <Box flexDirection="row" flexWrap="nowrap">
-              {stretch('context', ctxArt, [`${fin(useNow.percent) === null ? '—' : `${Math.round(useNow.percent!)}%`} context`, ctxOpts.left, ctxOpts.window].filter(Boolean).join(', '))}
+          {Svg ? (
+            // Two fixed rows, gauges over figures, k columns each: a column is as wide as the
+            // wider of its two cells (and never narrows while the session lasts), and every
+            // column grows by the same share, so the rows line up and nothing jumps between them.
+            <Box flexDirection="column" marginTop={1}>
+              {grid.map((row, r) => (
+                <Box key={`row-${r}`} flexDirection="row" flexWrap="nowrap">
+                  {Array.from({ length: k }, (_, j) => {
+                    const c = row[j]
+                    const w = colW[j]!
+                    if (!c)
+                      return (
+                        // An empty place as wide as the column, so the row's shares match the other's.
+                        <Box key={`gap-${r}-${j}`} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+                          <Svg source={`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="1" viewBox="0 0 ${w} 1"/>`} alt="gap" width={w} height={1} />
+                        </Box>
+                      )
+                    const art = detailColSvg(c.label, c.value, { sub: c.sub, percent: c.percent, color: c.percent === undefined ? undefined : c.color, more: c.more, minWidth: w })
+                    return (
+                      <Box key={`col-${c.key}`} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+                        <Svg source={art.svg} alt={`${c.label} ${c.value}${c.sub ? `, ${c.sub}` : ''}`} width={art.width} height={art.height} />
+                      </Box>
+                    )
+                  })}
+                </Box>
+              ))}
             </Box>
           ) : (
-            <Text>
-              <Text bold>{use.percent === null || !Number.isFinite(use.percent) ? '—' : `${Math.round(use.percent)}%`}</Text>
-              <Text dimColor> context </Text>
-              <Text color={ctxColor}>{meter(use.percent ?? 0, 20).filled}</Text>
-              <Text dimColor>{meter(use.percent ?? 0, 20).rest}</Text>
-              {ctxOpts.left ? <Text dimColor>{` · ${ctxOpts.left}`}</Text> : null}
-            </Text>
-          )
-        ) : null}
-        {THEME.compact ? (
-          // Compact: the grid chosen above, one Box per line, nothing left to wrap on its own.
-          <Box flexDirection="column">
-            {chosen.lines.map((line, r) => (
-              <Box key={`line-${r}`} columnGap={Svg ? 0 : 1} alignItems="center" flexWrap="nowrap">
-                {[...line, ...(Svg ? Array.from({ length: chosen.k - line.length }, () => null) : [])].flatMap((c, j) => {
-                  // A short line keeps its columns: an empty place as wide as a cell's, growing as one does.
-                  if (c === null)
-                    return !Svg ? [] : [
-                      <Svg key={`gap-${r}-${j}`} source={blankArt(GRID_GAP + (chosen.colW[j] ?? 0))} alt="gap" width={GRID_GAP + (chosen.colW[j] ?? 0)} height={1} />,
-                      ...(evenPx(j) > 0
-                        ? [
-                            <Box key={`even-${r}-${j}`} flexGrow={0} flexShrink={1} minWidth={0} overflow="hidden">
-                              <Svg source={blankArt(evenPx(j))} alt="gap" width={evenPx(j)} height={1} />
-                            </Box>,
-                          ]
-                        : []),
-                      <Box key={`fill-${r}-${j}`} width={0} flexGrow={1} flexShrink={1} minWidth={0} />,
-                    ]
-                  if (!Svg)
-                    return (
-                      <Text key={c.key}>
-                        <Text bold>{c.value}</Text>
-                        <Text dimColor>{` ${chosen.mode === 'bare' ? c.bareLabel : c.label}`}</Text>
-                      </Text>
-                    )
-                  // Each cell in three pictures, stretched to its share of the line.
-                  const cell = stretch(c.key, c.parts(chosen.colW[j], chosen.mode, lineH[r], Math.max(...chosen.colW) - SEAM), c.alt, c.live ? loop : {})
-                  return j === 0 ? cell : [<Svg key={`gap-${c.key}`} source={GAP_ART} alt="gap" width={GRID_GAP} height={1} />, ...cell]
-                })}
-              </Box>
-            ))}
-          </Box>
-        ) : (
-        <Box flexDirection="row" alignItems="flex-start" flexWrap="nowrap" gap={2} width="100%">
-          <Box flexDirection="column" flexShrink={1} flexGrow={1} minWidth={0}>
-        <Box columnGap={3} rowGap={1} alignItems="center" flexWrap="wrap">
-          {tiles.map(t => (
-            <Box key={`tile-${t.key}`} gap={1} alignItems="center">
-              {ringEl(t, RING)}
-              <Box flexDirection="column">
-                <Text bold>{t.big}</Text>
-                <Text dimColor>{t.caption}</Text>
-                {t.sub ? <Text dimColor>{t.sub}</Text> : null}
-              </Box>
+            <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
+              {cols.map(c => (
+                <Box key={`col-${c.key}`} flexDirection="column">
+                  <Text dimColor>{c.label}</Text>
+                  <Text bold color={c.color}>{c.value}</Text>
+                  {c.sub ? <Text dimColor wrap="truncate-end">{c.sub}</Text> : null}
+                </Box>
+              ))}
             </Box>
-          ))}
-        </Box>
-
-        <Box gap={1} marginTop={1} alignItems="flex-start" flexWrap="nowrap">
-          {/* Cards are images, not interactive frames: a frame reloads (and blanks) on every
-              new picture, an image swaps in place. */}
-          {cards.map((c, i) =>
-            Svg && cardArt[i] ? (
-              <Svg
-                key={`card-${c.label}`}
-                source={cardArt[i].svg}
-                alt={`${c.label} ${c.value}`}
-                width={cardArt[i].width}
-                height={cardArt[i].height}
-              />
-            ) : (
-              <Box
-                key={`card-${c.label}`}
-                flexDirection="column"
-                borderStyle="round"
-                borderColor={INK.line}
-                paddingX={2}
-                minWidth={CARD_MIN}
-              >
-                <Text dimColor>{c.label}</Text>
-                <Text bold>{c.value}</Text>
-              </Box>
-            ),
           )}
-        </Box>
-          </Box>
-        </Box>
-        )}
-        {Svg ? (
-          // FOUNDRY's telemetry rail along the band's foot: ticks and data packets that run while
-          // Claude works. Its source holds for the whole turn (no figure in it), so the loop runs
-          // smooth in the surface's frame; drawn THEME.barPx wide and clipped to the room.
-          <Box flexDirection="row" marginTop={0}>
-            <Box width={0} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-              <Svg
-                source={themed(telemetrySvg(THEME.barPx, TELEMETRY.height, { live: e.props.isWorking, motion: true, text: `HANAHIRA // FIELD TERMINAL · V${VERSION}` }))}
-                alt="telemetry"
-                width={THEME.barPx}
-                height={TELEMETRY.height}
-                {...loop}
-              />
+          {Svg ? (
+            <Box flexDirection="row">
+              <Box width={0} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+                <Svg
+                  source={themed(telemetrySvg(THEME.barPx, TELEMETRY.height, { live: e.props.isWorking, motion: true, text: `HANAHIRA // FIELD TERMINAL · UI V${VERSION} · SKILLS V${SKILLS_VERSION} · ${SKILLS_FROM}` }))}
+                  alt="telemetry"
+                  width={THEME.barPx}
+                  height={TELEMETRY.height}
+                  {...loop}
+                />
+              </Box>
             </Box>
-          </Box>
-        ) : null}
-      </Box>
+          ) : null}
+        </Box>
       </Box>
     )
     } catch (err) {
       $.ui.log(`band: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`)
       return next(e)
     }
+  })
+
+  // The Board: a dashboard of every kept session. The range, project and figure buttons on top
+  // steer the cards, the chart, the session list and the calendar under them.
+  on('ui.render', { component: 'Pane', requestId: BOARD_PANE }, async ($, e) => {
+    const { Box, Text, Button } = $.ui.resolve(e)
+    const table = $.ui.resolve(e)
+    // The terminal has no pictures: it gets the figures as a line and the session list.
+    const Svg = 'Svg' in table ? table.Svg : null
+    // `tick` too: each turn's end, a pick and Clear bump it, so the pane redraws.
+    const [{ keys, rows }, , now] = await Promise.all([readBoard($), read($, tick), $.clock.now()])
+    const redraw = () => void update($, tick, n => (n ?? 0) + 1).catch(() => undefined)
+    const pick = (patch: Partial<typeof boardPick>) => () => {
+      Object.assign(boardPick, patch)
+      redraw()
+    }
+    if (boardPick.project && !rows.some(r => r.project === boardPick.project)) boardPick.project = null
+    const colors = projectColors(rows)
+    const view = boardView(rows, { ...boardPick, now })
+    const shown = boardPick.project ? rows.filter(r => r.project === boardPick.project) : rows
+    const since = rows.length ? fmtWhen(Math.min(...rows.map(r => r.firstAt))).replace(/ \d\d:\d\d$/, '') : ''
+    const rangeLabel = boardPick.range === 'all' ? 'All' : boardPick.range
+    const kit = { Box, Button, Text, Svg }
+    const chip = (key: string, label: string, lit: boolean, title: string, press: () => void) => plateButton(kit, { key, label, title, lit, onPress: press })
+    const counts = new Map<string, number>()
+    for (const r of rows) counts.set(r.project, (counts.get(r.project) ?? 0) + 1)
+    const COLS = [
+      { head: 'WHEN', w: 13 },
+      { head: 'PROJECT', w: 22 },
+      { head: 'SESSION', w: 34 },
+      { head: 'RUN', w: 8 },
+      { head: 'COST', w: 9 },
+      { head: 'TOKENS', w: 8 },
+      { head: 'TURNS', w: 6 },
+    ] as const
+    const line = (key: string, cells: string[], head = false, mark?: string) => (
+      <Box key={key} flexDirection="row" columnGap={1}>
+        {cells.map((c, i) => (
+          <Box key={`${key}-${i}`} width={COLS[i]!.w} flexShrink={i === 2 ? 1 : 0} flexDirection="row">
+            {i === 1 && mark ? <Text color={mark}>{'■ '}</Text> : null}
+            <Text wrap="truncate-end" {...(head ? { dimColor: true } : i === 4 ? { color: HUE.signal } : {})}>{c}</Text>
+          </Box>
+        ))}
+      </Box>
+    )
+    const LIST = 12
+    if (rows.length === 0)
+      return (
+        <Box flexDirection="column">
+          <Text bold color={HUE.signal}>HANAHIRA BOARD</Text>
+          <Text dimColor>No sessions yet: a session joins the Board as its first turn ends.</Text>
+        </Box>
+      )
+    const heat = activity(shown, now)
+    return (
+      <Box flexDirection="column" rowGap={1}>
+        <Box flexDirection="row" columnGap={2} alignItems="center">
+          <Text bold color={HUE.signal}>HANAHIRA BOARD</Text>
+          <Text dimColor>{`${rows.length} ${rows.length === 1 ? 'session' : 'sessions'} since ${since}`}</Text>
+          <Box flexGrow={1} />
+          {plateButton(kit, {
+            key: 'board-clear',
+            label: 'Clear',
+            title: 'Clear the Board: forget every session',
+            tone: INK.label,
+            onPress: () => void Promise.all([BOARD_KEY, ...keys].map(k => $.store.delete(k))).then(redraw).catch(() => undefined),
+          })}
+        </Box>
+        <Box flexDirection="row" columnGap={1} alignItems="center" flexWrap="wrap">
+          {RANGES.map(r => chip(`range-${r}`, r === 'all' ? 'All' : r.toUpperCase(), boardPick.range === r, `Show ${r === 'all' ? 'all time' : `the last ${r}`}`, pick({ range: r })))}
+          <Text color={INK.line}>{' │ '}</Text>
+          {METRICS.map(m => chip(`metric-${m}`, METRIC_LABEL[m], boardPick.metric === m, `Chart ${METRIC_LABEL[m].toLowerCase()}`, pick({ metric: m })))}
+        </Box>
+        <Box flexDirection="row" columnGap={1} rowGap={1} alignItems="center" flexWrap="wrap">
+          {chip('project-all', `All projects ${rows.length}`, !boardPick.project, 'Every project', pick({ project: null }))}
+          {[...colors.keys()].map(p =>
+            plateButton(kit, {
+              key: `project-${p}`,
+              label: `${p} ${counts.get(p) ?? 0}`,
+              title: `Only ${p}`,
+              lit: boardPick.project === p,
+              swatch: boardPick.project === p ? HUE.night : colors.get(p),
+              onPress: pick({ project: boardPick.project === p ? null : p }),
+            }),
+          )}
+        </Box>
+        {Svg ? null : <Text>{view.kpis.map(k => `${k.label} ${k.value}${k.change === null ? '' : ` (${k.change >= 0 ? '+' : ''}${Math.round(k.change)}%)`}`).join('  ·  ')}</Text>}
+        {Svg ? <Svg source={kpiSvg(view.kpis, rangeLabel)} alt={view.kpis.map(k => `${k.label} ${k.value}`).join(' · ')} width={BOARD_W} height={96} isInteractive /> : null}
+        {Svg ? <Svg
+          source={areaSvg(view, boardPick.metric)}
+          alt={`${METRIC_LABEL[boardPick.metric]} by project, daily: ${view.stacks.map(l => `${l.name} ${fmtMetric(boardPick.metric, l.values.reduce((a, b) => a + b, 0))}`).join(', ') || 'no activity'}`}
+          width={BOARD_W}
+          height={280}
+          isInteractive
+        /> : null}
+        <Box flexDirection="column">
+          {line('head', COLS.map(c => c.head), true)}
+          {view.sessions.slice(0, LIST).map(({ row: r, use }) =>
+            line(r.id, [fmtWhen(r.lastAt), r.project, r.task ?? '—', fmtSpan(use.ms), fmtCost(use.usd), fmtTokens(use.tokens), String(use.turns)], false, colors.get(r.project)),
+          )}
+          {view.sessions.length === 0 ? <Text dimColor>No sessions in this range.</Text> : null}
+          {view.sessions.length > LIST ? <Text dimColor>{`+${view.sessions.length - LIST} more in this range`}</Text> : null}
+        </Box>
+        {Svg ? <Svg
+          source={heatSvg(heat)}
+          alt={`Activity, last 12 weeks: ${heat.activeDays} active days of ${heat.windowDays}, streak ${heat.streak}, average session ${fmtSpan(heat.avgMs)}`}
+          width={BOARD_W}
+          height={HEAT_H}
+          isInteractive
+        /> : null}
+      </Box>
+    )
   })
 
   // A `Client` that failed on a surface says why in the log; the engine draws the site again.

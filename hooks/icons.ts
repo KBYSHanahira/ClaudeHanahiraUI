@@ -131,8 +131,6 @@ export const ICON_FILL: Partial<Record<IconName, string>> = {
 /** How strong the soft fill is under the line: enough to read as solid, light enough to keep the line. */
 export const ICON_FILL_OPACITY = 0.3
 
-export const hasIcon = (name: string): name is IconName => Object.prototype.hasOwnProperty.call(ICONS, name)
-
 /**
  * An icon as a `<g>` to drop inside another SVG: its top-left corner at (x, y), `size` px square.
  * The stroke is set in icon units, so a small icon keeps a sturdy line. `fill` is the strength

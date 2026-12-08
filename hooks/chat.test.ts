@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { base, fmtReset, badgeSvg, cardSvg, liveSpeed, speedScale, countSvg, fmtClock, fmtCost, fmtElapsed, fmtTokens, fmtSpeed, tokensPerSec, pillSvg, mascotSvg, MASCOT, HUE, PILL, MOTION, easeOut, cubicBezier, tickerSvg, glideHolder, glideStyle, reelText, EASE, INK } from './chat'
+import { base, fmtReset, liveSpeed, steadySpeed, fmtClock, fmtCost, fmtElapsed, fmtTokens, fmtSpeed, tokensPerSec, MOTION, reelText } from './chat'
 
 /** Rounded to cents: the engine's test kit has no toBeCloseTo. */
 const cents = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100)
@@ -22,9 +22,6 @@ describe('format', () => {
     expect(fmtElapsed(Infinity)).toBe('0s')
   })
 
-  test('badgeSvg escapes the glyph', () => {
-    expect(badgeSvg('#fff', '>_', 30)).toContain('&gt;_')
-  })
 })
 
 
@@ -102,74 +99,7 @@ describe('tokensPerSec', () => {
   })
 })
 
-describe('pillSvg', () => {
-  test('is a full capsule that carries the label and colours', () => {
-    const { svg, width, height } = pillSvg('done', '#a9e6b4', '#2d4232', 24, false, 'check')
-    expect(svg).toContain('rx="12"')
-    expect(svg).toContain('>done</text>')
-    expect(svg).toContain('stroke-linecap="round"') // the check mark is drawn, not typed
-    expect(svg).toContain('#2d4232')
-    expect(svg).toContain(`width="${width}"`)
-    expect(height).toBe(24)
-  })
-
-  test('longer labels make wider capsules', () => {
-    expect(pillSvg('1 removed', '#fff', '#000').width).toBeGreaterThan(pillSvg('1 added', '#fff', '#000').width)
-  })
-
-  test('pins the label width so the fit does not depend on the font', () => {
-    expect(pillSvg('91 ms', '#fff', '#000').svg).toContain('textLength=')
-  })
-
-  test('escapes markup characters in the label', () => {
-    expect(pillSvg('a<b&c', '#fff', '#000').svg).toContain('a&lt;b&amp;c')
-  })
-})
-
-describe('pills and tiles are still', () => {
-  test('no pill or tile carries an animation, running or not', () => {
-    for (const svg of [
-      pillSvg('running', '#f9c6dc', '#2d3a3f', 24, true).svg,
-      pillSvg('done', PILL.ok.fg, PILL.ok.bg, 22, false, 'check').svg,
-      pillSvg('error', PILL.bad.fg, PILL.bad.bg, 22, false, 'cross').svg,
-      badgeSvg('#7cb7ff', 'file', 32, true),
-      badgeSvg('#7cb7ff', 'file', 32, false),
-    ]) {
-      expect(svg).not.toContain('@keyframes')
-      expect(svg).not.toContain('<set ')
-    }
-  })
-
-  test('the dots make room: a running capsule is wider', () => {
-    expect(pillSvg('running', '#fff', '#000', 24, true).width).toBeGreaterThan(pillSvg('running', '#fff', '#000', 24, false).width)
-  })
-
-  test('every picture is well-formed: no tag repeats an attribute', () => {
-    const all = [
-      pillSvg('error', '#fff', '#000', 22, false, 'cross').svg,
-      pillSvg('running', '#fff', '#000', 22, true).svg,
-      badgeSvg('#fff', 'file', 32, false),
-      badgeSvg('#fff', 'file', 32, true),
-    ]
-    for (const svg of all)
-      for (const tag of svg.match(/<[a-zA-Z][^>]*>/g) ?? []) {
-        const names = [...tag.matchAll(/\s([\w:-]+)=/g)].map(m => m[1])
-        expect(names.length).toBe(new Set(names).size)
-      }
-  })
-})
-
 describe('band pictures', () => {
-
-  test('a card is a still picture', () => {
-    expect(cardSvg('Cost', '≈$15.62', { icon: 'coin', iconColor: '#f3cf7a' }).svg).not.toContain('@keyframes')
-    expect(cardSvg('Time', '1:06', { icon: 'stopwatch' }).svg).toContain('>1:06</text>')
-  })
-
-  test('a card carries its label and value, escaped, and grows with the value', () => {
-    expect(cardSvg('A<B', '1&2').svg).toContain('A&lt;B')
-    expect(cardSvg('Cost', '≈$1,234,567.89').width).toBeGreaterThan(cardSvg('Cost', '1').width)
-  })
 
   test('live speed is the rate over the recent window, in tokens', () => {
     // 400 chars a second at 4 chars a token is 100 tokens a second.
@@ -182,6 +112,17 @@ describe('band pictures', () => {
     expect(cents(liveSpeed(s, 2000, { charsPerToken: 2 }))).toBe(200)
   })
 
+  test('a burst sets no peak: one piece over half the window is not a steady rate', () => {
+    const steady: Array<[number, number]> = [[0, 0], [400, 160], [800, 320], [1200, 480]]
+    expect(cents(steadySpeed(steady, 1200, { windowMs: 1200, minMs: 1000 }))).toBe(100)
+    // Quiet for a second, then 10,000 characters at once: liveSpeed reads ~2000 tok/s.
+    const burst: Array<[number, number]> = [[0, 0], [100, 40], [1150, 10040]]
+    expect(liveSpeed(burst, 1150, { windowMs: 1200, minMs: 1000 })).toBeGreaterThan(2000)
+    expect(steadySpeed(burst, 1150, { windowMs: 1200, minMs: 1000 })).toBeNull()
+    expect(steadySpeed([], 0)).toBeNull()
+    expect(steadySpeed([[0, 0], [1100, 440]], 1100, { windowMs: 1200, minMs: 1000 })).toBeNull()
+  })
+
   test('a stalled stream reads as slowing, and 0 once a whole window has passed with nothing', () => {
     // 100 tok/s up to 2000 ms, then nothing more arrives.
     const s: Array<[number, number]> = [[1200, 0], [1400, 80], [1600, 160], [1800, 240], [2000, 320]]
@@ -191,34 +132,6 @@ describe('band pictures', () => {
     expect(at(2900)).toBe(0)
   })
 
-  test('the speedometer scale is a round step clear of the peak', () => {
-    expect(speedScale(0)).toBe(50)
-    expect(speedScale(91)).toBe(150)
-    expect(speedScale(122)).toBe(150)
-    expect(speedScale(140)).toBe(200)
-    expect(speedScale(5000)).toBe(6000)
-  })
-})
-
-describe('countSvg', () => {
-  test('says what it counts: the number and its word, singular or plural', () => {
-    expect(countSvg(8).svg).toContain('>tools</text>')
-    expect(countSvg(1).svg).toContain('>tool</text>')
-    expect(countSvg(0).svg).toContain('>0')
-  })
-
-  test('has a hover title explaining itself', () => {
-    expect(countSvg(3).svg).toContain('<title>Tool calls this turn</title>')
-  })
-
-  test('grows wider with more digits and a longer word', () => {
-    expect(countSvg(1234).width).toBeGreaterThan(countSvg(1).width)
-    expect(countSvg(5, { label: 'calls' }).width).toBeGreaterThan(countSvg(5, { label: 'x' }).width)
-  })
-
-  test('carries the bolt icon, drawn', () => {
-    expect(countSvg(2).svg).toContain('stroke-linecap="round"')
-  })
 })
 
 describe('fmtReset', () => {
@@ -254,17 +167,6 @@ describe('base', () => {
   })
 })
 
-describe('steady widths', () => {
-  test('a pill and the tool counter hold a minimum width, so what follows them never shifts', () => {
-    const working = pillSvg('working', '#fff', '#000', 24, true).width
-    expect(pillSvg('idle', '#fff', '#000', 24, false, undefined, working).width).toBe(working)
-    expect(pillSvg('idle', '#fff', '#000').width).toBeLessThan(working)
-    const room = countSvg(999).width
-    expect(countSvg(3, { minWidth: room }).width).toBe(room)
-    expect(countSvg(3).width).toBeLessThan(room)
-  })
-})
-
 // The band's motion (MOTION): CSS in each picture that keeps its picture, figures that glide.
 describe('motion', () => {
   /**
@@ -289,44 +191,6 @@ describe('motion', () => {
     return out.replace(/ class="[^"]*"/g, '')
   }
 
-  test('easeOut is EASE.out as a function: 0 to 1, fast first, held past the ends', () => {
-    expect(Math.abs(easeOut(0) - 0)).toBeLessThan(1e-6)
-    expect(Math.abs(easeOut(1) - 1)).toBeLessThan(1e-6)
-    expect(easeOut(0.5)).toBeGreaterThan(0.85)
-    expect(Math.abs(easeOut(-1) - 0)).toBeLessThan(1e-6)
-    expect(Math.abs(easeOut(2) - 1)).toBeLessThan(1e-6)
-    // The browser's own curve: linear stays linear.
-    expect(Math.abs(cubicBezier(0, 0, 1, 1)(0.3) - 0.3)).toBeLessThan(1e-6)
-  })
-
-  test('a gauge glides from where it was, with its age, while it plays, then the plain picture', () => {
-    const g = glideHolder(400, 1000)
-    expect(g.from('n', 10, 0)).toBe(null) // seen first: nothing to glide from
-    expect(g.from('n', 10, 50)).toBe(null)
-    expect(g.from('n', 80, 2000)).toEqual({ from: 10, age: 0 })
-    // Its age goes with it, so a picture drawn again plays on from there, not from the start.
-    expect(g.from('n', 80, 2250)).toEqual({ from: 10, age: 250 })
-    expect(g.from('n', 80, 3000)).toBe(null) // played: the plain picture, which looks the same
-    // A new reading mid-glide starts from where the last one had got to, never back.
-    g.from('m', 0, 0)
-    g.from('m', 100, 5000)
-    const on = g.from('m', 200, 5200)!
-    expect(on.from).toBeGreaterThan(50)
-    expect(on.from).toBeLessThan(100)
-    expect(on.age).toBe(0)
-    expect(g.from('m', null, 5300)).toBe(null)
-    expect(g.from('m', 40, 5400)).toBe(null) // after a gap, seen first again
-  })
-
-  test('a motion plays from its age: drawn again mid-way, it goes on rather than starting over', () => {
-    const attrs = 'font-size="14" font-weight="700"'
-    expect(reelText(10, 20, 14, attrs, '2', { from: '1', age: 180 })).toContain(`.reel{animation:reel ${MOTION.rollMs}ms -180ms both}`)
-    expect(reelText(10, 20, 14, attrs, '2', { from: '1', age: 180 })).toContain('-180ms both}')
-    expect(glideStyle('arc', 'width', v => `${v}px`, { from: 10, age: 120 }, 50)).toContain(`animation:arc ${MOTION.glideMs}ms ${EASE.out} -120ms both`)
-    // A bare start is a motion just begun.
-    expect(glideStyle('arc', 'width', v => `${v}px`, 10, 50)).toContain('-0ms both')
-  })
-
   test('a reel: the shared front stays, the strip rests on the new value and plays up from the old', () => {
     const attrs = 'font-size="14" font-weight="700"'
     expect(reelText(10, 20, 14, attrs, '≈$18.37')).toBe('<text x="10" y="20" font-size="14" font-weight="700">≈$18.37</text>')
@@ -343,65 +207,4 @@ describe('motion', () => {
     expect(reelText(10, 20, 14, attrs, '10%', '9%')).not.toMatch(/fill-opacity="0">/)
   })
 
-  test('the elapsed clock rolls each second in and holds its width from the start', () => {
-    const plain = tickerSvg('4s', { minText: '59m 59s' })
-    expect(plain.svg).not.toContain('<style>')
-    expect(plain.width).toBe(tickerSvg('59m 59s').width)
-    const rolling = tickerSvg('5s', { from: '4s', minText: '59m 59s' })
-    expect(rolling.svg).toContain('@keyframes reel')
-    expect(rolling.width).toBe(plain.width)
-    // Only the digits that change turn: '1m 1' stays put as 1m 19s becomes 1m 20s.
-    expect(tickerSvg('1m 20s', { from: '1m 19s' }).svg).toContain('>1m </text>')
-  })
-})
-
-describe('mascot', () => {
-  const art = (on: boolean, opts: { enter?: number | null; motion?: boolean } = {}) => mascotSvg(on, 0, 0, 30, opts)
-
-  test('a ringed planet in line art, no face: lit bands awake, all grey asleep', () => {
-    const awake = art(true)
-    expect(awake).toContain('clip-path="url(#pl-c)"')
-    expect(awake).toContain(`stroke="${HUE.signal}"`)
-    expect(awake).toContain(`stroke="${HUE.amber}"`)
-    expect(awake).toContain('rotate(-22 ')
-    // No face: no eyes, cheeks or z.
-    expect(awake).not.toContain(HUE.night)
-    expect(awake).not.toContain(HUE.petal)
-    expect(awake).not.toContain('</text>')
-    const asleep = art(false)
-    expect(asleep).not.toContain(HUE.signal)
-    expect(asleep).not.toContain(HUE.amber)
-    expect(asleep).toContain(`stroke="${INK.detail}"`)
-  })
-
-  test('it keeps its shape at any width: the box scales by its own aspect', () => {
-    expect(mascotSvg(true, 3, 4, 15)).toContain(`<svg x="3" y="4" width="15" height="${(15 * MASCOT.h) / MASCOT.w}" viewBox="0 0 ${MASCOT.w} ${MASCOT.h}"`)
-  })
-
-  test('the bands drift and the ring runs only awake with motion; the hop plays only on waking', () => {
-    const moving = art(true, { motion: true })
-    expect(moving).toContain('class="drift"')
-    expect(moving).toContain('class="dash"')
-    expect(moving).toMatch(/\.drift\{animation:drift \d+ms linear infinite\}/)
-    expect(moving).toMatch(/\.dash\{animation:dash \d+ms linear infinite\}/)
-    expect(art(false, { motion: true })).not.toContain('@keyframes')
-    expect(art(true)).not.toContain('@keyframes')
-    expect(art(true, { enter: 120 })).toContain(`animation:hop ${MOTION.twinkleMs}ms`)
-    expect(art(true, { enter: 120 })).toContain('-120ms both')
-    expect(art(true, { enter: MOTION.twinkleMs })).not.toContain('hop')
-    expect(art(true, { enter: null })).not.toContain('hop')
-    expect(art(false, { enter: 120 })).not.toContain('hop')
-  })
-
-  test('the drift slides one wave a loop, under half a px a frame', () => {
-    const svg = art(true, { motion: true })
-    const [, px, ms] = /translateX\((\d+)px\)\}\}\.drift\{animation:drift (\d+)ms/.exec(svg)!
-    expect(Number(px) / (Number(ms) / 1000) / 60).toBeLessThan(0.5)
-  })
-
-  test('motion holds no time and rests on the still mascot', () => {
-    expect(art(true, { motion: true })).toBe(art(true, { motion: true }))
-    const strip = (svg: string) => svg.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/ class="(hop|drift|dash)"/g, '')
-    expect(strip(art(true, { motion: true, enter: 50 }))).toBe(art(true))
-  })
 })

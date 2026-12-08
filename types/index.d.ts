@@ -15,7 +15,9 @@ export type Usage = {
 
 // Hanahira Claude UI mode as the band tells it: on once one of its skills loads, off once the
 // person switches it off; `loaded` names the parts loaded this session ('core', 'design', ...).
-export type Skill = { on: boolean; loaded: string[] }
+// `level`: the level picked by a command or the band's buttons; left out (older records) = full.
+export type Level = 'lite' | 'full' | 'ultra'
+export type Skill = { on: boolean; loaded: string[]; level?: Level }
 
 // How the latest main turn ended: the band's status chip and bar show it until the next starts.
 export type Outcome = 'done' | 'error' | 'stopped'

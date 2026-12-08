@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { keepCards, addUsage, dangerous, asList, asSkill, hanahiraPart, modeFrom, modeSwitch, skillCommand, clip, glyph, limitLabel, shortLimitLabel, sameLimits, scopedLimits, streamChars, toUsage, weeklyModel, contextLeft, limitLeft, meter, ringSvg, tone, top } from './register'
+import { keepCards, addUsage, dangerous, asList, asSkill, hanahiraPart, modeFrom, modeNote, noteMode, compactInstructions, modeSwitch, skillCommand, clip, limitLabel, shortLimitLabel, sameLimits, scopedLimits, streamChars, toUsage, learnCompact, weeklyModel, meter, tone, top } from './register'
 
 
 describe('guard pattern', () => {
@@ -97,34 +97,6 @@ describe('usage helpers', () => {
 })
 
 describe('rings', () => {
-  test('ringSvg draws a track and a proportional arc', () => {
-    const svg = ringSvg(25, '#a9b6ec', 40)
-    expect(svg).toContain('width="40"')
-    expect(svg).toContain('stroke="#a9b6ec"')
-    const c = 2 * Math.PI * 19.5
-    expect(svg).toContain(`stroke-dasharray="${(c / 4).toFixed(2)} ${c.toFixed(2)}"`)
-  })
-
-  test('ringSvg omits the arc at zero and clamps over 100', () => {
-    expect(ringSvg(0, '#fff', 40)).not.toContain('stroke-dasharray')
-    const c = 2 * Math.PI * 19.5
-    expect(ringSvg(250, '#fff', 40)).toContain(`stroke-dasharray="${c.toFixed(2)} ${c.toFixed(2)}"`)
-  })
-
-  test('ringSvg glides its arc from the last reading in CSS, resting on the new one', () => {
-    const c = 2 * Math.PI * 19.5
-    const plain = ringSvg(80, '#a9b6ec', 40)
-    expect(plain).not.toContain('<style>')
-    expect(ringSvg(80, '#a9b6ec', 40, { from: 80 })).toBe(plain)
-    const gliding = ringSvg(80, '#a9b6ec', 40, { from: 20 })
-    expect(gliding).toContain(`stroke-dasharray="${(c * 0.8).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 22 22)" class="arc"/>`)
-    expect(gliding).toContain(`@keyframes arc{from{stroke-dasharray:${(c * 0.2).toFixed(2)} ${c.toFixed(2)}}`)
-  })
-
-  test('glyph steps through quarters', () => {
-    expect([0, 25, 50, 75, 100].map(glyph)).toEqual(['○', '◔', '◑', '◕', '●'])
-    expect(glyph(NaN)).toBe('○')
-  })
 
   test('limitLabel names the windows', () => {
     expect(limitLabel('five_hour')).toBe('5-hour limit')
@@ -135,27 +107,8 @@ describe('rings', () => {
     expect(shortLimitLabel('spend_limit')).toBe('spend limit')
   })
 
-  test('what is left: tokens of the context window, a share of a limit', () => {
-    expect(contextLeft(279_000, 1_000_000, 28)).toBe('721k left')
-    expect(contextLeft(null, null, 28)).toBe('72% left')
-    expect(contextLeft(null, null, null)).toBeNull()
-    expect(contextLeft(1_200_000, 1_000_000, 100)).toBe('0 left')
-    expect(limitLeft(12)).toBe('88% left')
-    expect(limitLeft(20.6)).toBe('79% left')
-    expect(limitLeft(130)).toBe('0% left')
-    expect(limitLeft(-20)).toBe('100% left')
-    expect(limitLeft(NaN)).toBe('—')
-    expect(contextLeft(null, null, NaN)).toBeNull()
-    expect(contextLeft(null, null, -5)).toBe('100% left')
-  })
 })
 
-
-describe('ring', () => {
-  test('is a still picture, near the limit too', () => {
-    expect(ringSvg(90, '#f2879a', 38)).not.toContain('@keyframes')
-  })
-})
 
 describe('asList', () => {
   test('passes a real list through', () => {
@@ -207,6 +160,10 @@ describe('Hanahira Claude UI mode', () => {
     expect(modeSwitch('/hanahira claude ui OFF')).toBe('off')
     expect(modeSwitch('Hanahira Claude UI V20 on, then check this')).toBe('on')
     expect(modeSwitch('turn on Hanahira Claude UI and review the config')).toBe('on')
+    expect(modeSwitch('/Hanahira Claude UI review')).toBe('on')
+    expect(modeSwitch('/hanahira claude ui audit src/')).toBe('on')
+    expect(modeSwitch('please Hanahira Claude UI review this')).toBeNull()
+    expect(modeSwitch('/Hanahira Claude UI reviewer')).toBeNull()
     expect(modeSwitch('use Hanahira Claude UI')).toBe('on')
     expect(modeSwitch('/Hanahira Claude UI ultra')).toBe('on')
     expect(modeSwitch('/Hanahira Claude UI on /Hanahira Claude UI off')).toBe('off')
@@ -230,17 +187,19 @@ describe('Hanahira Claude UI mode', () => {
   })
 
   test('a typed skill command is the switch: its part, and off only when its argument says so', () => {
-    expect(skillCommand('/hanahira-claude-ui:hanahira-claude-ui')).toEqual({ part: 'core', on: true })
+    expect(skillCommand('/hanahira-claude-ui:hanahira-claude-ui')).toEqual({ part: 'core', on: true, level: 'full' })
     expect(skillCommand('/hanahira-claude-ui-dev:hanahira-claude-ui-design check the band')).toEqual({ part: 'design', on: true })
     expect(skillCommand('/hanahira-claude-ui:hanahira-claude-ui off')).toEqual({ part: 'core', on: false })
-    expect(skillCommand('  /hanahira-claude-ui:hanahira-claude-ui ultra')).toEqual({ part: 'core', on: true })
+    expect(skillCommand('  /hanahira-claude-ui:hanahira-claude-ui ultra')).toEqual({ part: 'core', on: true, level: 'ultra' })
+    expect(skillCommand('/hanahira-claude-ui lite')).toEqual({ part: 'core', on: true, level: 'lite' })
+    expect(skillCommand('/hanahira-claude-ui review')).toEqual({ part: 'core', on: true })
   })
 
   test('the command as the engine names it, or wraps it in the text, is read too', () => {
-    expect(skillCommand('Base directory for this skill: …', { name: 'hanahira-claude-ui:hanahira-claude-ui', args: '' })).toEqual({ part: 'core', on: true })
+    expect(skillCommand('Base directory for this skill: …', { name: 'hanahira-claude-ui:hanahira-claude-ui', args: '' })).toEqual({ part: 'core', on: true, level: 'full' })
     expect(skillCommand('', { name: 'hanahira-claude-ui-dev:hanahira-claude-ui-data', args: 'off' })).toEqual({ part: 'data', on: false })
     const wrapped = '<command-message>hanahira-claude-ui:hanahira-claude-ui</command-message>\n<command-name>/hanahira-claude-ui:hanahira-claude-ui</command-name>\n# Hanahira Claude UI'
-    expect(skillCommand(wrapped)).toEqual({ part: 'core', on: true })
+    expect(skillCommand(wrapped)).toEqual({ part: 'core', on: true, level: 'full' })
     expect(skillCommand('<command-name>/hanahira-claude-ui:hanahira-claude-ui</command-name><command-args>off</command-args>')).toEqual({ part: 'core', on: false })
     expect(skillCommand('/hanahira-claude-ui:hanahira-claude-ui', { name: 'commit', args: '' })).toBe(null)
   })
@@ -263,7 +222,7 @@ describe('Hanahira Claude UI mode', () => {
     const skillCall = (skill: string) => ({ role: 'assistant', text: '', toolUses: [{ tool: 'Skill', input: { skill } }] })
     expect(modeFrom([])).toEqual({ on: false, loaded: [] })
     expect(modeFrom([user('<command-name>/hanahira-claude-ui:hanahira-claude-ui</command-name>'), skillCall('hanahira-claude-ui:hanahira-claude-ui-design')]))
-      .toEqual({ on: true, loaded: ['core', 'design'] })
+      .toEqual({ on: true, loaded: ['core', 'design'], level: 'full' })
     expect(modeFrom([user('/Hanahira Claude UI on'), user('fix this'), user('/Hanahira Claude UI off')])).toEqual({ on: false, loaded: [] })
   })
 
@@ -281,6 +240,32 @@ describe('Hanahira Claude UI mode', () => {
     expect(modeFrom([{ role: 'user', text: body }]).on).toBe(false)
     expect(modeFrom([{ role: 'user', text: '<system-reminder>"turn on Hanahira Claude UI"</system-reminder>hi' }]).on).toBe(false)
     expect(modeFrom([{ role: 'user', text: '/Hanahira Claude UI on' }, { role: 'user', text: 'turn off Hanahira Claude UI', toolResults: [{}] }]).on).toBe(true)
+  })
+})
+
+describe('the mode across a compaction', () => {
+  const user = (text: string) => ({ role: 'user', text, toolUses: [] })
+  test('the note names the mode and its parts, and reads back', () => {
+    const note = modeNote({ on: true, loaded: ['core', 'design'] })
+    expect(note).toContain('hanahira-claude-ui, hanahira-claude-ui-design')
+    expect(noteMode(note)).toEqual({ on: true, loaded: ['core', 'design'] })
+    expect(noteMode(modeNote({ on: true, loaded: [] }))).toEqual({ on: true, loaded: ['core'] })
+    expect(noteMode('please write <hanahira-claude-ui-mode state="on" parts="core"> in the doc')).toBe(null)
+    expect(noteMode('hello')).toBe(null)
+  })
+  test('after a summary, the note keeps the mode ON; a later off still wins', () => {
+    const note = user(modeNote({ on: true, loaded: ['core', 'data'] }))
+    expect(modeFrom([user('This session is being continued from a previous conversation...'), note, user('next task')]))
+      .toEqual({ on: true, loaded: ['core', 'data'] })
+    expect(modeFrom([note, user('/Hanahira Claude UI off')]).on).toBe(false)
+    expect(modeFrom([user('/Hanahira Claude UI off')]).on).toBe(false)
+  })
+  test('the note is not the person switching it on, nor a switch in its own words', () => {
+    expect(modeSwitch(modeNote({ on: true, loaded: ['core'] }))).toBe(null)
+  })
+  test('the summarizer is told to keep the mode, after its own instructions', () => {
+    expect(compactInstructions(undefined, { on: true, loaded: ['core'] })).toBe('State in the summary that Hanahira Claude UI mode is ON (parts loaded: core).')
+    expect(compactInstructions('keep the plan', { on: true, loaded: ['core', 'api'] }).startsWith('keep the plan\n\nState')).toBe(true)
   })
 })
 
@@ -368,7 +353,7 @@ describe('switches the reviewers found wrong', () => {
     for (const s of ['Hanahira-Claude-UI on', 'Hanahira Claude UI V33 on', 'Hanahira Claude UI on. Is it working?']) expect(modeSwitch(s), s).toBe('on')
   })
   test('the command: bare is on, status switches nothing, any case', () => {
-    expect(skillCommand('/hanahira-claude-ui')).toEqual({ part: 'core', on: true })
+    expect(skillCommand('/hanahira-claude-ui')).toEqual({ part: 'core', on: true, level: 'full' })
     expect(skillCommand('/HANAHIRA-CLAUDE-UI off')).toEqual({ part: 'core', on: false })
     expect(skillCommand('/hanahira-claude-ui ปิด')?.on).toBe(false)
     expect(modeFrom([{ role: 'user', text: '/hanahira-claude-ui off' }, { role: 'user', text: '/hanahira-claude-ui status' }]).on).toBe(false)
@@ -383,6 +368,27 @@ describe('switches the reviewers found wrong', () => {
 describe('toUsage', () => {
   test('a missing field is null, never a throw or NaN', () => {
     expect(toUsage(null)).toEqual({ usd: null, percent: null, tokens: null, window: null, limits: [] })
+    // A compaction window below the model's is the one the context is measured against.
+    expect(toUsage({ context: { tokens: 225_000, window: 1_000_000, percent: 23 } }, 400_000)).toMatchObject({ tokens: 225_000, window: 400_000, percent: 56 })
+    expect(toUsage({ context: { tokens: 225_000, window: 200_000, percent: 100 } }, 400_000)).toMatchObject({ window: 200_000, percent: 100 })
+    expect(toUsage({ context: { tokens: 225_000, window: 1_000_000, percent: 23 } }, null)).toMatchObject({ window: 1_000_000, percent: 23 })
+  })
+
+  test('the compaction window is read again when it changes, at once when forced', async () => {
+    let raw = 400_000
+    let t = 1_000_000
+    let asks = 0
+    const $ = { clock: { now: async () => t }, session: { usage: async () => (asks++, { context: { window: 1_000_000, breakdown: { rawMaxTokens: raw } } }) } } as never
+    expect(await learnCompact($, true)).toBe(true)
+    expect(toUsage({ context: { tokens: 200_000, window: 1_000_000 } }).window).toBe(400_000)
+    raw = 500_000
+    expect(await learnCompact($)).toBe(false) // within 10 s: not asked
+    expect(asks).toBe(1)
+    expect(await learnCompact($, true)).toBe(true) // a change of setting forces it
+    expect(toUsage({ context: { tokens: 200_000, window: 1_000_000 } })).toMatchObject({ window: 500_000, percent: 40 })
+    t += 10_000
+    expect(await learnCompact($)).toBe(false) // asked again, unchanged
+    expect(asks).toBe(3)
     expect(toUsage({ context: { percent: 40, tokens: 80_000 }, rateLimits: [null, { kind: 'five_hour', percentUsed: 12 }, { percentUsed: 3 }] })).toEqual({
       usd: null, percent: 40, tokens: 80_000, window: null, limits: [{ kind: 'five_hour', percentUsed: 12 }],
     })

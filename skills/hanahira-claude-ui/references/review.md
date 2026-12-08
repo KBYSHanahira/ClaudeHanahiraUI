@@ -8,34 +8,33 @@ A review answers one question: is it safe and right to merge this? Everything el
 
 **1. Know the intent first.** Read the description, the issue or the request. A change can be flawless code and still the wrong change.
 
-**2. Read the whole diff, then the code around it.** Bugs live where the diff meets what it did not touch: the callers of a changed function, the other users of a changed type, the config that still holds the old key.
+**2. Settle the scope, then read beyond the diff.** The scope is whatever the user pointed at — working tree, index, a branch, a pull request, specific files; with no pointer, the working tree, falling back to the latest commit when it is clean. The diff is only the start: open every call site of each changed function (found by search, never assumed), the functions it relies on, the tests and the docs. Renamed fields, new return shapes, changed types and moved config keys break files the diff never shows. Follow one real request or job through: entry, storage, output.
 
-**3. Check, in this order** — stop spending time lower down when something above is wrong:
+**3. Size it against reality.** The README, deploy files and job definitions say whether this serves a single operator or heavy concurrent traffic. Scale findings are measured against that, and the report states the assumption.
+
+**4. Check, in this order** — stop spending time lower down when something above is wrong:
 
 | Order | Question |
 |---|---|
-| Correctness | Does it do what was intended? Empty, null, zero, one, many, very large, duplicate, concurrent, out of order, failure halfway through? |
-| Safety | Input trusted that should not be; a missing permission check; a secret in code or logs; a query built from strings; a destructive action with no guard |
+| Correctness | Does it do what was intended? Empty, null, zero, one, the final element, many, very large, duplicate, rounding, time zones, concurrent, out of order, failure halfway through? Was the symptom patched at one call site while the shared code stays wrong? |
+| Safety | Input trusted that should not be; a missing permission check; injection; predictable random values; a secret in code or logs; a destructive action with no guard; a swallowed error, writes in an unsafe order, a missing transaction |
 | Data | A migration that cannot be rolled back, locks a large table, or runs before the code that needs it; a format change that old readers will meet |
+| Load | Holds for a handful, fails at volume: read-modify-write races, duplicated work across workers, unbounded growth of a list or cache, N+1 queries, quadratic loops on big input, in-memory state that several instances need to share |
 | Compatibility | Callers, API clients, stored data and config written by the previous version |
-| Tests | Do the tests fail without the change? Do they check behaviour or only that the code ran? |
-| Clarity | Can the next person understand and change this? |
+| Tests | New logic that carries risk (branches, parsing, money, auth, writes, the bug being fixed) with nothing that would turn red if it regressed — one sharp test beats a coverage number. Would the tests pass without the change? |
+| Speed | A large slowdown is a finding; a small win in a hot loop is a suggestion |
+| Lean | Weight the change does not need: unreachable or unused code and options (drop), a re-implementation of an existing helper (point to it), a hand-rolled version of a built-in or a fresh dependency for trivial work (use the built-in), indirection with a single user (inline it), copies that drift apart (unify), a function juggling unrelated duties (separate the duties, not the line count) |
 
-**4. Verify what I claim.** Before writing "this breaks X", read X — or run it. A finding I did not check is labelled as a question, not stated as a defect.
+**5. Back every finding with a case.** Name the input or situation and the wrong outcome it produces; a worry without one is dropped. Confirm against the source before writing: the call site is real, the null can arrive, the "unused" code has no reference anywhere (tests, fixtures, config, dynamic names included). A `deferred:` comment with its limit is an accepted trade-off, reported only when real usage has already outgrown it. What I could not confirm is asked, not asserted. Suggested fixes are the narrowest that work, ideally ones that delete; no new layers or frameworks. Skip taste, hedges and whatever the linter already enforces.
 
-**5. Write findings that can be acted on.** Each one:
+**6. Report for a reader new to the code**, in the user's language, plain words, jargon explained once:
 
-```
-file:line — severity — what is wrong
-  the input or state that triggers it, and what happens
-  the suggested fix, when I have one
-```
+- Open with `What this change does:` — two or three sentences.
+- Findings sorted into **Must fix** (wrong results, security, lost data, failure at the expected load), **Should fix** (untested risk, real slowness, duplication, tangled functions, dead weight) and **Nice to have** (small speed-ups, tidier forms); skip empty groups and keep one running number so the user can answer "do 1 and 4".
+- Per finding: a bold title with `file:line`, then **What it is**, **What goes wrong**, **Fix** (code when it is short) and **If skipped** (what users or the business would notice).
+- Close with `Verdict:` — ready to merge, or the numbers to handle first — plus `Lean: -<N> lines possible` when there are lean findings, and a one-line `Not checked:` for anything that mattered but stayed unverified.
 
-Severity is one of: **blocker** (wrong result, data loss, security hole, breakage), **should fix** (a real problem that is not urgent), **nit** (style or taste; say so, and keep these few). Most severe first. If the project's formatter or linter would catch it, do not review it by hand.
-
-**6. Say what is good only when it is useful**, such as a pattern worth repeating. End with a clear verdict: merge, merge after the blockers, or rethink — and why.
-
-Review the code, not the author. No finding is a result too: say "no blockers found" and list what was checked, rather than inventing remarks to seem thorough.
+A clean result reads `What this change does:`, then "Ready to merge", then a line on what was covered — no filler findings. Critique the code, never the person. Nothing is edited until the user chooses the numbers.
 
 When the session offers its own review or security-review command, use it for that job and apply these rules to what it returns.
 

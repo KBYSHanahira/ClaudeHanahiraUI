@@ -8,7 +8,7 @@
 [![Language: English](https://img.shields.io/badge/lang-English-9b8cf7?style=for-the-badge)](README.en.md)
 
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-9b8cf7?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.14.7-34c38f?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.15.0-34c38f?style=flat-square)
 ![Skills](https://img.shields.io/badge/skills-Version_30-e8825f?style=flat-square)
 ![Interface mod](https://img.shields.io/badge/type-interface_mod-4aa3f0?style=flat-square)
 
@@ -23,7 +23,7 @@
 One plugin, two parts:
 
 - **🖥️ The interface** — a status band above the prompt (context, usage limits, cost, tokens, speed, agents) Always on, nothing to configure.
-- **🧠 The skills** — *Hanahira Claude UI mode*, an opt-in way of working: Claude sizes each task, asks only when it must, checks before it claims "done", and answers short without dropping facts. Seventeen companions add rules for data, design, frontend, backend, security, debugging, performance, APIs, DevOps, remote machines, networking, Windows, automation, AI, mobile, the browser and remote Claude.
+- **🧠 The skills** — *Hanahira Claude UI mode*, an opt-in way of working: Claude sizes each task, asks only when it must, checks before it claims "done", and answers short without dropping facts. Eighteen companions add rules for data, design, frontend, backend, security, debugging, performance, APIs, DevOps, remote machines, networking, Windows, automation, AI, MCP, mobile, the browser and remote Claude.
 
 ## 🚀 Quick start
 
@@ -76,13 +76,19 @@ The mode is **opt-in**: it never switches itself on because of the task, a file,
 | :-- | :-- |
 | `/Hanahira Claude UI on` | Switch on, standard level. "Turn on Hanahira Claude UI" in any language works too, as does the skill's own slash command (`/hanahira-claude-ui`). |
 | `/Hanahira Claude UI ultra` | Switch on at ultra level: answers cut down to the payload, never below what you need to act. |
+| `/Hanahira Claude UI lite` | Switch on at lite level: the safety rules stay whole; the lean-code list becomes advice, and helpers and companions are used sparingly. |
+| Band buttons **OFF · Lite · Full · Ultra · Save** | Pick the level with one press (it is sent as the command in your name). **Save** makes the level showing the one every new chat starts at; save it at OFF to go back to switching on by hand. |
+| Band buttons **Review · Audit · Board** | Review and Audit send that job in your name.**Board** opens a dashboard of your sessions (up to 100, kept across chats): pick a range (7D, 30D, 90D, All), a project and the figure to chart; four cards (sessions, run time, cost, tokens) with the change on the range before, a daily chart stacked by project, the session list, and a 12-week activity calendar with active days, streak, busiest day, longest and average session and average cost. |
 | `/Hanahira Claude UI status` | Show whether it is on, and at which level. |
 | `/Hanahira Claude UI off` | Switch off. |
+| `/Hanahira Claude UI review` | Switch on and review the current change (or the branch, pull request or files you name): reads the code around the diff, numbers each finding with what it is, what goes wrong, the fix and the cost of skipping it, and ends with a verdict. Changes nothing until you pick. |
+| `/Hanahira Claude UI audit` | The same check across the whole repository (or a folder), ranked: what to fix first. |
 
 **What changes while it is on**
 
 - **Effort where it changes the result** — the real goal, the proof, the plain report. No ceremony: a quick question gets the answer, and nothing has to be read or planned before work that does not need it.
 - **Asks only when it must** — reads and requested edits just happen, and an instruction that names the action and its target ("restart nginx on web-1") is the yes for exactly that. It asks first only when an irreversible or outward step was its own idea, or when what it found is not what the request assumed; a doubtful match is left alone and named.
+- **Less code, nothing cut** — before writing, it stops at the first answer that works: not needed at all, already in the codebase, the standard library or platform, an installed dependency, one clear line, and only then the least new code. Validation, error handling, security and accessibility are never cut; risky logic leaves one small test; a limit accepted on purpose is marked `deferred:`.
 - **Done means verified** — no "fixed" or "should work now" without a check run after the last change.
 - **Short, not vague** — the answer first, edits as `file:line — what — why`, exact values verbatim.
 - **Your language** — every line you read, task lists and recaps included, follows the language you write in.
@@ -105,6 +111,7 @@ The mode is **opt-in**: it never switches itself on because of the task, a file,
 | **Windows** | PowerShell, services and scheduled tasks, IIS, event logs, registry, ACLs, Windows networking, WSL |
 | **Automation** | Unattended scripts, cron and systemd timers, Task Scheduler, idempotent jobs, locking, alerts, backups and cleanup |
 | **AI** | The Claude API and other model APIs, prompts, tool use and agents, structured output, RAG, evals, caching, cost |
+| **MCP** | Building MCP servers (SDKs, stdio and Streamable HTTP, tool design), connecting them to Claude Code and other clients, scopes and `.mcp.json`, auth, a server that shows no tools |
 | **Mobile** | React Native and Expo, Flutter, iOS and Android, builds and signing, push, deep links, store releases |
 | **Browser** | Claude in Chrome and the built-in browser: reading pages, forms, checking a web app, console and network, approvals, a browser on another machine |
 | **Claude Remote** | Remote Control, cloud sessions and teleport, Desktop SSH sessions, Claude Code in tmux, headless `claude -p`, permissions and sandbox |
@@ -134,7 +141,7 @@ scripts/install-ssh.sh
 Then open a **new session** in Desktop.
 
 - **Skills come from this clone** (named `hanahira-claude-ui-ssh:`), so SSH sessions run the version you are developing. The script switches off the account's synced copy (`hanahira-claude-ui@inline`) on this host only, so every skill is listed once; sessions on your local machine keep the account's copy.
-- **You can tell which copy is in use** — the band shows `V1.14.7` with a yellow `SSH` chip, and the skill's banner reads `V33 · SSH`.
+- **You can tell which copy is in use** — the band shows `V1.15.0` with a yellow `SSH` chip, and the skill's banner reads `V35 · SSH`.
 - **`HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh`** goes back to hooks only here, with the skills from your account.
 
 On your local machine none of this is needed; Option 1 works as is.
@@ -222,7 +229,7 @@ skills/
   hanahira-claude-ui-remote/   …-network/  …-windows/
   hanahira-claude-ui-automation/  …-ai/  …-mobile/
   hanahira-claude-ui-browser/  …-claude-remote/  …-frontend/
-  hanahira-claude-ui-backend/
+  hanahira-claude-ui-backend/  …-mcp/
 scripts/
   install-ssh.sh    install on an SSH host
   update.sh         one-command update

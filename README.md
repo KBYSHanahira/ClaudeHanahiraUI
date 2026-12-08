@@ -8,7 +8,7 @@
 [![Language: English](https://img.shields.io/badge/lang-English-9b8cf7?style=for-the-badge)](README.en.md)
 
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-9b8cf7?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.14.7-34c38f?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.15.0-34c38f?style=flat-square)
 ![Skills](https://img.shields.io/badge/skills-Version_30-e8825f?style=flat-square)
 ![Interface mod](https://img.shields.io/badge/type-interface_mod-4aa3f0?style=flat-square)
 
@@ -23,7 +23,7 @@
 ひとつのプラグインに 2 つの部分があります。
 
 - **🖥️ インターフェース** — プロンプトの上のステータスバンド（コンテキスト、利用制限、費用、トークン、速度、エージェント）。常にオンで、設定は不要です。
-- **🧠 スキル** — *Hanahira Claude UI モード*。自分でオンにする働き方で、Claude はタスクの大きさを見極め、必要なときだけ質問し、「完了」と言う前に確認し、事実を削らずに短く答えます。データ・デザイン・フロントエンド・バックエンド・セキュリティ・デバッグ・パフォーマンス・API・DevOps・リモート・ネットワーク・Windows・自動化・AI・モバイル・ブラウザ・リモート Claude 向けの 17 のコンパニオンがルールを加えます。
+- **🧠 スキル** — *Hanahira Claude UI モード*。自分でオンにする働き方で、Claude はタスクの大きさを見極め、必要なときだけ質問し、「完了」と言う前に確認し、事実を削らずに短く答えます。データ・デザイン・フロントエンド・バックエンド・セキュリティ・デバッグ・パフォーマンス・API・DevOps・リモート・ネットワーク・Windows・自動化・AI・MCP・モバイル・ブラウザ・リモート Claude 向けの 18 のコンパニオンがルールを加えます。
 
 ## 🚀 クイックスタート
 
@@ -76,13 +76,19 @@ Compose のボリュームを削除する Bash コマンド（`docker compose do
 | :-- | :-- |
 | `/Hanahira Claude UI on` | オン（標準レベル）。どの言語の「Hanahira Claude UI をオンにして」でも、スキル自身のスラッシュコマンド（`/hanahira-claude-ui`）でも同じです。 |
 | `/Hanahira Claude UI ultra` | ウルトラレベルでオン：答えを要点だけに絞ります。ただし行動に必要な情報は削りません。 |
+| `/Hanahira Claude UI lite` | ライトレベルでオン：安全のルールはそのまま、コードを減らすリストは提案にとどめ、ヘルパーとコンパニオンは控えめに使います。 |
+| バンドのボタン **OFF · Lite · Full · Ultra · Save** | ワンクリックでレベルを選択（あなたの名前でコマンドとして送られます）。**Save** で表示中のレベルを新しいチャットの開始レベルにします。OFF で保存すると、従来どおり手動でオンにする方式に戻ります。 |
+| バンドのボタン **Review · Audit · Board** | Review・Audit はそのジョブをあなたの名前で送ります。**Board** はセッションのダッシュボードを開きます（最大 100 件、チャットをまたいで保持）：期間（7D・30D・90D・All）、プロジェクト、グラフにする指標を選べます。4 枚のカード（セッション数・実行時間・コスト・トークン、前の期間との増減つき）、プロジェクト別に積み上げた日次グラフ、セッション一覧、そして 12 週間のアクティビティカレンダー（稼働日数・連続日数・最も多い曜日・最長と平均のセッション・平均コスト）。 |
 | `/Hanahira Claude UI status` | オンかどうかと、そのレベルを表示。 |
 | `/Hanahira Claude UI off` | オフ。 |
+| `/Hanahira Claude UI review` | オンにして、いまの変更（または指定したブランチ、プルリクエスト、ファイル）をレビュー。差分の周りのコードまで読み、指摘ごとに番号を付けて「何のコードか・何が起きるか・直し方・放置した場合」を書き、最後に結論を出します。選ぶまでコードは変えません。 |
+| `/Hanahira Claude UI audit` | 同じチェックをリポジトリ全体（またはフォルダ）に。優先順に並べ、まず何を直すかを示します。 |
 
 **オンの間に変わること**
 
 - **結果が変わるところに力を使う** — 本当の目的、確認、わかりやすい報告。儀式はありません。簡単な質問には答えだけを返し、必要のない作業の前に何かを読ませたり計画させたりしません。
 - **質問は必要なときだけ** — 読み取りと頼まれた編集はすぐ実行。操作と対象を名指しした指示（「web-1 の nginx を再起動して」）は、その操作への了承です。先に確認するのは、元に戻せない操作や外部への送信が自分の発案だったとき、または見つけた状況が依頼の前提と違うときだけ。対象か迷うものは触らずに名前を挙げます。
+- **コードは少なく、削らないものは削らない** — 書く前に、通用する最初の答えで止まります：そもそも不要か、コードベースに既にあるか、標準ライブラリやプラットフォーム、導入済みの依存、分かりやすい一行、それでもだめなら最小限の新しいコード。入力検証、エラー処理、セキュリティ、アクセシビリティは削らず、リスクのあるロジックには小さなテストを一つ残し、意図的に受け入れた制限には `deferred:` を付けます。
 - **完了 ＝ 確認済み** — 最後の変更のあとに確認を実行するまで「直りました」「動くはずです」とは言いません。
 - **短く、でも曖昧にしない** — 答えが先、編集は `file:line — 何を — なぜ`、正確な値はそのまま。
 - **あなたの言語で** — タスクリストや要約も含め、読む文はすべて、あなたが書いた言語に合わせます。
@@ -105,6 +111,7 @@ Compose のボリュームを削除する Bash コマンド（`docker compose do
 | **Windows** | PowerShell、サービスとタスク スケジューラ、IIS、イベントログ、レジストリ、ACL、Windows のネットワーク、WSL |
 | **Automation** | 無人で動くスクリプト、cron と systemd タイマー、タスク スケジューラ、冪等なジョブ、ロック、アラート、バックアップと整理 |
 | **AI** | Claude API などのモデル API、プロンプト、ツール使用とエージェント、構造化出力、RAG、評価、キャッシュ、コスト |
+| **MCP** | MCP サーバーの作成（SDK、stdio と Streamable HTTP、ツール設計）、Claude Code などへの接続、スコープと `.mcp.json`、認証、ツールが出ないときの調査 |
 | **Mobile** | React Native と Expo、Flutter、iOS と Android、ビルドと署名、プッシュ通知、ディープリンク、ストア公開 |
 | **Browser** | Claude in Chrome と内蔵ブラウザ：ページの読み取り、フォーム、Web アプリの確認、コンソールとネットワーク、承認、別のマシンのブラウザ |
 | **Claude Remote** | Remote Control、クラウドセッションと teleport、Desktop の SSH セッション、tmux での Claude Code、`claude -p`、権限とサンドボックス |
@@ -134,7 +141,7 @@ scripts/install-ssh.sh
 その後、Desktop で **新しいセッション** を開きます。
 
 - **スキルはこのクローンのもの**（`hanahira-claude-ui-ssh:` の名前）になり、SSH セッションでは開発中のバージョンが動きます。スクリプトはアカウントから同期されるコピー（`hanahira-claude-ui@inline`）をこのホストでだけ無効にするので、スキルは 1 回だけ表示されます。手元のマシンのセッションでは、これまでどおりアカウントのコピーが使われます。
-- **どのコピーかはひと目でわかります** — バンドには `V1.14.7` と黄色の `SSH` チップが並び、スキルのバナーは `V33 · SSH` になります。
+- **どのコピーかはひと目でわかります** — バンドには `V1.15.0` と黄色の `SSH` チップが並び、スキルのバナーは `V35 · SSH` になります。
 - **`HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh`** で元に戻せます（ここは hooks だけ、スキルはアカウントから）。
 
 手元のマシンで使う場合はこの手順は不要で、方法 1 のままで動きます。
@@ -222,7 +229,7 @@ skills/
   hanahira-claude-ui-remote/   …-network/  …-windows/
   hanahira-claude-ui-automation/  …-ai/  …-mobile/
   hanahira-claude-ui-browser/  …-claude-remote/  …-frontend/
-  hanahira-claude-ui-backend/
+  hanahira-claude-ui-backend/  …-mcp/
 scripts/
   install-ssh.sh    SSH 接続先へのインストール
   update.sh         1 コマンドでアップデート

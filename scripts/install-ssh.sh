@@ -30,13 +30,20 @@ CLAUDE="${CLAUDE:-$(ls -d "$HOME"/.claude/remote/ccd-cli/* 2>/dev/null | sort -V
 CLAUDE="${CLAUDE:-$(command -v claude || true)}"
 [ -x "${CLAUDE:-}" ] || { echo "claude CLI not found; set CLAUDE=/path/to/claude" >&2; exit 1; }
 
-P="$DEST/$SSH_NAME"
+# The whole folder is replaced, so it must be this installer's own: never `/` or a home.
+case "$(basename "$DEST")" in
+  hanahira-ssh) ;;
+  *) echo "HANAHIRA_SSH_DIR must end in /hanahira-ssh (got $DEST)" >&2; exit 1 ;;
+esac
+# Built beside the live copy and swapped in once whole: a failed copy leaves the old one working.
+STAGE="$DEST.new"
+P="$STAGE/$SSH_NAME"
 
 SKILLS="${HANAHIRA_SSH_SKILLS:-1}"
 
 # A real copy, not links: the CLI refuses a plugin whose files resolve outside its folder.
-rm -rf "$DEST"
-mkdir -p "$P/.claude-plugin" "$P/hooks" "$P/types" "$DEST/.claude-plugin"
+rm -rf "$STAGE"
+mkdir -p "$P/.claude-plugin" "$P/hooks" "$P/types" "$STAGE/.claude-plugin"
 cp "$SRC"/hooks/*.ts "$SRC"/hooks/*.tsx "$SRC"/hooks/hooks.json "$P/hooks/"
 rm -f "$P"/hooks/*.test.ts "$P"/hooks/*.test.tsx
 cp "$SRC/types/index.d.ts" "$P/types/"
@@ -61,13 +68,18 @@ cat > "$P/.claude-plugin/plugin.json" <<J
   "types": "./types/index.d.ts"
 }
 J
-cat > "$DEST/.claude-plugin/marketplace.json" <<J
+cat > "$STAGE/.claude-plugin/marketplace.json" <<J
 {
   "name": "$MARKET",
   "owner": { "name": "Hanahira" },
   "plugins": [ { "name": "$SSH_NAME", "source": "./$SSH_NAME", "description": "Hanahira UI, installed on the SSH host" } ]
 }
 J
+
+rm -rf "$DEST.old"
+if [ -e "$DEST" ]; then mv "$DEST" "$DEST.old"; fi
+mv "$STAGE" "$DEST"
+rm -rf "$DEST.old"
 
 cd /tmp
 "$CLAUDE" plugin uninstall "$SSH_NAME@$MARKET" --scope user >/dev/null 2>&1 || true
