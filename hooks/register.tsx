@@ -20,9 +20,7 @@ import {
   tokensPerSec,
 } from './chat'
 export { clip }
-import { BOARD_MAX, boardRows, fmtWhen, nextRow } from './board'
-import { METRICS, chartHeight, METRIC_LABEL, RANGES, boardWidth, kpiHeight, lowerHeight, lowerSvg, type Metric, type Range, activity, areaSvg, boardView, fmtMetric, fmtSpan, heatSvg, kpiSvg, projectColors, rangeWords } from './boardview'
-import { detailColSvg, esc } from './hud'
+import { CTRL, detailColSvg, esc, skillPillSvg, statusPillSvg } from './hud'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from './version'
 
 const remember = <V,>(m: Map<string, V>, k: string, v: V) => {
@@ -421,15 +419,14 @@ const info = atom({ plugin: 'hanahira-claude-ui', key: 'info' } as const, null)
 
 
 const THEME = {
-  // FOUNDRY: one signal orange on warm black (palette in chat.ts, look in hud.ts).
-  accent: HUE.signal, // the figures' rules and other calm gauges
-  working: HUE.signal, // the status chip (and, without pictures, the dot) while Claude works
-  bar: HUE.amber, // the loading bar's hazard stripes while Claude works
-  done: HUE.bone, // both once the turn is done
-  warm: HUE.signal, // frame, the context meter, the limit meters at rest
+  // SAKURA: one petal pink on warm black (palette in chat.ts, look in hud.ts).
+  accent: HUE.petal, // the figures' rules and other calm gauges
+  working: HUE.petal, // the status chip (and, without pictures, the dot) while Claude works
+  done: HUE.mint, // both once the turn is done
+  warm: HUE.petal, // frame, the context meter, the limit meters at rest
   muted: INK.detail, // the figures' icons: quiet, so the meter leads
   fallbackTitle: 'Hanahira',
-  // The band's rounded frame; off since each cell is its own glass card.
+  // The band's rounded frame; off since each cell sits on the app's own ground.
   frame: false,
   // Two even rows of one-line stats (gauges over figures, in aligned columns) in place of
   // three-line tiles over tall cards: about half the height. false brings back the full band.
@@ -549,11 +546,11 @@ export const meter = (percent: number, width: number) => {
   return { filled: '▰'.repeat(filled), rest: '▱'.repeat(width - filled) }
 }
 
-/** Green while there is room, amber as it fills, red near the limit. */
+/** Petal while there is room, butter as it fills, rose near the limit. */
 export const tone = (percent: number) => (percent >= 85 ? '#f2879a' : percent >= 60 ? '#f3cf7a' : '#8fdcb9')
 
 // A limit's colour says how near it is: calm fur, butter from 60%, rose from 85%.
-export const ringColor = (percent: number) => (percent >= 85 ? HUE.ember : percent >= 60 ? HUE.amber : THEME.warm)
+export const ringColor = (percent: number) => (percent >= 85 ? HUE.rose : percent >= 60 ? HUE.butter : THEME.warm)
 
 export const limitLabel = (kind: string): string => {
   // A model's own week standing alone (no all-models week beside it) is named, not shown as its key.
@@ -789,7 +786,7 @@ export const saveDefault = async ($: EngineInterface) => {
 // The project and its branch at the left of the band, in the system's own greys: the project in a
 // thin rounded outline with white text, the branch as a small branch mark and its name. Widths are
 // estimated from the text, and the text is centred or placed inside, so a small error never clips it.
-const CRUMB_H = 22
+const CRUMB_H = CTRL.height
 const crumbSvg = (kind: 'project' | 'branch', text: string) => {
   const font = 'font-family="ui-sans-serif,system-ui,sans-serif"'
   if (kind === 'project') {
@@ -798,8 +795,8 @@ const crumbSvg = (kind: 'project' | 'branch', text: string) => {
       w,
       svg:
         `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${CRUMB_H}" viewBox="0 0 ${w} ${CRUMB_H}">` +
-        `<rect x="0.5" y="0.5" width="${w - 1}" height="${CRUMB_H - 1}" rx="10.5" fill="none" stroke="${INK.detail}"/>` +
-        `<text x="${w / 2}" y="15" text-anchor="middle" ${font} font-size="13" font-weight="700" fill="${INK.value}">${esc(text)}</text></svg>`,
+        `<rect x="0.5" y="0.5" width="${w - 1}" height="${CRUMB_H - 1}" rx="${(CRUMB_H - 1) / 2}" fill="none" stroke="${INK.detail}"/>` +
+        `<text x="${w / 2}" y="${CRUMB_H / 2 + 4.5}" text-anchor="middle" ${font} font-size="${CTRL.fs}" font-weight="700" fill="${INK.value}">${esc(text)}</text></svg>`,
     }
   }
   const w = Math.ceil(text.length * 7.4 + 26)
@@ -807,36 +804,35 @@ const crumbSvg = (kind: 'project' | 'branch', text: string) => {
     w,
     svg:
       `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${CRUMB_H}" viewBox="0 0 ${w} ${CRUMB_H}">` +
-      `<g fill="none" stroke="${INK.label}" stroke-width="1.4" stroke-linecap="round"><circle cx="5" cy="5.5" r="2"/><circle cx="5" cy="16.5" r="2"/><circle cx="13" cy="8" r="2"/><path d="M5 7.5v7M13 10c0 3.2-5.5 2.8-8 5"/></g>` +
-      `<text x="21" y="15" ${font} font-size="13" fill="${INK.label}">${esc(text)}</text></svg>`,
+      `<g transform="translate(0 2)" fill="none" stroke="${INK.label}" stroke-width="1.4" stroke-linecap="round"><circle cx="5" cy="5.5" r="2"/><circle cx="5" cy="16.5" r="2"/><circle cx="13" cy="8" r="2"/><path d="M5 7.5v7M13 10c0 3.2-5.5 2.8-8 5"/></g>` +
+      `<text x="21" y="${CRUMB_H / 2 + 4.5}" ${font} font-size="${CTRL.fs}" fill="${INK.label}">${esc(text)}</text></svg>`,
   }
 }
 
-// Every control on the band and the Board is a plain text button: quiet at rest, amber under the
-// pointer, and the one in use a lit plate (the theme's orange, dark ink). They are real Buttons on
+// Every control on the band is a plain text button: quiet at rest, petal under the
+// pointer, and the one in use a lit plate (the theme's petal, dark ink). They are real Buttons on
 // every surface, so the pointer, the focus and the press need no picture laid over them.
-// `swatch` puts a colour mark before the label (a project's colour).
 type Kit = Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Button' | 'Text'> & {
   Svg: ReturnType<EngineInterface['ui']['resolve']> extends infer T ? (T extends { Svg: infer S } ? S : never) | null : never
 }
-const PLATE = { lit: HUE.signal, litHover: HUE.amber, text: '#cfcac2' } as const
+const PLATE = { lit: HUE.petal, litHover: HUE.lilac, text: '#cfcac2' } as const
 type PressArg = Parameters<Parameters<Kit['Button']>[0]['onPress']>[0]
 const plateButton = (
   { Box, Button, Text, Svg }: Kit,
-  o: { key: string; label: string; title: string; lit?: boolean; litColor?: string; tone?: string; swatch?: string; onPress: (press: PressArg) => void },
+  o: { key: string; label: string; title: string; lit?: boolean; litColor?: string; tone?: string; onPress: (press: PressArg) => void },
 ) => {
   // The one in use, on a desktop: a light rounded pill with dark text, and the press laid over it
   // (a Button holds text alone, so the pill is a picture and a chromeless Button of blanks covers it).
-  if (Svg && o.lit && !o.swatch) {
-    const w = Math.ceil(o.label.length * 7.6 + 24)
+  if (Svg && o.lit) {
+    const w = Math.ceil(o.label.length * 7.6 + 28)
     const fill = o.litColor ?? INK.value
     const pill = themed(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="22" viewBox="0 0 ${w} 22"><rect width="${w}" height="22" rx="11" fill="${fill}"/>` +
-        `<text x="${w / 2}" y="15.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="600" fill="${HUE.night}">${esc(o.label)}</text></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${CTRL.height}" viewBox="0 0 ${w} ${CTRL.height}"><rect width="${w}" height="${CTRL.height}" rx="${CTRL.height / 2}" fill="${fill}"/>` +
+        `<text x="${w / 2}" y="${CTRL.height / 2 + 4.5}" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="${CTRL.fs}" font-weight="600" fill="${HUE.night}">${esc(o.label)}</text></svg>`,
     )
     return (
       <Box key={`${o.key}-plate`} position="relative" flexShrink={0}>
-        <Svg source={pill} alt={`${o.label}, in use`} width={w} height={22} />
+        <Svg source={pill} alt={`${o.label}, in use`} width={w} height={CTRL.height} />
         <Box position="absolute" top={0} left={0} right={0} bottom={0} overflow="hidden">
           <Button key={o.key} label={o.title} plain onPress={o.onPress}>
             <Text color="#00000000">{'\u00a0'.repeat(Math.max(2, Math.floor(w / 10)))}</Text>
@@ -849,12 +845,11 @@ const plateButton = (
   return (
     <Box key={`${o.key}-plate`} flexShrink={0}>
       <Button key={o.key} label={o.title} plain onPress={o.onPress}>
-        {o.swatch ? <Text color={o.swatch}>{' ■'}</Text> : null}
         <Text
           color={plate ? HUE.night : (o.tone ?? PLATE.text)}
           bold={Boolean(plate)}
           {...(plate ? { backgroundColor: plate } : {})}
-          hover={plate ? { backgroundColor: PLATE.litHover } : { color: HUE.amber }}
+          hover={plate ? { backgroundColor: PLATE.litHover } : { color: HUE.petal }}
         >
           {` ${o.label} `}
         </Text>
@@ -863,55 +858,6 @@ const plateButton = (
   )
 }
 
-// The Board: every session's latest figures, kept across sessions, shown in a pane of its own.
-// One store key a session (`board:<id>`): sessions share the store, and each writes only its own
-// row, so two turns ending at once lose nothing. `board` holds the list an earlier version kept.
-const BOARD_KEY = 'board'
-const BOARD_ROW = 'board:'
-/** Every row on the Board, read from the store. */
-const readBoard = async ($: EngineInterface) => {
-  const keys = (await $.store.keys().catch(() => [] as string[])).filter(k => k.startsWith(BOARD_ROW))
-  const [legacy, ...rows] = await Promise.all([BOARD_KEY, ...keys].map(k => $.store.get(k).catch(() => undefined)))
-  return { keys, rows: boardRows([...(Array.isArray(legacy) ? legacy : []), ...rows]) }
-}
-const BOARD_PANE = 'hanahira-board'
-// What the Board shows: the range, one project or all, and the charted figure. Kept while the plugin runs.
-const boardPick: { range: Range; project: string | null; metric: Metric } = { range: '30d', project: null, metric: 'ms' }
-// The task the Board names a session by: the person's first prompt in it that is not a command.
-const taskNames = new Map<string, string>()
-/** This session's row on the Board, brought up to date as a main turn ends. */
-const recordBoard = async ($: EngineInterface) => {
-  const [where, useRaw, tkRaw, run, stRaw, mdl, skNow, id, nowMs] = await Promise.all([
-    read($, info), read($, usage), read($, tokens), read($, runMs), read($, stats), read($, model), read($, skill), $.session.id(), $.clock.now(),
-  ])
-  const tk = (tkRaw ?? {}) as Partial<Tokens>
-  const sk = asSkill(skNow)
-  const row = {
-    id,
-    project: base(typeof where?.name === 'string' ? where.name : '') || THEME.fallbackTitle,
-    branch: where?.branch ?? null,
-    task: taskNames.get(id) ?? null,
-    model: mdl ?? null,
-    level: sk.on ? LEVEL_LABEL[sk.level ?? 'full'] : 'OFF',
-    usd: typeof useRaw?.usd === 'number' ? useRaw.usd : null,
-    tokens: (tk.input ?? 0) + (tk.output ?? 0) + (tk.cacheRead ?? 0) + (tk.cacheWrite ?? 0),
-    out: tk.output ?? 0,
-    runMs: run ?? 0,
-    tools: typeof stRaw?.tools === 'number' ? stRaw.tools : 0,
-    lastAt: nowMs,
-  }
-  // The list an earlier version kept moves to a key a session, once, so it is trimmed and carried on.
-  const legacy = await $.store.get(BOARD_KEY).catch(() => undefined)
-  if (Array.isArray(legacy)) {
-    const had = new Set(await $.store.keys().catch(() => [] as string[]))
-    for (const r of boardRows(legacy)) if (!had.has(`${BOARD_ROW}${r.id}`)) await $.store.set(`${BOARD_ROW}${r.id}`, r)
-    await $.store.delete(BOARD_KEY)
-  }
-  await $.store.set(`${BOARD_ROW}${id}`, nextRow(await $.store.get(`${BOARD_ROW}${id}`).catch(() => undefined), row))
-  // Past BOARD_MAX sessions, the oldest rows go.
-  const { rows } = await readBoard($)
-  for (const old of rows.slice(BOARD_MAX)) await $.store.delete(`${BOARD_ROW}${old.id}`).catch(() => undefined)
-}
 /** The band's Review, Audit and Debt: the skill's job, sent in the user's name like a level. */
 export const runJob = ($: EngineInterface, job: 'review' | 'audit' | 'debt') => runSkill($, job)
 const LEVEL_LABEL: Record<Level | 'off', string> = { off: 'OFF', lite: 'LITE', full: 'FULL', ultra: 'ULTRA' }
@@ -1155,10 +1101,6 @@ export const register: Register = on => {
     const s = cmd ? (cmd.on ? 'on' : 'off') : typed ? modeSwitch(e.text) : null
     // Only the person's own prompt sets it: a notification arriving mid-turn must not clear an `off`.
     if (typed) switchedOff = s === 'off'
-    if (typed && !cmd && s === null && e.text.trim() && !e.text.trimStart().startsWith('/')) {
-      const sid = await $.session.id().catch(() => '')
-      if (sid && !taskNames.has(sid)) taskNames.set(sid, clip(e.text.trim().replace(/\s+/g, ' '), 60))
-    }
     // A switch the person types wins over a press still waiting for its row.
     if (typed && (s !== null || cmd)) pendingPress = null
     if (typed && pendingDefault) {
@@ -1580,7 +1522,6 @@ export const register: Register = on => {
     await quiet(() => reconcileAgents($))
     await quiet(() => reconcileMode($, true))
     await quiet(() => relearnCompact($))
-    await quiet(() => recordBoard($))
     await quiet(() => update($, tick, n => (n ?? 0) + 1))
     return next(e)
   })
@@ -1647,7 +1588,7 @@ export const register: Register = on => {
 
     // Working in the accent; once the turn ends, how it went, or idle before the first turn.
     type Status = 'working' | Outcome | 'idle'
-    const STATUS_INK: Record<Status, string> = { working: THEME.working, done: THEME.done, error: HUE.ember, stopped: INK.label, idle: INK.label }
+    const STATUS_INK: Record<Status, string> = { working: THEME.working, done: THEME.done, error: HUE.rose, stopped: INK.label, idle: INK.label }
     const status: Status = e.props.isWorking ? 'working' : (endedAs ?? 'idle')
     const statusWord = status === 'done' ? 'Success' : status[0]!.toUpperCase() + status.slice(1)
 
@@ -1668,7 +1609,7 @@ export const register: Register = on => {
       .map(l => ({ ...l, models: l.kind === 'seven_day' ? use.limits.filter(m => weeklyModel(m.kind)) : [] }))
 
     // The mode's level as one small segmented switch: chromeless Buttons (a desktop's native
-    // button is taller than the band's chips), the level in use an orange plate, the rest quiet,
+    // button is taller than the band's chips), the level in use a petal plate, the rest quiet,
     // then one glyph for Save. What the level means is in the MODE cell, not repeated here.
     const press = (l: Level | 'off') => () => void pressLevel($, l).catch(err => $.ui.log(`band: level ${l}: ${err instanceof Error ? err.message : String(err)}`))
     const saved = levelSaved === levelNow
@@ -1681,7 +1622,7 @@ export const register: Register = on => {
         {saved ? (
           <Text color={INK.detail}>{' ✓'}</Text>
         ) : (
-          plateButton(kit, { key: 'level-save', label: '⤓ SAVE', title: `Save ${LEVEL_LABEL[levelNow]} for new chats (now ${LEVEL_LABEL[levelSaved]})`, tone: HUE.amber, onPress: () => void saveDefault($).catch(err => $.ui.log(`band: save: ${err instanceof Error ? err.message : String(err)}`)) })
+          plateButton(kit, { key: 'level-save', label: '⤓ SAVE', title: `Save ${LEVEL_LABEL[levelNow]} for new chats (now ${LEVEL_LABEL[levelSaved]})`, tone: HUE.petal, onPress: () => void saveDefault($).catch(err => $.ui.log(`band: save: ${err instanceof Error ? err.message : String(err)}`)) })
         )}
       </Box>
     )
@@ -1701,16 +1642,6 @@ export const register: Register = on => {
       </Box>
     ) : null
     const fail = (what: string) => (err: unknown) => $.ui.log(`band: ${what}: ${err instanceof Error ? err.message : String(err)}`)
-    // One quiet text button on the right of the top line: the Dashboard.
-    const action = (key: string, label: string, title: string, onPress: (press: PressArg) => void) => plateButton(kit, { key, label, title, onPress })
-    const actions = (
-      <Box flexDirection="row" alignItems="center" columnGap={1} flexShrink={0}>
-        {action('board', 'Dashboard', 'Open the Dashboard: every session, its spend and its time', () =>
-          void $.ui.open({ id: BOARD_PANE, title: 'Hanahira Board' }).then(r => (r.isPlaced ? undefined : $.ui.toast(`Board: ${'reason' in r ? r.reason : 'no place to show it'}`))).catch(fail('board')),
-        )}
-      </Box>
-    )
-
     // The Detail band: one line of controls, one strip of figures, the rail. Every figure the
     // HUD shows is here, each as a caption, the value and one line under it.
     const pctText = (p: number | null | undefined) => (typeof p === 'number' && Number.isFinite(p) ? `${Math.round(p)}%` : '—')
@@ -1730,13 +1661,13 @@ export const register: Register = on => {
         sub: [fmtReset(l.resetsAt, nowMs)?.replace(/^resets in /, 'resets '), ...l.models.map(m => `${weeklyModel(m.kind)} ${pctText(m.percentUsed)}`)].filter(Boolean).join(' · '),
         percent: l.percentUsed,
         color: ringColor(l.percentUsed),
-        more: l.models.map(m => ({ percent: m.percentUsed, color: m.percentUsed >= 60 ? ringColor(m.percentUsed) : HUE.steel })),
+        more: l.models.map(m => ({ percent: m.percentUsed, color: m.percentUsed >= 60 ? ringColor(m.percentUsed) : HUE.fur })),
       })),
       { key: 'cost', label: 'Cost', value: use.usd === null ? '—' : fmtCost(use.usd), sub: 'this session' },
       { key: 'tokens', label: 'Tokens', value: fmtTokens(allTokens), sub: `${fmtTokens(tk.output ?? 0)} out · ${fmtTokens(tk.cacheRead ?? 0)} cached` },
       { key: 'time', label: 'Run time', value: fmtClock(Math.floor(runShown / 1000) * 1000), sub: `${shownSecs === null ? 'no turn yet' : `turn ${fmtElapsed(shownSecs)}`} · ${shownTools} ${toolWord}` },
       { key: 'speed', label: 'Speed', value: sp.tps === null ? '—' : `${fmtSpeed(sp.tps)}`, sub: sp.peak > 0 ? `tok/s · peak ${fmtSpeed(sp.peak)}` : 'tok/s' },
-      { key: 'model', label: 'Model', value: mdl ? prettyModel(mdl) : '—', sub: sk.on ? `UI V${SKILLS_VERSION} · ${sk.loaded.filter(p => p !== 'core').length} companions` : `UI V${SKILLS_VERSION} · off` },
+      { key: 'model', label: 'Model', value: mdl ? prettyModel(mdl) : '—' },
     ]
     // Gauges (context, limits, speed) over figures (cost, tokens, run time, model).
     const GAUGE = new Set(['context', 'speed', ...limitTiles.map(l => l.kind)])
@@ -1767,14 +1698,14 @@ export const register: Register = on => {
               </Box>
             ) : null}
             {modeRow}
-            <Box flexShrink={1} minWidth={0}>
-              <Text color={INK.detail} wrap="truncate-end">
-                <Text color={STATUS_INK[status]}>{statusWord.toLowerCase()}</Text>
-                {` · UI V${VERSION} · ${SKILLS_FROM}`}
-              </Text>
+            <Box flexShrink={1} minWidth={0} overflow="hidden">
+              {Svg ? (() => { const c = statusPillSvg(statusWord.toLowerCase(), STATUS_INK[status], VERSION, `V${SKILLS_VERSION}`, SKILLS_FROM, status === 'working', levelNow === 'off' ? '' : LEVEL_LABEL[levelNow]); return <Svg source={c.svg} alt={`${statusWord}, version ${VERSION}, skill V${SKILLS_VERSION}${levelNow === 'off' ? ', mode off' : `, ${LEVEL_LABEL[levelNow]}`}, ${SKILLS_FROM}`} width={c.width} height={c.height} {...(status === 'working' ? { isInteractive: true } : {})} /> })() : (
+                <Text color={INK.detail} wrap="truncate-end">
+                  <Text color={STATUS_INK[status]}>{statusWord.toLowerCase()}</Text>
+                  {` · UI V${VERSION} · ${SKILLS_FROM}`}
+                </Text>
+              )}
             </Box>
-            <Box flexGrow={1} />
-            {actions}
           </Box>
           {Svg ? (
             // Two fixed rows, gauges over figures, k columns each: a column is as wide as the
@@ -1793,7 +1724,7 @@ export const register: Register = on => {
                           <Svg source={`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="1" viewBox="0 0 ${w} 1"/>`} alt="gap" width={w} height={1} />
                         </Box>
                       )
-                    const art = detailColSvg(c.label, c.value, { sub: c.sub, percent: c.percent, color: c.percent === undefined ? undefined : c.color, more: c.more, minWidth: w })
+                    const art = detailColSvg(c.label, c.value, { sub: c.sub, percent: c.percent, color: c.percent === undefined ? undefined : c.color, more: c.more, minWidth: w, divider: j > 0 })
                     return (
                       <Box key={`col-${c.key}`} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
                         <Svg source={art.svg} alt={`${c.label} ${c.value}${c.sub ? `, ${c.sub}` : ''}`} width={art.width} height={art.height} />
@@ -1814,6 +1745,19 @@ export const register: Register = on => {
               ))}
             </Box>
           )}
+          {/* The skills in use, at the band's foot: one long row of small pills that wraps when the pane is narrow. */}
+          {sk.on ? (
+            <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} rowGap={0} marginTop={1}>
+              <Text color={INK.detail}>{'skills '}</Text>
+              {(sk.loaded.length ? sk.loaded : ['core']).map(name =>
+                Svg ? (
+                  <Box key={`skill-${name}`} flexShrink={0}>{(() => { const c = skillPillSvg(name); return <Svg source={c.svg} alt={`skill ${name}`} width={c.width} height={c.height} /> })()}</Box>
+                ) : (
+                  <Text key={`skill-${name}`} color={INK.label}>{name}</Text>
+                ),
+              )}
+            </Box>
+          ) : null}
         </Box>
       </Box>
     )
@@ -1821,152 +1765,6 @@ export const register: Register = on => {
       $.ui.log(`band: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`)
       return next(e)
     }
-  })
-
-  // The Board: a dashboard of every kept session. The range, project and figure buttons on top
-  // steer the cards, the chart, the session list and the calendar under them.
-  on('ui.render', { component: 'Pane', requestId: BOARD_PANE }, async ($, e) => {
-    const { Box, Text, Button } = $.ui.resolve(e)
-    const table = $.ui.resolve(e)
-    // The terminal has no pictures: it gets the figures as a line and the session list.
-    const Svg = 'Svg' in table ? table.Svg : null
-    // `tick` too: each turn's end, a pick and Clear bump it, so the pane redraws.
-    const [{ keys, rows }, , now] = await Promise.all([readBoard($), read($, tick), $.clock.now()])
-    const redraw = () => void update($, tick, n => (n ?? 0) + 1).catch(() => undefined)
-    const pick = (patch: Partial<typeof boardPick>) => () => {
-      Object.assign(boardPick, patch)
-      redraw()
-    }
-    if (boardPick.project && !rows.some(r => r.project === boardPick.project)) boardPick.project = null
-    const colors = projectColors(rows)
-    const view = boardView(rows, { ...boardPick, now })
-    const shown = boardPick.project ? rows.filter(r => r.project === boardPick.project) : rows
-    const since = rows.length ? fmtWhen(Math.min(...rows.map(r => r.firstAt))).replace(/ \d\d:\d\d$/, '') : ''
-    const kit = { Box, Button, Text, Svg }
-    const chip = (key: string, label: string, lit: boolean, title: string, press: () => void) => plateButton(kit, { key, label, title, lit, onPress: press })
-    const counts = new Map<string, number>()
-    for (const r of rows) counts.set(r.project, (counts.get(r.project) ?? 0) + 1)
-    const COLS = [
-      { head: 'WHEN', w: 13 },
-      { head: 'PROJECT', w: 22 },
-      { head: 'SESSION', w: 34 },
-      { head: 'RUN', w: 8 },
-      { head: 'COST', w: 9 },
-      { head: 'TOKENS', w: 8 },
-      { head: 'TURNS', w: 6 },
-    ] as const
-    const line = (key: string, cells: string[], head = false, mark?: string) => (
-      <Box key={key} flexDirection="row" columnGap={1}>
-        {cells.map((c, i) => (
-          <Box key={`${key}-${i}`} width={COLS[i]!.w} flexShrink={i === 2 ? 1 : 0} flexDirection="row">
-            {i === 1 && mark ? <Text color={mark}>{'■ '}</Text> : null}
-            <Text wrap="truncate-end" {...(head ? { dimColor: true } : i === 4 ? { color: HUE.signal } : {})}>{c}</Text>
-          </Box>
-        ))}
-      </Box>
-    )
-    const LIST = 12
-    if (rows.length === 0)
-      return (
-        <Box flexDirection="column">
-          <Text bold color={HUE.signal}>HANAHIRA BOARD</Text>
-          <Text dimColor>No sessions yet: a session joins the Board as its first turn ends.</Text>
-        </Box>
-      )
-    const heat = activity(shown, now)
-    // The pane's width in cells (7.4px each on Desktop) sets the pictures' width; a narrow pane drops the side column.
-    const columns = e.viewport?.columns ?? 110
-    const wide = columns >= 80
-    const W = boardWidth(columns, wide)
-    const words = rangeWords(boardPick.range)
-    const item = (key: string, name: string, count: number, lit: boolean, swatch: string | undefined, project: string | null) =>
-      plateButton(kit, {
-        key,
-        label: `${(name.length > 14 ? `${name.slice(0, 13)}…` : name).padEnd(15)}${String(count).padStart(4)}`,
-        title: project ? `Only ${project}` : 'Every project',
-        lit,
-        ...(swatch ? { swatch: lit ? HUE.night : swatch } : {}),
-        onPress: pick({ project: lit ? null : project }),
-      })
-    const projectItems = [
-      item('project-all', 'All projects', rows.length, !boardPick.project, undefined, null),
-      ...[...colors.keys()].map(p => item(`project-${p}`, p, counts.get(p) ?? 0, boardPick.project === p, colors.get(p), p)),
-    ]
-    const side = (
-      <Box flexDirection="column" width={24} flexShrink={0} rowGap={1}>
-        <Text bold color={HUE.signal}>HANAHIRA</Text>
-        <Text dimColor>PROJECTS</Text>
-        <Box flexDirection="column">{projectItems}</Box>
-        <Box flexGrow={1} />
-        <Text dimColor>Local board</Text>
-        {plateButton(kit, {
-          key: 'board-clear',
-          label: 'Clear',
-          title: 'Clear the Board: forget every session',
-          tone: INK.label,
-          onPress: () => void Promise.all([BOARD_KEY, ...keys].map(k => $.store.delete(k))).then(redraw).catch(() => undefined),
-        })}
-      </Box>
-    )
-    const header = (
-      <Box flexDirection="row" flexWrap="wrap" columnGap={2} rowGap={1} alignItems="flex-end">
-        <Box flexDirection="column">
-          <Text dimColor>{`Board / ${boardPick.project ?? 'All projects'}`}</Text>
-          <Text bold color={INK.value}>{boardPick.project ?? 'All projects'}</Text>
-          <Text dimColor>{`${shown.length} ${shown.length === 1 ? 'session' : 'sessions'} since ${since}`}</Text>
-        </Box>
-        <Box flexGrow={1} />
-        <Box flexDirection="row" columnGap={1} alignItems="center">
-          {RANGES.map(r => chip(`range-${r}`, r === 'all' ? 'All' : r, boardPick.range === r, `Show ${r === 'all' ? 'all time' : `the last ${r}`}`, pick({ range: r })))}
-        </Box>
-      </Box>
-    )
-    const tabs = (
-      <Box flexDirection="row" columnGap={1}>
-        {METRICS.map(m => chip(`metric-${m}`, METRIC_LABEL[m], boardPick.metric === m, `Chart ${METRIC_LABEL[m].toLowerCase()}`, pick({ metric: m })))}
-      </Box>
-    )
-    const main = Svg ? (
-      <Box flexDirection="column" rowGap={1} flexGrow={1} flexShrink={1} minWidth={0}>
-        {header}
-        <Svg source={kpiSvg(view.kpis, words, W)} alt={view.kpis.map(k => `${k.label} ${k.value}`).join(' · ')} width={W} height={kpiHeight(W)} isInteractive />
-        <Box flexDirection="row" justifyContent="flex-end">{tabs}</Box>
-        <Svg
-          source={areaSvg(view, boardPick.metric, boardPick.range, W)}
-          width={W}
-          height={chartHeight(W)}
-          alt={`${METRIC_LABEL[boardPick.metric]} by project, daily: ${view.stacks.map(l => `${l.name} ${fmtMetric(boardPick.metric, l.values.reduce((a, b) => a + b, 0))}`).join(', ') || 'no activity'}`}
-          isInteractive
-        />
-        <Svg
-          source={lowerSvg(view, colors, heat, W)}
-          alt={`Sessions in this range: ${view.sessions.length}. Activity, last 12 weeks: ${heat.activeDays} active days of ${heat.windowDays}, streak ${heat.streak}, average session ${fmtSpan(heat.avgMs)}`}
-          width={W}
-          height={lowerHeight(W, view.sessions.length)}
-          isInteractive
-        />
-      </Box>
-    ) : (
-      <Box flexDirection="column" rowGap={1}>
-        {header}
-        <Box flexDirection="row" columnGap={1}>{METRICS.map(m => chip(`metric-${m}`, METRIC_LABEL[m], boardPick.metric === m, `Chart ${METRIC_LABEL[m].toLowerCase()}`, pick({ metric: m })))}</Box>
-        <Text>{view.kpis.map(k => `${k.label} ${k.value}${k.change === null ? '' : ` (${k.change >= 0 ? '+' : ''}${Math.round(k.change)}%)`}`).join('  ·  ')}</Text>
-        <Box flexDirection="column">
-          {line('head', COLS.map(c => c.head), true)}
-          {view.sessions.slice(0, LIST).map(({ row: r, use }) =>
-            line(r.id, [fmtWhen(r.lastAt), r.project, r.task ?? '—', fmtSpan(use.ms), fmtCost(use.usd), fmtTokens(use.tokens), String(use.turns)], false, colors.get(r.project)),
-          )}
-          {view.sessions.length === 0 ? <Text dimColor>No sessions in this range.</Text> : null}
-          {view.sessions.length > LIST ? <Text dimColor>{`+${view.sessions.length - LIST} more in this range`}</Text> : null}
-        </Box>
-      </Box>
-    )
-    return (
-      <Box flexDirection={wide ? 'row' : 'column'} columnGap={3} rowGap={1}>
-        {wide ? side : <Box flexDirection="row" flexWrap="wrap" columnGap={1}>{projectItems}</Box>}
-        {main}
-      </Box>
-    )
   })
 
   // A `Client` that failed on a surface says why in the log; the engine draws the site again.

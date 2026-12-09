@@ -1,20 +1,20 @@
 // Pure helpers for the agent strip: no engine calls, so tests run them as is.
 
 import type { Agent } from '../types'
-import { clip, EASE, fmtClock, fmtSpeed, fmtTokens, HUE, INK, MOTION, motionStyle } from './chat'
-import { capWidth, HUD_FAMILY } from './hud'
+import { clip, EASE, fmtClock, fmtSpeed, fmtTokens, HUE, INK, labelWidth, MOTION, motionStyle } from './chat'
+import { esc, SANS } from './hud'
 import { iconGroup } from './icons'
 
-// FOUNDRY: the orange-black field terminal's own scale, coolest to hottest, so the efforts and
-// the families still tell apart: steel, amber, signal orange, ember red.
+// SAKURA: the efforts and the families tell apart on one cool-to-warm scale: fur, butter, petal,
+// rose.
 const EFFORT_COLOR: Record<string, string> = {
-  low: HUE.steel,
-  medium: HUE.amber,
-  high: HUE.signal,
-  xhigh: HUE.ember,
-  max: HUE.ember,
+  low: HUE.fur,
+  medium: HUE.butter,
+  high: HUE.petal,
+  xhigh: HUE.rose,
+  max: HUE.rose,
 }
-const FAMILY_COLOR: Record<string, string> = { haiku: HUE.steel, sonnet: HUE.amber, opus: HUE.signal, fable: HUE.ember, mythos: HUE.ember }
+const FAMILY_COLOR: Record<string, string> = { haiku: HUE.fur, sonnet: HUE.butter, opus: HUE.petal, fable: HUE.rose, mythos: HUE.rose }
 
 /**
  * The card's accent colour: by the effort when it is known, else by model family, else grey.
@@ -149,11 +149,6 @@ export const spriteInner = (seed: string, color: string) => {
   )
 }
 
-/** The terminal's microtext face. */
-const MONO = "ui-monospace,'JetBrains Mono','SF Mono',Consolas,monospace"
-
-const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
 /** The card's stats line, as drawn: tools, tokens, spend, and how long a finished one took.
  * A running card shows no ticking clock, so its line (and picture) changes only with its figures. */
 export const agentStats = (a: Agent) => {
@@ -166,8 +161,8 @@ export const agentStats = (a: Agent) => {
   return `${clip(`${Number.isFinite(a.tools) ? a.tools : 0} tools · ${tokens} · ${costText}`, 40 - tail.length)}${tail}`
 }
 
-/** The small card the strip draws: one line, about the height of the band's chips. */
-export const AGENT_CHIP = { W: 372, shellW: 208, H: 24, markW: 24 }
+/** The small card the strip draws: one line, a pill (its ends are half the height). */
+export const AGENT_CHIP = { W: 420, shellW: 216, H: 26, markW: 28 }
 
 /**
  * What a subagent runs on, as the chip says it: the model as the API reported it and the effort
@@ -182,7 +177,7 @@ export const agentSpec = (a: Agent) =>
 const speedText = (a: Agent) => (a.kind !== 'shell' && typeof a.tps === 'number' && Number.isFinite(a.tps) && a.tps > 0 ? `${fmtSpeed(a.tps)} tok/s` : '')
 
 /** A background command's card colour: warm, apart from every model's and effort's. */
-export const SHELL_COLOR = HUE.bone
+export const SHELL_COLOR = HUE.lilac
 
 /** What a card says it is: a subagent, or a command running in the background. */
 export const kindLabel = (a: Agent) => (a.kind === 'shell' ? 'Bg app' : 'Agent')
@@ -234,13 +229,13 @@ export const shellFates = (out: string): Map<string, Agent['status']> => {
 }
 
 /**
- * One agent as an operator card of the field terminal, in two pictures laid edge to edge:
- * `body`, what it is on a notched slab in its accent, its sprite in a bracketed frame, its name in
- * capitals and what it runs on, with a hairline rail and its code under it while it runs; `mark`,
- * the right end under the chamfer, where a diamond turns and its core pulses while it runs
- * (`motion`; the picture holds no figure, so it stays the same while it plays) and a finished one
- * draws its check in once. The stats ride on the picture's alt text (agentStats), not on the card,
- * so the strip stays one line.
+ * One agent as a rounded card, in two pictures laid edge to edge: `body`, what it is in a small
+ * pill (lit in its accent while it runs), its sprite, its name, and what it runs on (model, then
+ * the effort in the accent, then the speed), with a hairline rail under the name while it runs;
+ * `mark`, the right end, where a ring turns and its core pulses while it runs (`motion`; the
+ * picture holds no figure, so it stays the same while it plays) and a finished one draws its check
+ * in once. The stats ride on the picture's alt text (agentStats), not on the card, so the strip
+ * stays one line.
  */
 export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: boolean } = {}) => {
   const { H, markW } = AGENT_CHIP
@@ -251,98 +246,68 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
   const accent = a.kind === 'shell' ? SHELL_COLOR : accentFor(a.effort, a.model)
   const running = a.status === 'running'
   const motion = opts.motion === true
-  const face = `font-family="${HUD_FAMILY}" style="font-stretch:condensed"`
+  const face = `font-family="${SANS}" style="font-variant-numeric:tabular-nums lining-nums"`
   const cy = H / 2
-  // The frame: sharp, its top-right corner cut (in the mark's piece), the accent while it runs.
-  const C = 7
-  const edge = running ? accent : INK.line
-  const frame = `<path d="M0.5 0.5H${W - C - 0.5}L${W - 0.5} ${C + 0.5}V${H - 0.5}H0.5z" fill="${HUE.card}" stroke="${edge}" stroke-opacity="${running ? 0.75 : 1}"/>`
-  // What it is, on a solid slab: a notch in its left end, its right end cut on a slant, and a
-  // thinner slant after it, the slab's echo.
-  const kind = kindLabel(a).toUpperCase()
-  const kindW = capWidth(kind, 9.5, 1.2)
-  const tagW = 8 + kindW + 9
+  // The frame: a pill on the card's ground, its edge the accent while it runs.
+  const frame = `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="${(H - 1) / 2}" fill="${HUE.card}" stroke="${running ? accent : INK.line}" stroke-opacity="${running ? 0.7 : 1}"/>`
+  // What it is, in a small pill: lit while it works, a quiet tint once it has finished.
+  const kind = kindLabel(a)
+  const kindW = labelWidth(kind, 10.5)
+  const tagX = 4
+  const tagH = H - 8
+  const tagW = kindW + 14
   const tag =
-    // A finished card's slab goes dark, its word in the accent: only the working ones stay lit.
-    `<path d="M0 0H${tagW}L${tagW - 6} ${H}H0V${cy + 3.5}L3.5 ${cy}L0 ${cy - 3.5}z" fill="${accent}"${running ? '' : ' fill-opacity="0.2"'}/>` +
-    `<path d="M${tagW + 2} 0H${tagW + 4.5}L${tagW - 1.5} ${H}H${tagW - 4}z" fill="${accent}" fill-opacity="${running ? 0.45 : 0.2}"/>` +
-    `<text x="8" y="${cy + 3.4}" ${face} font-size="9.5" font-weight="700" fill="${running ? HUE.card : accent}" textLength="${kindW}" lengthAdjust="spacingAndGlyphs">${kind}</text>`
-  // A subagent wears its pixel creature; a background command, a terminal: in a bracketed frame.
-  const sx = tagW + 9
+    `<rect x="${tagX}" y="4" width="${tagW}" height="${tagH}" rx="${tagH / 2}" fill="${accent}"${running ? '' : ' fill-opacity="0.18"'}/>` +
+    `<text x="${tagX + tagW / 2}" y="${cy + 3.6}" text-anchor="middle" ${face} font-size="10.5" font-weight="600" fill="${running ? HUE.night : accent}">${esc(kind)}</text>`
+  // A subagent wears its pixel creature; a background command, a terminal.
+  const sx = tagX + tagW + 8
   const S = 14
   const sy = cy - S / 2
-  const bx0 = sx - 2.5
-  const bx1 = sx + S + 2.5
-  const by0 = 2.5
-  const by1 = H - 2.5
-  const L = 3
-  const brackets =
-    `<path d="M${bx0} ${by0 + L}V${by0}H${bx0 + L}M${bx1 - L} ${by0}H${bx1}V${by0 + L}M${bx1} ${by1 - L}V${by1}H${bx1 - L}M${bx0 + L} ${by1}H${bx0}V${by1 - L}" ` +
-    `fill="none" stroke="${running ? accent : INK.detail}" stroke-opacity="${running ? 0.8 : 0.7}"/>`
   const sprite =
-    brackets +
-    (a.kind === 'shell'
+    a.kind === 'shell'
       ? iconGroup('terminal', accent, sx, sy, S, 2)
-      : `<svg x="${sx}" y="${sy}" width="${S}" height="${S}" viewBox="-1 -1 9 9" shape-rendering="crispEdges">${spriteInner(a.id, accent)}</svg>`)
-  // What it runs on, set to end just short of the mark: the model dim, the effort in the accent.
-  const specEnd = bodyW - 7
-  const modelPart = a.kind === 'shell' ? '' : (a.model ? prettyModel(a.model) : 'model pending').toUpperCase()
-  const effortPart = a.kind === 'shell' || !a.effort ? '' : String(a.effort).toUpperCase()
-  const speedPart = speedText(a).toUpperCase()
-  // Laid out from the right: the speed in white, the effort in the accent, the model dim.
+      : `<svg x="${sx}" y="${sy}" width="${S}" height="${S}" viewBox="-1 -1 9 9" shape-rendering="crispEdges">${spriteInner(a.id, accent)}</svg>`
+  // What it runs on, set to end just short of the mark: the model dim, the effort in the accent, the speed in ink.
+  const specEnd = bodyW - 8
+  const modelPart = a.kind === 'shell' ? '' : a.model ? prettyModel(a.model) : 'model pending'
+  const effortPart = a.kind === 'shell' || !a.effort ? '' : String(a.effort)
   const parts = [
-    { t: modelPart, fill: INK.label, weight: 600 },
-    { t: effortPart, fill: accent, weight: 700 },
-    { t: speedPart, fill: INK.value, weight: 700 },
+    { t: modelPart, fill: INK.label, weight: 500 },
+    { t: effortPart, fill: accent, weight: 600 },
+    { t: speedText(a), fill: INK.value, weight: 600 },
   ].filter(p => p.t)
-  const gap = 9
-  const widths = parts.map(p => capWidth(p.t, 10, 0.8))
-  const specW = widths.reduce((s, w) => s + w, 0) + gap * Math.max(0, parts.length - 1)
-  let px = specEnd - specW
-  const spec = parts
-    .map((p, i) => {
-      const t = `<text x="${px}" y="15.6" ${face} font-size="10" font-weight="${p.weight}" fill="${p.fill}" textLength="${widths[i]}" lengthAdjust="spacingAndGlyphs">${esc(p.t)}</text>`
-      // A small slanted divider between parts, in the line's ink.
-      const div = i < parts.length - 1 ? `<path d="M${px + widths[i]! + gap / 2 + 1.5} 8.5L${px + widths[i]! + gap / 2 - 1.5} 16.5" stroke="${INK.detail}"/>` : ''
-      px += widths[i]! + gap
-      return t + div
-    })
-    .join('')
-  // The name in capitals, pinned to its width, and to its room where it would run into the spec.
-  const nameX = bx1 + 6
-  const nameFull = clip(a.name, 22).toUpperCase()
-  const nameRoom = (specW ? specEnd - specW - 10 : bodyW - 6) - nameX
-  const nameW = Math.max(0, Math.min(capWidth(nameFull, 11.5, 0.8), nameRoom))
-  const name = `<text x="${nameX}" y="16" ${face} font-size="11.5" font-weight="700" fill="${running ? INK.value : INK.label}" textLength="${nameW}" lengthAdjust="spacingAndGlyphs">${esc(nameFull)}</text>`
-  // Running: a hairline rail in the accent under the name and the spec, a short bright head at its
-  // start, and the operator's code where the line has room for it.
-  const railY = H - 3.5
-  const railEnd = specEnd
-  const code = `OP-${(a.id.replace(/[^a-z0-9]/gi, '').slice(-2) || '00').toUpperCase()}`
-  const codeW = code.length * 4.6
-  const codeEnd = (specW ? specEnd - specW : bodyW - 6) - 10
-  const codeFits = running && codeEnd - codeW >= nameX + nameW + 12
-  const rail = running
-    ? `<path d="M${nameX} ${railY}H${railEnd}" stroke="${accent}" stroke-opacity="0.35" stroke-width="0.75"/>` +
-      `<path d="M${nameX} ${railY}h16" stroke="${accent}" stroke-width="1.5"/>` +
-      `<path d="M${railEnd - 0.5} ${railY - 2.5}v2.5" stroke="${accent}" stroke-opacity="0.6"/>` +
-      (codeFits
-        ? `<text x="${codeEnd - codeW}" y="15" font-family="${MONO}" font-size="7" letter-spacing="0.6" fill="${INK.detail}" textLength="${codeW}" lengthAdjust="spacingAndGlyphs">${esc(code)}</text>`
-        : '')
+  // The separators drawn are wider than the ' · ' measured (four no-break spaces and a dot), about 4 px more each.
+  const specW = parts.length ? labelWidth(parts.map(p => p.t).join(' · '), 11) + 4 * (parts.length - 1) + 8 : 0
+  // One text set to end at the mark, its parts parted by a quiet dot: the browser spaces it, so the dots sit even.
+  const sep = `<tspan fill="${INK.detail}">\u00a0\u00a0·\u00a0\u00a0</tspan>`
+  const spec = parts.length
+    ? `<text x="${specEnd}" y="${cy + 4}" text-anchor="end" ${face} font-size="11">${parts.map(p => `<tspan font-weight="${p.weight}" fill="${p.fill}">${esc(p.t)}</tspan>`).join(sep)}</text>`
     : ''
-  // The mark, under the chamfer, past a hairline divider.
-  const cx = bodyW + (markW - 1) / 2
-  const divider = `<path d="M${bodyW + 0.5} 5V${H - 5}" stroke="${running ? accent : INK.line}" stroke-opacity="${running ? 0.4 : 1}"/>`
-  const dia = (r: number) => `M${cx} ${cy - r}L${cx + r} ${cy}L${cx} ${cy + r}L${cx - r} ${cy}z`
-  // Running: a still outer diamond, an inner one that indexes a quarter turn at a time, a pulsing core.
+  // The name, cut to its room where it would run into the spec.
+  const nameX = sx + S + 8
+  const room = (specW ? specEnd - specW - 12 : bodyW - 8) - nameX
+  let nameText = clip(a.name, 22)
+  while (nameText.length > 1 && labelWidth(nameText, 12) > room) nameText = clip(nameText, nameText.length - 1)
+  const name = `<text x="${nameX}" y="${cy + 4.2}" ${face} font-size="12" font-weight="600" fill="${running ? INK.value : INK.label}">${esc(nameText)}</text>`
+  // Running: a hairline rail in the accent along the foot of the card, a short bright head at its start.
+  const railY = H - 3
+  const rail = running
+    ? `<path d="M${nameX} ${railY}H${specEnd}" stroke="${accent}" stroke-opacity="0.3" stroke-width="1" stroke-linecap="round"/>` +
+      `<path d="M${nameX} ${railY}h16" stroke="${accent}" stroke-width="1.5" stroke-linecap="round"/>`
+    : ''
+  // The mark, past a hairline divider.
+  const cx = bodyW + markW / 2
+  const divider = `<path d="M${bodyW + 0.5} 6V${H - 6}" stroke="${running ? accent : INK.line}" stroke-opacity="${running ? 0.4 : 1}"/>`
+  // Running: a faint ring, a short arc turning round it, a pulsing core.
+  const R = 6
   const turning =
-    `<path d="${dia(7.5)}" fill="none" stroke="${accent}" stroke-opacity="0.3"/>` +
-    `<path d="${dia(4.6)}" fill="none" stroke="${accent}" stroke-width="1.5"${motion ? ' class="spin"' : ''}/>` +
-    `<path d="${dia(1.8)}" fill="${accent}"${motion ? ' class="pulse"' : ''}/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${accent}" stroke-opacity="0.25" stroke-width="1.5"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${accent}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="9 29"${motion ? ' class="spin"' : ''}/>` +
+    `<circle cx="${cx}" cy="${cy}" r="2" fill="${accent}"${motion ? ' class="pulse"' : ''}/>` +
     (motion
       ? motionStyle(
-          `@keyframes spin{0%{transform:rotate(0deg)}60%,100%{transform:rotate(90deg)}}.spin{transform-origin:${cx}px ${cy}px;animation:spin ${MOTION.spinMs}ms ${EASE.inOut} infinite}` +
-            `@keyframes pulse{50%{opacity:.25;transform:scale(.5)}}.pulse{transform-origin:${cx}px ${cy}px;animation:pulse ${MOTION.spinMs}ms ${EASE.inOut} infinite}`,
+          `@keyframes spin{to{transform:rotate(360deg)}}.spin{transform-origin:${cx}px ${cy}px;animation:spin ${MOTION.spinMs}ms linear infinite}` +
+            `@keyframes pulse{50%{opacity:.3;transform:scale(.55)}}.pulse{transform-origin:${cx}px ${cy}px;animation:pulse ${MOTION.spinMs}ms ${EASE.inOut} infinite}`,
         )
       : '')
   const icon = (n: 'check' | 'cross' | 'ban', color: string) => iconGroup(n, color, cx - 6, cy - 6, 12, n === 'ban' ? 2.2 : 2.6)
@@ -352,12 +317,12 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
       ? turning
       : a.status === 'done'
         ? motion
-          ? `<g class="tick">${icon('check', HUE.bone)}</g>` +
+          ? `<g class="tick">${icon('check', HUE.mint)}</g>` +
             motionStyle(`@keyframes tick{from{stroke-dashoffset:24}}.tick path{stroke-dasharray:24;animation:tick ${MOTION.checkMs}ms ${EASE.out} both}`)
-          : icon('check', HUE.bone)
+          : icon('check', HUE.mint)
         : a.status === 'error'
-          ? icon('cross', HUE.ember)
-          : icon('ban', HUE.amber))
+          ? icon('cross', HUE.rose)
+          : icon('ban', HUE.butter))
   return {
     body: { svg: svgWindow(0, 0, bodyW, H + pad, frame + tag + sprite + rail + name + spec), width: bodyW, height: H + pad },
     mark: { svg: svgWindow(bodyW, 0, markW, H + pad, frame + mark), width: markW, height: H + pad },

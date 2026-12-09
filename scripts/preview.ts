@@ -10,11 +10,11 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AGENT_CHIP, agentChipParts, prettyModel } from '../hooks/agents'
 import { HUE, fmtClock, fmtElapsed } from '../hooks/chat'
-import { DETAIL, TELEMETRY, detailColSvg, hudChipSvg, slabSvg, telemetrySvg } from '../hooks/hud'
-import { SKILLS_VERSION, VERSION } from '../hooks/version'
+import { CTRL, DETAIL, SANS, detailColSvg, esc, skillPillSvg, statusPillSvg } from '../hooks/hud'
+import { SKILLS_FROM, SKILLS_VERSION, VERSION } from '../hooks/version'
 import type { Agent } from '../types'
 
-const font = 'font-family="Anthropic Sans,ui-sans-serif,system-ui,Helvetica,Arial,sans-serif"'
+const font = `font-family="${SANS}"`
 const nest = (art: string | { svg: string }, x: number, y: number) =>
   `<g transform="translate(${x} ${y})">${typeof art === 'string' ? art : art.svg}</g>`
 
@@ -51,59 +51,55 @@ const R = X0 + BAND
 type Col = { label: string; value: string; sub: string; percent?: number; color?: string; more?: { percent: number; color: string }[] }
 const grid: Col[][] = [
   [
-    { label: 'Context', value: '15%', sub: '849k left · 1M', percent: 15, color: HUE.signal },
-    { label: '5h limit', value: '4%', sub: 'resets 3h 59m', percent: 4, color: HUE.signal },
-    { label: '7d limit', value: '22%', sub: 'resets 2d 8h · fable 41%', percent: 22, color: HUE.signal, more: [{ percent: 41, color: HUE.steel }] },
+    { label: 'Context', value: '15%', sub: '849k left · 1M', percent: 15, color: HUE.petal },
+    { label: '5h limit', value: '4%', sub: 'resets 3h 59m', percent: 4, color: HUE.petal },
+    { label: '7d limit', value: '22%', sub: 'resets 2d 8h · fable 41%', percent: 22, color: HUE.petal, more: [{ percent: 41, color: HUE.fur }] },
     { label: 'Speed', value: '58', sub: 'tok/s · peak 81' },
   ],
   [
     { label: 'Cost', value: '$46.22', sub: 'this session' },
     { label: 'Tokens', value: '172M', sub: '1.2M out · 168M cached' },
     { label: 'Run time', value: fmtClock(2_730_000), sub: `turn ${fmtElapsed(134)} · 8 tools` },
-    { label: 'Model', value: prettyModel('claude-fable-5-2'), sub: `UI V${SKILLS_VERSION} · 1 companion` },
+    { label: 'Model', value: prettyModel('claude-fable-5-2') },
   ],
 ]
 const k = Math.max(...grid.map(r => r.length))
 const share = BAND / k
 const colW = Array.from({ length: k }, (_, j) => Math.max(...grid.map(r => (r[j] ? detailColSvg(r[j]!.label, r[j]!.value, { sub: r[j]!.sub }).width : 0))))
-// the top line: the name on its slab, the branch, the levels, the status; the actions on the right
-const lineH = 26
+// the top line, as the band draws it: the project and its branch, the level switch (the one in
+// use a petal pill, the rest quiet text), then one quiet line of state and version
+const lineH = CTRL.height
 const y0 = top + 12
-const slab = slabSvg('spa')
-parts.push(nest(slab, X0, y0 + (lineH - slab.height) / 2))
-let x = X0 + slab.width + 12
-const text = (t: string, at: number, fill: string, extra = '') => `<text x="${at}" y="${y0 + 17}" ${font} font-size="13" fill="${fill}"${extra}>${t}</text>`
-parts.push(text('// main', x, '#8c867d'))
-x += 62
-// every control is a chip: the one in use filled orange with its mark, the rest an outline chip
-for (const l of ['OFF', 'LITE', 'FULL', 'ULTRA']) {
-  const c = l === 'ULTRA' ? hudChipSvg({ label: l, color: HUE.signal, fill: true }) : hudChipSvg({ label: l, color: '#aaa49b' })
-  parts.push(nest(c, x, y0 + (lineH - c.height) / 2))
-  x += c.width + 6
+const text = (t: string, at: number, fill: string, extra = '') => `<text x="${at}" y="${y0 + 17}" ${font} font-size="13" fill="${fill}"${extra}>${esc(t)}</text>`
+parts.push(text('spa', X0 + 10, '#f2eee8', ' font-weight="700"'), text('main', X0 + 50, '#aaa49b'))
+let x = X0 + 110
+for (const l of ['off', 'lite', 'full', 'ultra']) {
+  const w = Math.ceil(l.length * 7.6 + 24)
+  if (l === 'ultra') parts.push(`<rect x="${x}" y="${y0}" width="${w}" height="${CTRL.height}" rx="${CTRL.height / 2}" fill="${HUE.petal}"/><text x="${x + w / 2}" y="${y0 + 17.5}" text-anchor="middle" ${font} font-size="13" font-weight="600" fill="${HUE.night}">${l}</text>`)
+  else parts.push(`<text x="${x + w / 2}" y="${y0 + 17.5}" text-anchor="middle" ${font} font-size="13" fill="#8c867d">${l}</text>`)
+  x += w + 4
 }
-parts.push(text('✓', x + 2, '#8c867d'))
-x += 22
-const status = hudChipSvg({ color: HUE.signal, label: 'working', fill: true })
-parts.push(nest(status, x, y0 + (lineH - status.height) / 2))
-let ax = R
-for (const a of ['Board', 'Audit', 'Review']) {
-  const c = hudChipSvg({ label: a, color: '#aaa49b' })
-  ax -= c.width
-  parts.push(nest(c, ax, y0 + (lineH - c.height) / 2))
-  ax -= 6
-}
+parts.push(text('✓', x, '#8c867d'))
+parts.push(nest(dark(statusPillSvg('working', HUE.petal, VERSION, `V${SKILLS_VERSION}`, SKILLS_FROM, false, 'ultra').svg), x + 20, y0))
 // the figures, two rows on one grid
 let ry = y0 + lineH + 12
 for (const row of grid) {
-  row.forEach((c, j) => parts.push(nest(dark(detailColSvg(c.label, c.value, { sub: c.sub, percent: c.percent, color: c.color, more: c.more, minWidth: colW[j] }).svg), X0 + j * share, ry)))
-  ry += DETAIL.height
+  row.forEach((c, j) => parts.push(nest(dark(detailColSvg(c.label, c.value, { sub: c.sub, percent: c.percent, color: c.color, more: c.more, minWidth: colW[j], divider: j > 0 }).svg), X0 + j * share, ry)))
+  ry += DETAIL.height + 6
 }
-// the telemetry rail along the band's foot, as it runs while Claude works
-ry += 4
-parts.push(`<svg x="${X0}" y="${ry}" width="${BAND}" height="${TELEMETRY.height}" overflow="hidden">${telemetrySvg(BAND, TELEMETRY.height, { live: true, text: `HANAHIRA // FIELD TERMINAL · UI V${VERSION} · SKILLS V${SKILLS_VERSION}` })}</svg>`)
-const H = ry + TELEMETRY.height + 40
+// the skills in use, one long row of pills at the foot
+let sx = X0 + 10
+parts.push(`<text x="${sx}" y="${ry + 15}" ${font} font-size="12" fill="#8c867d">skills</text>`)
+sx += 44
+for (const n of ['core', 'design', 'debug-test', 'frontend', 'backend', 'data', 'perf', 'security']) {
+  const c = skillPillSvg(n)
+  parts.push(nest(dark(c.svg), sx, ry + 2))
+  sx += c.width + 6
+}
+ry += 24
+const H = ry + 36
 const W = R + X0
-parts.unshift(`<rect width="${W}" height="${H}" rx="18" fill="#0e0d0c"/>`)
+parts.unshift(`<rect width="${W}" height="${H}" rx="18" fill="#121110"/>`)
 parts.push(`<text x="${W - 24}" y="${H - 14}" text-anchor="end" ${font} font-size="11" fill="#6b655c">Hanahira Claude UI · sample numbers</text>`)
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${parts.join('')}</svg>`

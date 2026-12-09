@@ -14,7 +14,7 @@
 
 [🇯🇵 日本語](README.md) ｜ **🇬🇧 English (this page)**
 
-<img src="docs/preview.png" alt="Hanahira Claude UI status band: agent cards, top-line chips, the context meter, two lines of stats" width="900">
+<img src="docs/preview.png" alt="Hanahira Claude UI status band: agent cards, the level switch, the context meter, two lines of stats" width="900">
 
 </div>
 
@@ -45,14 +45,14 @@ Other ways to install, SSH hosts included: [📦 Installation](#-installation).
 
 | | Part | What it shows |
 | :-: | :-- | :-- |
-| 📊 | **Top line** | Project, git branch, a loading bar of warning stripes (yellow and running while Claude works, green when the turn is done, grey otherwise; it takes a line of its own when the top line is tight), the turn's clock, a status chip (`working` → `success`, or `error` / `stopped`), tool calls this prompt (`TOOLS 8`) and the version. |
-| ▮▮▮ | **Context meter** | Context used as one big figure over a row of leaning blocks, what is left and the window size. The figure turns red past 85%. |
-| ▬ | **Gauge cells** | 5-hour limit, 7-day limit and model speed (tok/s), each a block meter under its figure. The limits say when they reset (`resets 3h 20m`) and appear only when the account reports rate limits. When the account also reports a week counted for one model (`seven_day_fable`), the 7-day cell shows it as a second meter. |
+| 📊 | **Top line** | The project and its git branch, the level switch (`off` `lite` `full` `ultra`; the one in use is a petal-pink pill, ✓ once it is the saved default), then one quiet line: the turn's state (`working` in pink, `success` in mint, `error` in rose), the version and which copy of the skills is in use. |
+| ▮▮▮ | **Context** | Context used as one big figure over a thin rounded meter, what is left and the window size. The meter turns butter at 60% and rose past 85%. |
+| ▬ | **Gauge cells** | 5-hour limit, 7-day limit and model speed (tok/s), each a rounded meter under its figure. The limits say when they reset (`resets 3h 20m`) and appear only when the account reports rate limits. When the account also reports a week counted for one model (`seven_day_fable`), the 7-day cell shows it as a second, thinner meter. |
 | 💰 | **Totals** | Cost (`≈`, as the engine reports it), tokens, time spent working, model. |
-| 🤖 | **Agent cards** | Background subagents as a row of cards: model, effort, tools, tokens and estimated cost. A finished card shows its check for about three seconds, then leaves. |
-| 🔘 | **Mode cell** | The Jupiter Series mascot, a ringed planet: lit orange (its bands drifting while Claude works) while Hanahira Claude UI mode is on, grey otherwise. |
+| 🤖 | **Agent cards** | Background subagents and commands as a row of pill cards: what it is, its sprite, name, model, effort and speed; a ring turns on a running card. Tools, tokens and estimated cost ride on its alt text. A finished card shows its check for about three seconds, then leaves. |
 
-Beside the version chip, a second chip says which copy of the skills is in use: a red `ACCOUNT` (synced from your claude.ai account) or a yellow `SSH` (installed on an SSH host by `install-ssh.sh`).
+
+The band is one quiet system: a single petal pink (`#f5a3c7`) on a warm near-black, pastel mint, butter and rose only where a value means it, rounded forms and one sans face (Thai and Japanese faces included). It follows the app's light and dark theme. The version line names which copy of the skills is in use: `Account` (synced from your claude.ai account) or `SSH` (installed on an SSH host by `install-ssh.sh`).
 
 > **Honesty rule:** every word on an agent card is a real value. The model is what the API reported, the effort is what the engine sent; anything unknown is left out or reads `model pending`, never guessed. A per-agent cost is an **estimate** from the price table in `hooks/agents.ts`, marked `≈`.
 
@@ -78,7 +78,6 @@ The mode is **opt-in**: it never switches itself on because of the task, a file,
 | `/Hanahira Claude UI ultra` | Switch on at ultra level: answers cut down to the payload, never below what you need to act. |
 | `/Hanahira Claude UI lite` | Switch on at lite level: the safety rules stay whole; the lean-code list becomes advice, and helpers and companions are used sparingly. |
 | Band buttons **OFF · Lite · Full · Ultra · Save** | Pick the level with one press (it is sent as the command in your name). **Save** makes the level showing the one every new chat starts at; save it at OFF to go back to switching on by hand. |
-| Band buttons **Dashboard** | The one button opens a dashboard of your sessions (up to 100, kept across chats): pick a range (7D, 30D, 90D, All), a project and the figure to chart; four cards (sessions, run time, cost, tokens) with the change on the range before, a daily chart stacked by project, the session list, and a 12-week activity calendar with active days, streak, busiest day, longest and average session and average cost. |
 | `/Hanahira Claude UI status` | Show whether it is on, and at which level. |
 | `/Hanahira Claude UI off` | Switch off. |
 | `/Hanahira Claude UI review` | Switch on and review the current change (or the branch, pull request or files you name): reads the code around the diff, numbers each finding with what it is, what goes wrong, the fix and the cost of skipping it, and ends with a verdict. Changes nothing until you pick. |
@@ -141,7 +140,7 @@ scripts/install-ssh.sh
 Then open a **new session** in Desktop.
 
 - **Skills come from this clone** (named `hanahira-claude-ui-ssh:`), so SSH sessions run the version you are developing. The script switches off the account's synced copy (`hanahira-claude-ui@inline`) on this host only, so every skill is listed once; sessions on your local machine keep the account's copy.
-- **You can tell which copy is in use** — the band shows `V1.15.0` with a yellow `SSH` chip, and the skill's banner reads `V35 · SSH`.
+- **You can tell which copy is in use** — the band shows `V1.15.0` with `SSH` on its version line, and the skill's banner reads `V35 · SSH`.
 - **`HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh`** goes back to hooks only here, with the skills from your account.
 
 On your local machine none of this is needed; Option 1 works as is.

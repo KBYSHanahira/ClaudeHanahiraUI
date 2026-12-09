@@ -205,36 +205,6 @@ describe('handlers against kept state', () => {
     done()
   })
 
-  test('a main turn ending puts this session on the Board, named by its first plain prompt', async () => {
-    state.clear()
-    const store = new Map<string, unknown>()
-    const make = () => {
-      const $ = live()
-      return engine({ ...$, session: { ...($.session as object), id: async () => 'sess-1' }, store: { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => void store.set(k, v), keys: async () => [...store.keys()], delete: async (k: string) => void store.delete(k) }, ui: { log() {}, toast() {} } })
-    }
-    await one('prompt.submit')(make(), { text: '/Hanahira Claude UI ultra' }, async () => 'ok')
-    await one('prompt.submit')(make(), { text: 'fix   the\nlogin bug' }, async () => 'ok')
-    await one('prompt.submit')(make(), { text: 'and the logout' }, async () => 'ok')
-    await one('turn.complete')(make(), { durationMs: 2000 }, async () => 'ok')
-    await one('turn.complete')(make(), { durationMs: 2000 }, async () => 'ok')
-    expect([...store.keys()]).toEqual(['board:sess-1'])
-    expect(store.get('board:sess-1')).toMatchObject({ id: 'sess-1', task: 'fix the login bug', turns: 2 })
-    // Past 100 sessions the oldest goes; the session just written stays.
-    for (let i = 0; i < 100; i++) store.set(`board:old-${i}`, { id: `old-${i}`, lastAt: i + 1 })
-    await one('turn.complete')(make(), { durationMs: 2000 }, async () => 'ok')
-    expect([...store.keys()].filter(k => k.startsWith('board:'))).toHaveLength(100)
-    expect(store.has('board:old-0')).toBe(false)
-    expect(store.has('board:sess-1')).toBe(true)
-    // The list an earlier version kept moves to one key a session and goes; a row already moved wins.
-    store.clear()
-    store.set('board', [{ id: 'sess-1', lastAt: 5, turns: 7, task: 'older' }, { id: 'gone', lastAt: 3, turns: 2 }])
-    await one('turn.complete')(make(), { durationMs: 2000 }, async () => 'ok')
-    expect(store.has('board')).toBe(false)
-    expect(store.get('board:gone')).toMatchObject({ id: 'gone', turns: 2 })
-    expect(store.get('board:sess-1')).toMatchObject({ turns: 8 })
-    done()
-  })
-
   test('Review, Audit and Debt send the job as the person, and the mode reads ON from it', async () => {
     state.clear()
     const sent: unknown[] = []

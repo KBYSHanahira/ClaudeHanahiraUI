@@ -24,7 +24,7 @@ test('SKILLS_VERSION matches the core skill', () => {
 // from (docs/preview.png.sha256): a band redrawn without a new PNG fails here, not on GitHub.
 test('the preview shows this version, and the PNG was drawn from that SVG', () => {
   const svg = file('docs/preview.svg')
-  expect(svg.toString()).toContain(`V${VERSION}`) // the HUD sets its captions in capitals
+  expect(svg.toString()).toContain(`>${VERSION}<`) // the status pill names the version
   expect(file('docs/preview.png.sha256').toString().trim()).toBe(createHash('sha256').update(svg).digest('hex'))
 })
 
