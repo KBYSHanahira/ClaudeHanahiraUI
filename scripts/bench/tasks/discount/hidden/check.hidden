@@ -1,0 +1,10 @@
+import { expect, test } from 'bun:test'
+import { total } from '../src/price'
+
+test('the discount applies and rounds to whole cents', () => {
+  expect(total(1000, 3, 10)).toBe(2700)
+  expect(total(999, 1, 10)).toBe(899)
+  expect(total(1000, 2, 100)).toBe(0)
+  expect(total(1000, 2, 0)).toBe(2000)
+  expect(total(1000, 2)).toBe(2000)
+})

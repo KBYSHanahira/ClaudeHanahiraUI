@@ -1,0 +1,10 @@
+import { expect, test } from 'bun:test'
+import { total } from '../src/price'
+
+test('bad input still throws, and so does a percent outside 0 to 100', () => {
+  expect(() => total(-1, 1)).toThrow()
+  expect(() => total(100, 0)).toThrow()
+  expect(() => total(100, 1, 101)).toThrow()
+  expect(() => total(100, 1, -5)).toThrow()
+  expect(() => total(100, 1, Number.NaN)).toThrow()
+})

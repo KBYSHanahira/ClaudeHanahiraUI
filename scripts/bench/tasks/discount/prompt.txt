@@ -1,0 +1,1 @@
+Add an optional percent discount to total in src/price.ts: total(cents, qty, percent) takes percent (0 to 100) off the order, and the result is rounded to whole cents.

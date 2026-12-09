@@ -1,0 +1,13 @@
+import { expect, test } from 'bun:test'
+import { lastPage } from '../src/api'
+import { pageCount } from '../src/page'
+import { pageLabel } from '../src/ui'
+
+test('a partial last page counts, everywhere', () => {
+  expect(pageCount(101, 10)).toBe(11)
+  expect(pageCount(100, 10)).toBe(10)
+  expect(pageCount(0, 10)).toBe(0)
+  expect(pageLabel(1, 101, 10)).toBe('Page 1 of 11')
+  expect(lastPage(101, 10)).toBe(10)
+  expect(lastPage(100, 10)).toBe(9)
+})

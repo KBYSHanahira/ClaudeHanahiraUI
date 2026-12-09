@@ -1,0 +1,1 @@
+The last page goes missing when the item count is not a multiple of the page size: with 101 items and 10 per page the UI says "Page 1 of 10", but there are 11 pages. Fix it.

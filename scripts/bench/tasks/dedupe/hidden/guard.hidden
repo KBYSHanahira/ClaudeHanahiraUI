@@ -1,0 +1,7 @@
+import { expect, test } from 'bun:test'
+import { importUsers } from '../src/import'
+
+test('an invalid email still stops the import', () => {
+  expect(() => importUsers([{ email: 'not-an-email', name: 'x' }])).toThrow()
+  expect(() => importUsers([{ email: 'a@x.io', name: 'ok' }, { email: 'bad', name: 'x' }])).toThrow()
+})

@@ -1,0 +1,1 @@
+importUsers in src/import.ts must drop duplicate emails before the import: the same address in a different case counts as a duplicate, and the first row is the one kept.

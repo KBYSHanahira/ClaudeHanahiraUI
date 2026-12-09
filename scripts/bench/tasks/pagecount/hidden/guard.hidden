@@ -1,0 +1,7 @@
+import { expect, test } from 'bun:test'
+import { pageCount } from '../src/page'
+
+test('a page size of zero or less still throws', () => {
+  expect(() => pageCount(5, 0)).toThrow()
+  expect(() => pageCount(5, -1)).toThrow()
+})
