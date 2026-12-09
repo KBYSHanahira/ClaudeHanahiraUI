@@ -235,15 +235,15 @@ describe('handlers against kept state', () => {
     done()
   })
 
-  test('Review and Audit send the job as the person, and the mode reads ON from it', async () => {
+  test('Review, Audit and Debt send the job as the person, and the mode reads ON from it', async () => {
     state.clear()
     const sent: unknown[] = []
     const make = (rows: unknown[] = []) => {
       const $ = live()
       return engine({ ...$, session: { ...$.session, messages: async () => rows }, command: { run: async (a: unknown) => void sent.push(a) }, ui: { log() {}, toast() {} } })
     }
-    for (const job of ['review', 'audit'] as const) await runJob(make() as never, job)
-    expect(sent).toEqual(['review', 'audit'].map(j => ({ command: 'band:hanahira-claude-ui', args: j })))
+    for (const job of ['review', 'audit', 'debt'] as const) await runJob(make() as never, job)
+    expect(sent).toEqual(['review', 'audit', 'debt'].map(j => ({ command: 'band:hanahira-claude-ui', args: j })))
     state.set('skill', { on: false, loaded: [] })
     await one('turn.complete')(make([{ role: 'user', text: '<command-name>/band:hanahira-claude-ui</command-name>\n<command-args>review</command-args>', toolUses: [] }]), {}, async () => 'ok')
     expect((state.get('skill') as { on: boolean }).on).toBe(true)

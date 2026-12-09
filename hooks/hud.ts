@@ -217,7 +217,7 @@ export const detailColSvg = (label: string, value: string, opts: { sub?: string;
   const D = DETAIL
   const sub = opts.sub ?? ''
   const valueW = labelWidth(value, D.fs) * 0.92
-  const width = Math.ceil(Math.max(opts.minWidth ?? D.minWidth, D.pad + Math.max(capWidth(label.toUpperCase(), D.capFs, 1.2), valueW, labelWidth(sub, D.subFs)) + D.pad))
+  const width = Math.ceil(Math.max(opts.minWidth ?? D.minWidth, D.pad + Math.max(labelWidth(label, D.capFs + 1), valueW, labelWidth(sub, D.subFs)) + D.pad))
   const pct = opts.percent
   const color = opts.color ?? HUE.signal
   const meterW = width - D.pad * 2
@@ -236,7 +236,7 @@ export const detailColSvg = (label: string, value: string, opts: { sub?: string;
     .join('')
   const body =
     `<path d="M0.5 4V${D.height - 4}" stroke="${INK.line}" stroke-width="1"/>` +
-    cap(D.pad, D.capY, label, D.capFs, INK.detail, { ls: 1.2 }) +
+    `<text x="${D.pad}" y="${D.capY}" font-family="ui-sans-serif,system-ui,sans-serif" font-size="${D.capFs + 1}" fill="${INK.label}">${esc(label.toLowerCase())}</text>` +
     `<text x="${D.pad}" y="${D.valueY}" ${FACE} font-size="${D.fs}" font-weight="700" fill="${opts.color ?? INK.value}">${esc(value)}</text>` +
     meter +
     more +

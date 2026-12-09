@@ -22,7 +22,7 @@ import {
 export { clip }
 import { BOARD_MAX, boardRows, fmtWhen, nextRow } from './board'
 import { BOARD_W, HEAT_H, METRICS, METRIC_LABEL, RANGES, type Metric, type Range, activity, areaSvg, boardView, fmtMetric, fmtSpan, heatSvg, kpiSvg, projectColors } from './boardview'
-import { HUD_CHIP, TELEMETRY, detailColSvg, hudChipSvg, slabSvg, telemetrySvg } from './hud'
+import { detailColSvg } from './hud'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from './version'
 
 const remember = <V,>(m: Map<string, V>, k: string, v: V) => {
@@ -248,8 +248,8 @@ const END_TH = '(?![฀-๿])(?![^.!\\n]*\\?)'
 const SWITCH_ON = new RegExp(
   [
     `${NAME}[\\s:]+(?:v\\d+\\s+)?(?:on|lite|full|ultra)${WORD}${ASKED}`,
-    // A job as the command itself (the band's Review, Audit): it switches the mode on too.
-    `^\\s*\\/${NAME}\\s+(?:review|audit)${WORD}`,
+    // A job as the command itself (the band's Review, Audit, Debt): it switches the mode on too.
+    `^\\s*\\/${NAME}\\s+(?:review|audit|debt)${WORD}`,
     `${NOT}\\bturn\\s+on\\s+(?:the\\s+)?${NAME}\\b${WORD}`,
     `${NOT}\\buse\\s+(?:the\\s+)?${NAME}\\b(?!\\s+(?:repo|plugin|skills?|code|band|mod)\\b)${WORD}${ASKED}`,
     `${NOT_TH}เปิด\\s*(?:โหมด\\s*)?${NAME}`,
@@ -786,53 +786,31 @@ export const saveDefault = async ($: EngineInterface) => {
   $.ui.toast(value === 'off' ? 'Hanahira Claude UI: new chats start OFF' : `Hanahira Claude UI: new chats start at ${LEVEL_LABEL[value]}`)
   await update($, tick, n => (n ?? 0) + 1)
 }
-// Every control on the band and the Board is drawn as a button in the band's chip: the outline
-// chip at rest, the filled one (with its mark) for the one in use, as the status chip draws them.
-// A Button holds text alone, so on a desktop the chip is a picture with the press laid over it:
-// a chromeless Button of blank cells, clipped to the chip, on top. Under the pointer a second
-// chip, amber, shows over the first. A terminal gets a filled plate behind the label.
+// Every control on the band and the Board is a plain text button: quiet at rest, amber under the
+// pointer, and the one in use a lit plate (the theme's orange, dark ink). They are real Buttons on
+// every surface, so the pointer, the focus and the press need no picture laid over them.
 // `swatch` puts a colour mark before the label (a project's colour).
 type Kit = Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Button' | 'Text'> & {
   Svg: ReturnType<EngineInterface['ui']['resolve']> extends infer T ? (T extends { Svg: infer S } ? S : never) | null : never
 }
-const PLATE = { face: '#3b3530', hover: '#4f4740', lit: HUE.signal, litHover: HUE.amber } as const
+const PLATE = { lit: HUE.signal, litHover: HUE.amber } as const
 const plateButton = (
-  { Box, Button, Text, Svg }: Kit,
+  { Box, Button, Text }: Kit,
   o: { key: string; label: string; title: string; lit?: boolean; litColor?: string; tone?: string; swatch?: string; onPress: () => void },
 ) => {
-  const face = o.lit ? (o.litColor ?? PLATE.lit) : PLATE.face
-  const ink = o.lit ? HUE.night : (o.tone ?? INK.value)
-  if (Svg) {
-    const chip = (hot: boolean) =>
-      o.lit
-        ? hudChipSvg({ label: o.label, color: hot ? PLATE.litHover : (o.litColor ?? PLATE.lit), fill: true })
-        : hudChipSvg({ label: o.label, color: INK.label, tint: hot ? HUE.amber : o.tone, ...(o.swatch ? { pad: 19 } : {}) })
-    const rest = chip(false)
-    const hot = chip(true)
-    const swatch = o.swatch ? `<rect x="${HUD_CHIP.lean + 6}" y="${HUD_CHIP.height / 2 - 3}" width="6" height="6" fill="${o.swatch}"/>` : ''
-    // The swatch sits where a filled chip has its mark; an outline chip makes room for it.
-    const art = (c: { svg: string }) => themed(o.swatch && !o.lit ? c.svg.replace('</svg>', `${swatch}</svg>`) : c.svg)
-    return (
-      <Box key={`${o.key}-plate`} position="relative" flexShrink={0}>
-        <Svg source={art(rest)} alt={o.title} width={rest.width} height={rest.height} />
-        <Box position="absolute" top={0} left={0} display="none" hover={{ display: 'flex' }}>
-          <Svg source={art(hot)} alt={o.title} width={hot.width} height={hot.height} />
-        </Box>
-        <Box position="absolute" top={0} left={0} right={0} bottom={0} overflow="hidden">
-          <Button key={o.key} label={o.title} plain onPress={o.onPress}>
-            {/* One blank line kept narrower than the chip: a line that overflows, or wraps and is
-                clipped, gets the app's cut-off mark drawn over the chip. */}
-            <Text color="#00000000">{'\u00a0'.repeat(Math.max(2, Math.floor(rest.width / 10)))}</Text>
-          </Button>
-        </Box>
-      </Box>
-    )
-  }
+  const plate = o.lit ? (o.litColor ?? PLATE.lit) : null
   return (
     <Box key={`${o.key}-plate`} flexShrink={0}>
-      <Button key={o.key} label={o.title} plain onPress={o.onPress} hover={{ backgroundColor: o.lit ? PLATE.litHover : PLATE.hover }}>
-        {o.swatch ? <Text backgroundColor={face} color={o.swatch}>{' ■'}</Text> : null}
-        <Text backgroundColor={face} color={ink} bold>{` ${o.label.toUpperCase()} `}</Text>
+      <Button key={o.key} label={o.title} plain onPress={o.onPress}>
+        {o.swatch ? <Text color={o.swatch}>{' ■'}</Text> : null}
+        <Text
+          color={plate ? HUE.night : (o.tone ?? INK.label)}
+          bold={Boolean(plate)}
+          {...(plate ? { backgroundColor: plate } : {})}
+          hover={plate ? { backgroundColor: PLATE.litHover } : { color: HUE.amber }}
+        >
+          {` ${o.label} `}
+        </Text>
       </Button>
     </Box>
   )
@@ -887,8 +865,8 @@ const recordBoard = async ($: EngineInterface) => {
   const { rows } = await readBoard($)
   for (const old of rows.slice(BOARD_MAX)) await $.store.delete(`${BOARD_ROW}${old.id}`).catch(() => undefined)
 }
-/** The band's Review and Audit: the skill's job, sent in the user's name like a level. */
-export const runJob = ($: EngineInterface, job: 'review' | 'audit') => runSkill($, job)
+/** The band's Review, Audit and Debt: the skill's job, sent in the user's name like a level. */
+export const runJob = ($: EngineInterface, job: 'review' | 'audit' | 'debt') => runSkill($, job)
 const LEVEL_LABEL: Record<Level | 'off', string> = { off: 'OFF', lite: 'LITE', full: 'FULL', ultra: 'ULTRA' }
 
 // The Detail grid's column widths in px, each the widest it has been while the column count held:
@@ -1603,11 +1581,6 @@ export const register: Register = on => {
     const levelNow: Level | 'off' = sk.on ? (sk.level ?? 'full') : 'off'
     const savedRaw = await $.store.get(DEFAULT_KEY).catch(() => undefined)
     const levelSaved: Level | 'off' = asLevel(savedRaw) ?? 'off'
-    // The looping pictures (status dot, loading bar, working chip) are drawn in the surface's
-    // sandboxed frame while Claude works, where a loop keeps running: as a plain image a loop
-    // would show one still frame and move only when the band redraws. Idle they hold no loop,
-    // so they go back to plain images and the motion stops.
-    const loop = e.props.isWorking ? { isInteractive: true } : {}
     const live = (e.props.isWorking || trailing) && startedAt > 0
     const liveMs = live ? beatSecs * 1000 : 0
     // Time spent running: the finished turns, and the running one as it goes.
@@ -1622,24 +1595,14 @@ export const register: Register = on => {
     // Long names are cut, so a deep folder or branch never pushes the controls off the line.
     const title = clip(base(typeof where?.name === 'string' ? where.name : '') || THEME.fallbackTitle, 32)
     const branch = where?.branch ? clip(where.branch, 28) : null
-    const titleArt = slabSvg(title)
     const allTokens = (tk.input ?? 0) + (tk.output ?? 0) + (tk.cacheRead ?? 0) + (tk.cacheWrite ?? 0)
     const toolWord = shownTools === 1 ? 'tool' : 'tools'
 
     // Working in the accent; once the turn ends, how it went, or idle before the first turn.
-    // Held as wide as the widest, so nothing after it moves.
     type Status = 'working' | Outcome | 'idle'
-    const STATUS: Record<Status, Parameters<typeof hudChipSvg>[0]> = {
-      working: { color: THEME.working, label: 'working', fill: true, motion: true },
-      done: { color: THEME.done, label: 'success', fill: true },
-      error: { color: HUE.ember, label: 'error', fill: true },
-      stopped: { color: INK.label, label: 'stopped' },
-      idle: { color: INK.label, label: 'idle' },
-    }
+    const STATUS_INK: Record<Status, string> = { working: THEME.working, done: THEME.done, error: HUE.ember, stopped: INK.label, idle: INK.label }
     const status: Status = e.props.isWorking ? 'working' : (endedAs ?? 'idle')
     const statusWord = status === 'done' ? 'Success' : status[0]!.toUpperCase() + status.slice(1)
-    const statusW = Math.max(...Object.values(STATUS).map(o => hudChipSvg({ ...o, motion: false }).natural))
-    const statusArt = hudChipSvg({ ...STATUS[status], minWidth: statusW })
 
     // The agent strip: running agents first, then the ones that finished lately.
     const crew = visibleAgents(asList(roster), nowMs, { max: THEME.listAgents, keepMs: THEME.keepFinishedMs })
@@ -1663,10 +1626,10 @@ export const register: Register = on => {
     const press = (l: Level | 'off') => () => void pressLevel($, l).catch(err => $.ui.log(`band: level ${l}: ${err instanceof Error ? err.message : String(err)}`))
     const saved = levelSaved === levelNow
     const modeRow = (
-      // On a pane too narrow for one line, it wraps under itself rather than run past the band.
-      <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
+      // Held whole on its line: the quiet line after it is what gives way on a narrow pane.
+      <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={2} flexShrink={0}>
         {(['off', 'lite', 'full', 'ultra'] as const).map(l =>
-          plateButton(kit, { key: `level-${l}`, label: LEVEL_LABEL[l], title: `Hanahira Claude UI ${LEVEL_LABEL[l]}`, lit: levelNow === l, litColor: l === 'off' ? INK.detail : undefined, onPress: press(l) }),
+          plateButton(kit, { key: `level-${l}`, label: LEVEL_LABEL[l].toLowerCase(), title: `Hanahira Claude UI ${LEVEL_LABEL[l]}`, lit: levelNow === l, litColor: l === 'off' ? INK.detail : undefined, onPress: press(l) }),
         )}
         {saved ? (
           <Text color={INK.detail}>{' ✓'}</Text>
@@ -1691,12 +1654,13 @@ export const register: Register = on => {
       </Box>
     ) : null
     const fail = (what: string) => (err: unknown) => $.ui.log(`band: ${what}: ${err instanceof Error ? err.message : String(err)}`)
-    // Quiet text buttons on the right of the top line: the skill's two jobs, then the Board.
+    // Quiet text buttons on the right of the top line: the skill's three jobs, then the Board.
     const action = (key: string, label: string, title: string, onPress: () => void) => plateButton(kit, { key, label, title, onPress })
     const actions = (
       <Box flexDirection="row" alignItems="center" columnGap={1} flexShrink={0}>
         {action('job-review', 'Review', 'Hanahira Claude UI review: the current change', () => void runJob($, 'review').catch(fail('review')))}
         {action('job-audit', 'Audit', 'Hanahira Claude UI audit: the whole repository', () => void runJob($, 'audit').catch(fail('audit')))}
+        {action('job-debt', 'Debt', 'Hanahira Claude UI debt: every deferred shortcut, and whether it is due', () => void runJob($, 'debt').catch(fail('debt')))}
         {action('board', 'Board', 'Open the Board: every session, its spend and its time', () =>
           void $.ui.open({ id: BOARD_PANE, title: 'Hanahira Board' }).then(r => (r.isPlaced ? undefined : $.ui.toast(`Board: ${'reason' in r ? r.reason : 'no place to show it'}`))).catch(fail('board')),
         )}
@@ -1747,19 +1711,17 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {crewEl}
         <Box flexDirection="column" paddingX={1} {...(THEME.frame ? { borderStyle: 'round', borderColor: THEME.warm } : {})}>
-          <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1}>
-            {Svg ? (
-              <Svg source={themed(titleArt.svg)} alt={title} width={titleArt.width} height={titleArt.height} />
-            ) : (
-              <Text bold color={HUE.signal}>{title}</Text>
-            )}
-            {branch ? <Text color={INK.detail}>{`// ${branch}`}</Text> : null}
+          {/* The level switch on the left, the quiet line of where and how it stands, the jobs on the right. */}
+          <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={2}>
             {modeRow}
-            {Svg ? (
-              <Svg key="chip-status" source={themed(statusArt.svg)} alt={statusWord} width={statusArt.width} height={statusArt.height} {...loop} />
-            ) : (
-              <Text color={e.props.isWorking ? HUE.signal : INK.label}>{`● ${statusWord.toLowerCase()}`}</Text>
-            )}
+            {/* The line gives way first (cut at its end), so the jobs stay on the right of this row. */}
+            <Box flexShrink={1} minWidth={0}>
+              <Text color={INK.detail} wrap="truncate-end">
+                {`${title}${branch ? ` // ${branch}` : ''} · `}
+                <Text color={STATUS_INK[status]}>{statusWord.toLowerCase()}</Text>
+                {` · UI V${VERSION} · ${SKILLS_FROM}`}
+              </Text>
+            </Box>
             <Box flexGrow={1} />
             {actions}
           </Box>
@@ -1767,7 +1729,7 @@ export const register: Register = on => {
             // Two fixed rows, gauges over figures, k columns each: a column is as wide as the
             // wider of its two cells (and never narrows while the session lasts), and every
             // column grows by the same share, so the rows line up and nothing jumps between them.
-            <Box flexDirection="column" marginTop={1}>
+            <Box flexDirection="column" marginTop={1} rowGap={1}>
               {grid.map((row, r) => (
                 <Box key={`row-${r}`} flexDirection="row" flexWrap="nowrap">
                   {Array.from({ length: k }, (_, j) => {
@@ -1801,19 +1763,6 @@ export const register: Register = on => {
               ))}
             </Box>
           )}
-          {Svg ? (
-            <Box flexDirection="row">
-              <Box width={0} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-                <Svg
-                  source={themed(telemetrySvg(THEME.barPx, TELEMETRY.height, { live: e.props.isWorking, motion: true, text: `HANAHIRA // FIELD TERMINAL · UI V${VERSION} · SKILLS V${SKILLS_VERSION} · ${SKILLS_FROM}` }))}
-                  alt="telemetry"
-                  width={THEME.barPx}
-                  height={TELEMETRY.height}
-                  {...loop}
-                />
-              </Box>
-            </Box>
-          ) : null}
         </Box>
       </Box>
     )

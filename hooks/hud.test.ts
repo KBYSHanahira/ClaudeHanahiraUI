@@ -82,7 +82,7 @@ describe('telemetrySvg', () => {
 describe('detailColSvg', () => {
   test('a caption, the figure and its line; a meter only for a known percentage', () => {
     const col = detailColSvg('Cost', '$1 <2>', { sub: 'a & b' })
-    expect(col.svg).toContain('>COST</text>')
+    expect(col.svg).toContain('>cost</text>')
     expect(col.svg).toContain('$1 &lt;2&gt;')
     expect(col.svg).toContain('a &amp; b')
     expect(col.svg).not.toContain(`fill="${INK.track}"`)

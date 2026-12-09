@@ -162,6 +162,8 @@ describe('Hanahira Claude UI mode', () => {
     expect(modeSwitch('turn on Hanahira Claude UI and review the config')).toBe('on')
     expect(modeSwitch('/Hanahira Claude UI review')).toBe('on')
     expect(modeSwitch('/hanahira claude ui audit src/')).toBe('on')
+    expect(modeSwitch('/Hanahira Claude UI debt')).toBe('on')
+    expect(modeSwitch('/Hanahira Claude UI debtor')).toBeNull()
     expect(modeSwitch('please Hanahira Claude UI review this')).toBeNull()
     expect(modeSwitch('/Hanahira Claude UI reviewer')).toBeNull()
     expect(modeSwitch('use Hanahira Claude UI')).toBe('on')
