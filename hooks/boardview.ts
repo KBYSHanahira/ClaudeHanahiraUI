@@ -1,6 +1,6 @@
 // The Board's dashboard: figures summed from each session's day buckets, and the pictures drawn
 // from them. Pure, no engine calls, so tests run them as is.
-import { type BoardRow, DAYS_KEPT, dayKey } from './board'
+import { type BoardRow, DAYS_KEPT, dayKey, fmtWhen } from './board'
 import { INK, fmtCost, fmtTokens } from './chat'
 import { FACE, esc } from './hud'
 
@@ -32,7 +32,6 @@ export const fmtSpan = (ms: number) => {
 export const fmtMetric = (metric: Metric, v: number) => (metric === 'ms' ? fmtSpan(v) : metric === 'usd' ? fmtCost(v) : fmtTokens(v))
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const atNoon = (key: string) => {
   const [y, m, d] = key.split('-').map(Number)
   return new Date(y!, m! - 1, d!, 12)
@@ -152,90 +151,172 @@ export const axisTop = (metric: Metric, max: number) => {
   return 4 * (minutes ?? 60 * niceStep(quarter / 60)) * 60_000
 }
 
+const MONO = 'font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"'
+const SANS = 'font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif"'
 const txt = (x: number, y: number, size: number, fill: string, s: string, extra = '') =>
   `<text x="${+x.toFixed(1)}" y="${+y.toFixed(1)}" ${FACE} font-size="${size}" fill="${fill}"${extra}>${esc(s)}</text>`
+const num = (x: number, y: number, size: number, fill: string, s: string, extra = '') =>
+  `<text x="${+x.toFixed(1)}" y="${+y.toFixed(1)}" ${MONO} font-size="${size}" fill="${fill}"${extra}>${esc(s)}</text>`
+const sans = (x: number, y: number, size: number, fill: string, s: string, extra = '') =>
+  `<text x="${+x.toFixed(1)}" y="${+y.toFixed(1)}" ${SANS} font-size="${size}" fill="${fill}"${extra}>${esc(s)}</text>`
 const open = (w: number, h: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">`
 const fix = (n: number) => +n.toFixed(1)
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
+const card = (w: number, h: number) => `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="14" fill="${CARD}" stroke="${INK.line}"/>`
+const UP = '#3ddc97'
+const DOWN = '#ef6a5a'
 
-export const BOARD_W = 960
+/** A smooth curve through the points (Catmull-Rom, each control held between its segment's two ends so
+ *  a curve never dips under a flat run). */
+const curve = (p: readonly (readonly [number, number])[]) => {
+  if (p.length < 2) return ''
+  const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b))
+  let d = `M${fix(p[0]![0])},${fix(p[0]![1])}`
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[i - 1] ?? p[i]!
+    const p1 = p[i]!
+    const p2 = p[i + 1]!
+    const p3 = p[i + 2] ?? p2
+    const c1y = clamp(p1[1] + (p2[1] - p0[1]) / 6, p1[1], p2[1])
+    const c2y = clamp(p2[1] - (p3[1] - p1[1]) / 6, p1[1], p2[1])
+    d += `C${fix(p1[0] + (p2[0] - p0[0]) / 6)},${fix(c1y)} ${fix(p2[0] - (p3[0] - p1[0]) / 6)},${fix(c2y)} ${fix(p2[0])},${fix(p2[1])}`
+  }
+  return d
+}
+const gradient = (id: string, color: string, top: number, bottom: number) =>
+  `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity="${top}"/><stop offset="1" stop-color="${color}" stop-opacity="${bottom}"/></linearGradient>`
 
-/** The four headline cards: the range's figure, its change on the range before, and its days. */
+/** The dashboard's width, and its pictures' sizes inside it. */
+export const BOARD_W = 800
+export const SESS_W = 490
+export const ACT_W = 298
+export const KPI_H = 150
+export const CHART_H = 380
+export const CARD_H = 490
+export const SESSION_ROWS = 8
+/** Under 680 wide the list shows fewer rows, so the stacked pair stays short. */
+const NARROW_ROWS = 5
+const narrowH = (sessions: number) => 92 + Math.max(2, Math.min(NARROW_ROWS, sessions)) * 46 + 36
+const KPI_COLOR: Record<Kpi['key'], string> = { sessions: '#7b83ff', ms: UP, usd: '#ff9a3d', tokens: '#c06bff' }
+
+/** `7d` as it reads in a sentence. */
+export const rangeWords = (r: Range) => (r === 'all' ? 'All' : `${RANGE_DAYS[r]} days`)
+
+/** The four headline cards: the range's figure, its change on the range before, and its days drawn
+ *  as a soft curve along the card's foot. */
 export const kpiSvg = (kpis: readonly Kpi[], rangeLabel: string, w = BOARD_W) => {
   const gap = 12
-  const h = 96
-  const cw = (w - gap * (kpis.length - 1)) / kpis.length
+  // Four across when there is room, two by two when there is not.
+  const compact = w < 640
+  const H = compact ? 118 : KPI_H
+  const fs = compact ? 22 : 30
+  const across = w >= 440 ? kpis.length : 2
+  const rowsN = Math.ceil(kpis.length / across)
+  const total = rowsN * H + (rowsN - 1) * gap
+  const cw = (w - gap * (across - 1)) / across
   const cards = kpis.map((k, i) => {
-    const x = i * (cw + gap)
+    const x = (i % across) * (cw + gap)
+    const y0 = Math.floor(i / across) * (H + gap)
+    const c = KPI_COLOR[k.key]
     const max = Math.max(...k.spark, 0)
-    const sw = 80
-    const sx = x + cw - 16 - sw
-    const pts = k.spark.map((v, j) => `${fix(sx + (k.spark.length > 1 ? (j / (k.spark.length - 1)) * sw : sw / 2))},${fix(56 - (max > 0 ? (v / max) * 26 : 0))}`).join(' ')
-    const ch =
-      k.change === null
-        ? txt(x + 16, 82, 11, INK.detail, rangeLabel === 'All' ? 'all time' : `no ${rangeLabel} before`)
-        : txt(x + 16, 82, 11, INK.label, `${k.change >= 0 ? '▲' : '▼'} ${Math.abs(k.change) >= 1000 ? '999+' : Math.round(Math.abs(k.change))}%`) +
-          txt(x + 16 + 46, 82, 11, INK.detail, `vs ${rangeLabel} before`)
+    const top = compact ? 76 : 104
+    const base = H - 6
+    const pts = k.spark.map((v, j) => [x + (k.spark.length > 1 ? (j / (k.spark.length - 1)) * cw : cw / 2), base - (max > 0 ? (v / max) * (base - top) : 0)] as const)
+    const line = curve(pts)
+    const spark =
+      max > 0 && pts.length > 1
+        ? `<g clip-path="url(#kc${i})"><path d="${line}L${fix(x + cw)},${H}L${fix(x)},${H}Z" fill="url(#kg${i})"/><path d="${line}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`
+        : ''
+    const valueW = k.value.length * fs * 0.6
+    const vy = compact ? 62 : 70
+    const sy = compact ? 86 : 94
+    const delta = k.change === null ? '' : `${k.change >= 0 ? '↑' : '↓'}${Math.abs(k.change) >= 1000 ? '999+' : Math.round(Math.abs(k.change))}%`
+    // The change sits after the figure when it fits, else it leads the line under it.
+    const fits = valueW + 20 + delta.length * 8 + 12 <= cw
+    const chip = delta && fits ? sans(x + 20 + valueW + 6, vy, 12, k.change! >= 0 ? UP : DOWN, delta, ' font-weight="600"') : ''
+    const sub = k.change === null ? (rangeLabel === 'All' ? 'all time' : compact ? 'no prior period' : `no ${rangeLabel} before`) : `vs ${compact ? 'prev' : 'previous'} ${rangeLabel}`
     return (
-      `<rect x="${fix(x + 0.5)}" y="0.5" width="${fix(cw - 1)}" height="${h - 1}" rx="4" fill="${CARD}" stroke="${INK.line}"/>` +
-      `<rect x="${fix(x)}" y="14" width="3" height="16" fill="#ff7a1a"/>` +
-      txt(x + 16, 26, 11, INK.label, k.label.toUpperCase(), ' letter-spacing="1.2"') +
-      txt(x + 16, 58, 26, INK.value, k.value, ' font-weight="700"') +
-      ch +
-      (max > 0 ? `<polyline points="${pts}" fill="none" stroke="#ff7a1a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : '') +
-      `<title>${esc(`${k.label}: ${k.value}`)}</title>`
+      `<g transform="translate(0,${y0})"><defs><clipPath id="kc${i}"><rect x="${fix(x)}" y="0" width="${fix(cw)}" height="${H}" rx="14"/></clipPath>${gradient(`kg${i}`, c, 0.38, 0.02)}</defs>` +
+      `<rect x="${fix(x + 0.5)}" y="0.5" width="${fix(cw - 1)}" height="${H - 1}" rx="14" fill="${CARD}" stroke="${INK.line}"/>` +
+      spark +
+      `<circle cx="${fix(x + 24)}" cy="30" r="4" fill="${c}"/>` +
+      sans(x + 36, 34, compact ? 13 : 14, INK.label, k.label) +
+      num(x + 20, vy, fs, INK.value, k.value, ' font-weight="600"') +
+      chip +
+      (delta && !fits ? sans(x + 20, sy, 12, k.change! >= 0 ? UP : DOWN, `${delta} ${sub}`, ' font-weight="600"') : sans(x + 20, sy, 12, INK.detail, sub)) +
+      `<title>${esc(`${k.label}: ${k.value}`)}</title></g>`
     )
   })
-  return `${open(w, h)}${cards.join('')}</svg>`
+  return `${open(w, total)}${cards.join('')}</svg>`
 }
 
-/** Each project's daily figure stacked, one colour a project, with the legend over it. */
-export const areaSvg = (whole: BoardView, metric: Metric, w = BOARD_W) => {
+/** Each project's daily figure as soft layers, one colour a project: the range's total on top, a dot a
+ *  session on its day, the projects as chips along the foot. */
+export const areaSvg = (whole: BoardView, metric: Metric, range: Range = '30d', w = BOARD_W) => {
   // Past 120 days a point a week (its first day, the week's sum) keeps the drawing small and readable.
   const step = whole.days.length > 120 ? 7 : 1
   const bins = Array.from({ length: Math.ceil(whole.days.length / step) }, (_, b) => b * step)
   const sumBin = (vs: number[], b: number) => vs.slice(b, b + step).reduce((a, v) => a + v, 0)
   const view = { days: bins.map(b => whole.days[b]!), stacks: whole.stacks.map(l => ({ ...l, values: bins.map(b => sumBin(l.values, b)) })) }
-  const h = 280
-  const L = 64
-  const R = 16
-  const T = 44
-  const B = 28
+  const h = chartHeight(w)
+  const L = 28
+  const R = 28
+  const T = 118
+  const PB = h - 92
   const pw = w - L - R
-  const ph = h - T - B
+  const ph = PB - T
   const n = view.days.length
   const totals = view.days.map((_, i) => view.stacks.reduce((s, l) => s + l.values[i]!, 0))
+  const sum = totals.reduce((a, v) => a + v, 0)
   const top = axisTop(metric, Math.max(...totals, 0))
   const x = (i: number) => L + (n > 1 ? (i / (n - 1)) * pw : pw / 2)
-  const y = (v: number) => T + ph - (v / top) * ph
-  let out = open(w, h) + txt(0, 16, 12, INK.label, `${METRIC_LABEL[metric].toUpperCase()} BY PROJECT · ${step > 1 ? 'WEEKLY' : 'DAILY'}`, ' letter-spacing="1.2"')
-  // The legend, right-aligned on the title's line.
-  let lx = w - R
-  const legend = [...view.stacks].reverse().map(l => {
-    const name = l.name.length > 22 ? `${l.name.slice(0, 21)}…` : l.name
-    lx -= name.length * 6.6 + 30
-    return `<rect x="${fix(lx)}" y="7" width="10" height="10" rx="2" fill="${l.color}"/>` + txt(lx + 15, 16, 12, INK.value, name)
-  })
-  out += legend.join('')
-  for (let g = 0; g <= 4; g++) {
+  const y = (v: number) => PB - (v / top) * ph
+  let out = open(w, h) + card(w, h)
+  let labels = ''
+  for (let g = 1; g <= 4; g += 1) {
     const v = (top / 4) * g
-    out += `<line x1="${L}" x2="${w - R}" y1="${fix(y(v))}" y2="${fix(y(v))}" stroke="${INK.line}" stroke-width="1"/>`
-    out += txt(L - 8, y(v) + 4, 11, INK.detail, metric === 'usd' && top < 10 ? `$${v.toFixed(Math.min(6, Math.max(2, Math.ceil(-Math.log10(top / 4)))))}` : fmtMetric(metric, v), ' text-anchor="end"')
+    labels += `<line x1="${L}" x2="${w - R}" y1="${fix(y(v))}" y2="${fix(y(v))}" stroke="${INK.line}" stroke-width="1" stroke-dasharray="2 5"/>`
+    labels += txt(L, y(v) - 5, 11, INK.detail, metric === 'usd' && top < 10 ? `$${v.toFixed(Math.min(6, Math.max(2, Math.ceil(-Math.log10(top / 4)))))}` : fmtMetric(metric, v))
   }
-  const ticks = Math.min(n, 8)
+  out += sans(28, 42, 14, INK.label, `${METRIC_LABEL[metric]}, ${range === 'all' ? 'all time' : `last ${rangeWords(range)}`}${step > 1 ? ' · weekly' : ''}`)
+  out += num(28, 88, 36, INK.value, fmtMetric(metric, sum), ' font-weight="600"')
+  const dotsY = h - 66
+  const ticks = Math.min(n, 6)
   for (let t = 0; t < ticks; t++) {
     const i = ticks > 1 ? Math.round((t / (ticks - 1)) * (n - 1)) : 0
-    out += txt(x(i), h - 8, 11, INK.detail, fmtDay(view.days[i]!), ` text-anchor="${t === 0 ? 'start' : t === ticks - 1 ? 'end' : 'middle'}"`)
+    out += txt(x(i), h - 46, 11, INK.detail, fmtDay(view.days[i]!), ` text-anchor="${t === 0 ? 'start' : t === ticks - 1 ? 'end' : 'middle'}"`)
   }
-  if (!totals.some(v => v > 0)) return `${out}${txt(L + pw / 2, T + ph / 2, 13, INK.label, 'No activity in this range', ' text-anchor="middle"')}</svg>`
+  if (!totals.some(v => v > 0)) return `${out}${labels}${sans(w / 2, T + ph / 2, 14, INK.label, 'No activity in this range', ' text-anchor="middle"')}</svg>`
   const base = view.days.map(() => 0)
-  for (const l of view.stacks) {
+  let defs = '<defs>'
+  let layers = ''
+  view.stacks.forEach((l, li) => {
     const lower = base.slice()
     l.values.forEach((v, i) => (base[i]! += v))
-    const upper = base.map((v, i) => `${fix(x(i))},${fix(y(v))}`)
-    const back = lower.map((v, i) => `${fix(x(i))},${fix(y(v))}`).reverse()
-    out += `<polygon points="${[...upper, ...back].join(' ')}" fill="${l.color}" fill-opacity="0.88"/>`
+    const upper = base.map((v, i) => [x(i), y(v)] as const)
+    const back = lower.map((v, i) => [x(i), y(v)] as const).reverse()
+    defs += gradient(`ag${li}`, l.color, 0.95, 0.62)
+    layers += `<path d="${curve(upper)}${curve(back).replace(/^M/, 'L')}Z" fill="url(#ag${li})"/>`
     // A thin line of the ground on each layer's top keeps two layers apart.
-    out += `<polyline points="${upper.join(' ')}" fill="none" stroke="${SURFACE}" stroke-width="1.5" stroke-linejoin="round"/>`
+    layers += `<path d="${curve(upper)}" fill="none" stroke="${CARD}" stroke-width="1.2" stroke-linejoin="round"/>`
+  })
+  out += `${defs}</defs>${layers}${labels}`
+  // The session strip: a dot on the day a session last ran, in its project's colour.
+  const colorOf = new Map(view.stacks.map(l => [l.name, l.color]))
+  out += `<line x1="${L}" x2="${w - R}" y1="${dotsY}" y2="${dotsY}" stroke="${INK.line}"/>`
+  for (const { row } of whole.sessions) {
+    const idx = whole.days.indexOf(dayKey(row.lastAt))
+    if (idx < 0) continue
+    out += `<circle cx="${fix(x(Math.floor(idx / step)))}" cy="${dotsY}" r="3.5" fill="${colorOf.get(row.project) ?? colorOf.get('Other') ?? OTHER}"><title>${esc(`${row.task ?? row.project} · ${fmtWhen(row.lastAt)}`)}</title></circle>`
+  }
+  // The projects, as chips.
+  let cx = L
+  for (const l of view.stacks) {
+    const name = cut(l.name, 16)
+    const cw = name.length * 7.2 + 40
+    if (cx + cw > w - R) break
+    out += `<rect x="${fix(cx)}" y="${h - 36}" width="${fix(cw)}" height="26" rx="9" fill="#211f1c" stroke="${INK.line}"/><circle cx="${fix(cx + 14)}" cy="${h - 23}" r="4" fill="${l.color}"/>` + sans(cx + 26, h - 18.5, 13, INK.value, name)
+    cx += cw + 8
   }
   // Hover: a column a day, its date and each project's figure.
   const col = n > 1 ? pw / (n - 1) : pw
@@ -248,6 +329,44 @@ export const areaSvg = (whole: BoardView, metric: Metric, w = BOARD_W) => {
   return `${out}</svg>`
 }
 
+/** The session list: task and project, then the range's run time, cost, tokens and turns, a thin bar
+ *  under each in its project's colour. */
+export const sessionsSvg = (whole: BoardView, colors: ReadonlyMap<string, string>, w = SESS_W, rowsMax = SESSION_ROWS, h = CARD_H) => {
+  const rowsH = 46
+  const head = 92
+  const shown = whole.sessions.slice(0, rowsMax)
+  const maxMs = Math.max(...shown.map(s => s.use.ms), 1)
+  const right = w - 22
+  const room = Math.max(8, Math.floor((right - 172 - 64 - 22) / 7.6))
+  const cols = [
+    ['RUN', right - 172],
+    ['COST', right - 110],
+    ['TOKENS', right - 50],
+    ['TURNS', right],
+  ] as const
+  let out = open(w, h) + card(w, h) + sans(22, 40, 16, INK.value, 'Sessions', ' font-weight="600"') + sans(22 + 86, 40, 15, INK.detail, String(whole.sessions.length))
+  out += txt(22, 76, 10, INK.detail, 'SESSION')
+  for (const [name, cx] of cols) out += txt(cx, 76, 10, INK.detail, name, ' text-anchor="end"')
+  out += `<line x1="22" x2="${w - 22}" y1="${head - 6}" y2="${head - 6}" stroke="${INK.line}"/>`
+  if (shown.length === 0) out += sans(w / 2, 220, 14, INK.label, 'No sessions in this range', ' text-anchor="middle"')
+  shown.forEach(({ row, use }, i) => {
+    const y0 = head + i * rowsH
+    const c = colors.get(row.project) ?? OTHER
+    out +=
+      sans(22, y0 + 18, 14, INK.value, cut(row.task ?? '—', room)) +
+      sans(22, y0 + 33, 12, INK.detail, cut(`${row.project} · ${fmtWhen(row.lastAt)}`, room + 4)) +
+      `<rect x="22" y="${y0 + 38}" width="${fix(Math.max(4, (use.ms / maxMs) * 60))}" height="3" rx="1.5" fill="${c}"/>` +
+      num(cols[0][1], y0 + 24, 13, INK.value, fmtSpan(use.ms), ' text-anchor="end"') +
+      num(cols[1][1], y0 + 24, 13, INK.value, fmtCost(use.usd), ' text-anchor="end"') +
+      num(cols[2][1], y0 + 24, 13, INK.value, fmtTokens(use.tokens), ' text-anchor="end"') +
+      num(cols[3][1], y0 + 24, 13, INK.value, String(use.turns), ' text-anchor="end"') +
+      (i < shown.length - 1 ? `<line x1="22" x2="${w - 22}" y1="${y0 + rowsH - 2}" y2="${y0 + rowsH - 2}" stroke="${INK.line}" stroke-opacity="0.55"/>` : '') +
+      `<title>${esc(`${row.task ?? row.project}\n${row.project} · ${fmtWhen(row.lastAt)}`)}</title>`
+  })
+  if (whole.sessions.length > rowsMax) out += txt(22, h - 14, 11, INK.detail, `+${whole.sessions.length - rowsMax} more in this range`)
+  return `${out}</svg>`
+}
+
 export type Activity = {
   weeks: string[][]
   ms: Map<string, number>
@@ -255,7 +374,7 @@ export type Activity = {
   windowDays: number
   streak: number
   longestStreak: number
-  busiest: string | null
+  busiest: { day: string; ms: number } | null
   longest: { row: BoardRow; ms: number } | null
   avgMs: number
   avgUsd: number
@@ -281,7 +400,6 @@ export const activity = (rows: readonly BoardRow[], now: number, weeks = 12): Ac
   const keys = grid.flat()
   const inWindow = new Set(keys)
   const ms = new Map<string, number>()
-  const byWeekday = Array(7).fill(0) as number[]
   let longest: Activity['longest'] = null
   let sessions = 0
   let sumMs = 0
@@ -295,7 +413,6 @@ export const activity = (rows: readonly BoardRow[], now: number, weeks = 12): Ac
       mine += u.ms
       sumUsd += u.usd
       ms.set(k, (ms.get(k) ?? 0) + u.ms)
-      byWeekday[atNoon(k).getDay()]! += u.ms
     }
     if (!any) continue
     sessions++
@@ -312,7 +429,8 @@ export const activity = (rows: readonly BoardRow[], now: number, weeks = 12): Ac
   // Today not worked yet does not break the streak that ended yesterday.
   let streak = 0
   for (let i = keys.length - 1 - (active(todayKey) ? 0 : 1); i >= 0 && active(keys[i]!); i--) streak++
-  const top = Math.max(...byWeekday)
+  let busiest: Activity['busiest'] = null
+  for (const [day, v] of ms) if (v > 0 && (!busiest || v > busiest.ms)) busiest = { day, ms: v }
   return {
     weeks: grid,
     ms,
@@ -320,16 +438,13 @@ export const activity = (rows: readonly BoardRow[], now: number, weeks = 12): Ac
     windowDays: keys.length,
     streak,
     longestStreak,
-    busiest: top > 0 ? WEEKDAYS[byWeekday.indexOf(top)]! : null,
+    busiest,
     longest,
     avgMs: sessions ? sumMs / sessions : 0,
     avgUsd: sessions ? sumUsd / sessions : 0,
   }
 }
 
-/** The activity calendar on the left, its six figures on the right. */
-/** The activity picture's height, so the pane sizes it without drawing it. */
-export const HEAT_H = 200
 /** A pointy-top hexagon round (cx, cy), `r` from its centre to a corner. */
 const hex = (cx: number, cy: number, r: number) =>
   Array.from({ length: 6 }, (_, i) => {
@@ -337,27 +452,25 @@ const hex = (cx: number, cy: number, r: number) =>
     return `${fix(cx + r * Math.cos(t))},${fix(cy + r * Math.sin(t))}`
   }).join(' ')
 
-/** The activity honeycomb on the left (a column a week, a row a weekday, every other row set in by
- *  half a cell), its six figures on the right. */
-export const heatSvg = (a: Activity, w = BOARD_W) => {
+/** The activity card: the twelve-week honeycomb (a column a week, a row a weekday, every other row set
+ *  in by half a cell), two headline figures, and four figures in rows. */
+export const heatSvg = (a: Activity, w = ACT_W) => {
   const r = 9
   const px = 17.5 // across: a hexagon is √3·r wide, the rest is the gap
   const py = 15.2 // down: rows nest by a quarter of a hexagon
-  const pitch = 18 // the room each week takes, which places the figures
-  const gx = 36
-  const gy = 40
-  const h = HEAT_H
+  const gx = 46
+  const gy = 104
   const at = (wi: number, di: number) => [gx + wi * px + (di % 2 ? px / 2 : 0) + px / 2, gy + di * py + r] as const
   const max = Math.max(...a.ms.values(), 0)
   const level = (v: number) => (v <= 0 || max <= 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((v / max) * 4))))
-  let out = open(w, h) + txt(0, 16, 12, INK.label, 'ACTIVITY · LAST 12 WEEKS', ' letter-spacing="1.2"')
-  ;['Mon', '', 'Wed', '', 'Fri', '', ''].forEach((l, i) => l && (out += txt(0, at(0, i)[1] + 4, 10, INK.detail, l)))
+  let out = open(w, CARD_H) + card(w, CARD_H) + sans(22, 40, 16, INK.value, 'Activity', ' font-weight="600"') + sans(22, 60, 12, INK.detail, 'Run time per day, last 12 weeks')
+  ;['Mon', '', 'Wed', '', 'Fri', '', ''].forEach((l, i) => l && (out += txt(22, at(0, i)[1] + 4, 10, INK.detail, l)))
   let lastMonth = -1
   a.weeks.forEach((col, wi) => {
     const first = col[0]
     if (first) {
       const m = atNoon(first).getMonth()
-      if (m !== lastMonth) out += txt(gx + wi * px, gy - 8, 10, INK.detail, MONTHS[m]!)
+      if (m !== lastMonth) out += txt(gx + wi * px, gy - 10, 10, INK.detail, MONTHS[m]!)
       lastMonth = m
     }
     col.forEach((k, di) => {
@@ -367,31 +480,50 @@ export const heatSvg = (a: Activity, w = BOARD_W) => {
         `<title>${esc(`${fmtDay(k)} · ${v > 0 ? fmtSpan(v) : 'no activity'}`)}</title></polygon>`
     })
   })
-  const ly = gy + 6 * py + 2 * r + 22
+  const ly = gy + 6 * py + 2 * r + 20
   out += txt(gx, ly + 4, 10, INK.detail, 'Less')
-  HEAT.forEach((c, i) => (out += `<polygon points="${hex(gx + 38 + i * 15, ly, 7)}" fill="${c}"/>`))
-  out += txt(gx + 38 + HEAT.length * 15, ly + 4, 10, INK.detail, 'More')
-  // The figures: three across, two down, right of the calendar.
-  const sx = gx + 12 * pitch + 48
-  const tw = (w - sx) / 3
+  HEAT.forEach((c, i) => (out += `<polygon points="${hex(gx + 36 + i * 15, ly, 6)}" fill="${c}"/>`))
+  out += txt(gx + 36 + HEAT.length * 15, ly + 4, 10, INK.detail, 'More')
   const pct = a.windowDays ? Math.round((a.activeDays / a.windowDays) * 100) : 0
-  const task = a.longest ? (a.longest.row.task ?? a.longest.row.project) : ''
-  const stats: [string, string, string][] = [
-    ['Active days', String(a.activeDays), `of ${a.windowDays} · ${pct}%`],
-    ['Streak', `${a.streak} ${a.streak === 1 ? 'day' : 'days'}`, `longest ${a.longestStreak}`],
-    ['Busiest day', a.busiest ?? '—', 'by run time'],
-    ['Longest session', a.longest ? fmtSpan(a.longest.ms) : '—', task.length > 30 ? `${task.slice(0, 29)}…` : task],
-    ['Average session', fmtSpan(a.avgMs), 'run time'],
-    ['Average cost', fmtCost(a.avgUsd), 'per session'],
+  const sy = ly + 40
+  out +=
+    txt(22, sy, 11, INK.label, 'ACTIVE DAYS', ' letter-spacing="1"') +
+    num(22, sy + 30, 26, INK.value, String(a.activeDays), ' font-weight="600"') +
+    sans(22, sy + 48, 12, UP, `${pct}%`, ' font-weight="600"') +
+    sans(22 + String(pct).length * 7.4 + 22, sy + 48, 12, INK.detail, `of ${a.windowDays} days`) +
+    txt(w / 2 + 14, sy, 11, INK.label, 'STREAK', ' letter-spacing="1"') +
+    num(w / 2 + 14, sy + 30, 26, INK.value, `${a.streak} ${a.streak === 1 ? 'day' : 'days'}`, ' font-weight="600"') +
+    sans(w / 2 + 14, sy + 48, 12, INK.detail, `longest ${a.longestStreak} ${a.longestStreak === 1 ? 'day' : 'days'}`)
+  const rows: [string, string][] = [
+    ['Busiest day', a.busiest ? `${fmtDay(a.busiest.day)} · ${fmtSpan(a.busiest.ms)}` : '—'],
+    ['Longest session', a.longest ? fmtSpan(a.longest.ms) : '—'],
+    ['Average per session', fmtSpan(a.avgMs)],
+    ['Average cost per session', fmtCost(a.avgUsd)],
   ]
-  stats.forEach(([label, value, sub], i) => {
-    const x = sx + (i % 3) * tw
-    const y = gy + Math.floor(i / 3) * 68
-    out +=
-      `<line x1="${fix(x)}" x2="${fix(x)}" y1="${y - 4}" y2="${y + 50}" stroke="${INK.line}"/>` +
-      txt(x + 14, y + 8, 11, INK.label, label.toUpperCase(), ' letter-spacing="1.2"') +
-      txt(x + 14, y + 32, 20, INK.value, value, ' font-weight="700"') +
-      txt(x + 14, y + 48, 11, INK.detail, sub)
+  const ry = sy + 66
+  rows.forEach(([label, value], i) => {
+    const y = ry + i * 34
+    out += `<line x1="22" x2="${w - 22}" y1="${y}" y2="${y}" stroke="${INK.line}"/>` + sans(22, y + 22, 13, INK.label, label) + num(w - 22, y + 22, 13, INK.value, value, ' text-anchor="end"')
   })
   return `${out}</svg>`
 }
+
+/** The session list and the activity card as one picture, so the pair scales as a unit: side by side
+ *  from 680 wide, one over the other below. */
+export const lowerSvg = (whole: BoardView, colors: ReadonlyMap<string, string>, a: Activity, w = BOARD_W) => {
+  const at = (svg: string, x: number, y: number) => svg.replace('<svg xmlns="http://www.w3.org/2000/svg"', `<svg x="${x}" y="${y}"`)
+  if (w >= 680) return `${open(w, CARD_H)}${at(sessionsSvg(whole, colors, w - ACT_W - 12), 0, 0)}${at(heatSvg(a, ACT_W), w - ACT_W, 0)}</svg>`
+  const nh = narrowH(whole.sessions.length)
+  return `${open(w, nh + CARD_H + 12)}${at(sessionsSvg(whole, colors, w, NARROW_ROWS, nh), 0, 0)}${at(heatSvg(a, w), 0, nh + 12)}</svg>`
+}
+
+/** The picture width, in px, for a pane `columns` cells wide with or without the project column. */
+export const boardWidth = (columns: number, side: boolean) => Math.min(1000, Math.max(320, Math.floor((columns - (side ? 31 : 4)) * 7.2)))
+
+/** The heights of the two pictures whose size follows their width. */
+export const kpiHeight = (w: number) => {
+  const h = w < 640 ? 118 : KPI_H
+  return w >= 440 ? h : h * 2 + 12
+}
+export const lowerHeight = (w: number, sessions: number) => (w >= 680 ? CARD_H : narrowH(sessions) + CARD_H + 12)
+export const chartHeight = (w: number) => Math.round(Math.min(CHART_H, Math.max(300, w * 0.5)))

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 import { asRows, dayKey, nextRow } from './board'
-import { OTHER, SERIES, activity, areaSvg, axisTop, boardView, daysBack, fmtSpan, heatSvg, kpiSvg, projectColors } from './boardview'
+import { OTHER, SERIES, activity, areaSvg, axisTop, boardView, daysBack, fmtSpan, heatSvg, kpiSvg, lowerSvg, projectColors, sessionsSvg } from './boardview'
 
 const DAY = 86_400_000
 const NOW = new Date(2026, 11, 8, 15).getTime()
@@ -70,6 +70,7 @@ describe('the Board dashboard', () => {
     expect(a.streak).toBe(3)
     expect(a.longestStreak).toBe(3)
     expect(a.longest!.ms).toBe(360_000)
+    expect(a.busiest).toEqual({ day: dayKey(NOW - 5 * DAY), ms: 360_000 })
     expect(a.avgUsd).toBe(1)
     expect(a.weeks.flat().at(-1)).toBe(dayKey(NOW))
     // Nothing yet today leaves yesterday's streak standing.
@@ -78,7 +79,7 @@ describe('the Board dashboard', () => {
 
   test('the pictures draw, empty or full, and escape names', () => {
     const v = boardView([nextRow(undefined, row('x', '<b>&', NOW, 1000))], { range: '7d', project: null, metric: 'ms', now: NOW })
-    for (const svg of [kpiSvg(v.kpis, '7d'), areaSvg(v, 'ms'), heatSvg(activity([], NOW))]) {
+    for (const svg of [kpiSvg(v.kpis, '7 days'), areaSvg(v, 'ms'), sessionsSvg(v, projectColors([])), heatSvg(activity([], NOW)), lowerSvg(v, projectColors([]), activity([], NOW))]) {
       expect(svg.startsWith('<svg')).toBe(true)
       expect(svg.length).toBeLessThan(131072)
     }
@@ -93,7 +94,7 @@ describe('the Board dashboard', () => {
     for (const m of ['ms', 'usd', 'tokens'] as const) {
       const svg = areaSvg(boardView(busy, { range: 'all', project: null, metric: m, now: NOW }), m)
       expect(svg.length).toBeLessThan(131072)
-      expect(svg).toContain('WEEKLY')
+      expect(svg).toContain('weekly')
     }
     // Tiny costs still label the axis apart.
     const tiny = boardView([nextRow(undefined, row('t', 'p', NOW, 1, 0.003))], { range: '7d', project: null, metric: 'usd', now: NOW })
