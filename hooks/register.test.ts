@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 
 import { keepCards, addUsage, dangerous, asList, asSkill, hanahiraPart, modeFrom, modeNote, noteMode, compactInstructions, modeSwitch, skillCommand, clip, limitLabel, shortLimitLabel, sameLimits, scopedLimits, streamChars, toUsage, learnCompact, weeklyModel, meter, tone, top } from './register'
+import { HUE } from './chat'
 
 
 describe('guard pattern', () => {
@@ -90,9 +91,9 @@ describe('usage helpers', () => {
   })
 
   test('tone turns amber then red', () => {
-    expect(tone(10)).toBe('#8fdcb9')
-    expect(tone(60)).toBe('#f3cf7a')
-    expect(tone(85)).toBe('#f2879a')
+    expect(tone(10)).toBe(HUE.moss)
+    expect(tone(60)).toBe(HUE.sand)
+    expect(tone(85)).toBe(HUE.brick)
   })
 })
 

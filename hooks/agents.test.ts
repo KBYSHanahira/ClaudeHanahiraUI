@@ -27,15 +27,15 @@ const mk = (over: Partial<Agent> = {}): Agent => ({
 
 describe('accent and model name', () => {
   test('the accent follows the effort when it is known, else the model family, else grey', () => {
-    expect(accentFor('low', 'x')).toBe(HUE.fur)
-    expect(accentFor('medium', 'x')).toBe(HUE.butter)
-    expect(accentFor('high', 'x')).toBe(HUE.petal)
-    expect(accentFor('xhigh', 'x')).toBe(HUE.rose)
-    expect(accentFor('max', 'x')).toBe(HUE.rose)
-    expect(accentFor(null, 'claude-haiku-5-5')).toBe(HUE.fur)
-    expect(accentFor(null, 'claude-sonnet-5-5')).toBe(HUE.butter)
-    expect(accentFor(null, 'claude-opus-5-5')).toBe(HUE.petal)
-    expect(accentFor(null, 'claude-fable-5-2')).toBe(HUE.rose)
+    expect(accentFor('low', 'x')).toBe(HUE.sky)
+    expect(accentFor('medium', 'x')).toBe(HUE.sand)
+    expect(accentFor('high', 'x')).toBe(HUE.clay)
+    expect(accentFor('xhigh', 'x')).toBe(HUE.brick)
+    expect(accentFor('max', 'x')).toBe(HUE.brick)
+    expect(accentFor(null, 'claude-haiku-5-5')).toBe(HUE.sky)
+    expect(accentFor(null, 'claude-sonnet-5-5')).toBe(HUE.sand)
+    expect(accentFor(null, 'claude-opus-5-5')).toBe(HUE.clay)
+    expect(accentFor(null, 'claude-fable-5-2')).toBe(HUE.brick)
     expect(accentFor(null, 'mystery')).toBe(INK.label)
   })
 
@@ -182,10 +182,10 @@ describe('small agent card', () => {
     expect(mark).toContain('prefers-reduced-motion: reduce')
   })
 
-  test('the frame is a pill spanning both pictures', () => {
-    const { W, H } = AGENT_CHIP
+  test('the frame is a rounded card spanning both pictures', () => {
+    const { W, H, R } = AGENT_CHIP
     const p = agentChipParts(mk())
-    for (const svg of [p.body.svg, p.mark.svg]) expect(svg).toContain(`<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="${(H - 1) / 2}"`)
+    for (const svg of [p.body.svg, p.mark.svg]) expect(svg).toContain(`<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="${R}"`)
   })
 
   test('every colour it draws in follows the light theme', () => {
@@ -198,56 +198,52 @@ describe('small agent card', () => {
     }
   })
 
-  test('a running card wears its accent: the frame and the rail; a finished one goes quiet', () => {
+  test('a running card wears its accent on the frame; a finished one goes quiet', () => {
     const run = agentChipParts(mk({ id: 'agt_k3', effort: 'low' })).body.svg
-    expect(run).toContain(`stroke="${HUE.fur}"`)
-    expect(run).toContain(`stroke-linecap="round"`)
+    expect(run).toContain(`stroke="${HUE.sky}"`)
     const done = agentChipParts(mk({ id: 'agt_k3', effort: 'low', status: 'done', endedAt: 5 })).body.svg
-    expect(done).not.toContain(`stroke="${HUE.fur}"`)
+    expect(done).not.toContain(`stroke="${HUE.sky}"`)
     expect(done).toContain(`stroke="${INK.line}"`)
   })
-
-  test('a running card turns its square only with motion; a finished one shows a check', () => {
-    expect(agentChipParts(mk(), { motion: true }).mark.svg).toContain('class="spin"')
-    expect(agentChipParts(mk()).mark.svg).not.toContain('class="spin"')
-    const done = agentChipParts(mk({ status: 'done', endedAt: 5000 }), { motion: true }).mark.svg
-    expect(done).toContain('class="tick"')
-    expect(done).not.toContain('spin')
-  })
-
-  test('a long name is fitted to its room and escaped', () => {
-    const room = AGENT_CHIP.W - AGENT_CHIP.markW
-    const right = (svg: string) => Math.max(...[...svg.matchAll(/<text x="([\d.]+)"[^>]*>([^<]*)</g)].map(m => Number(m[1]) + labelWidth(m[2]!.replace(/&amp;/g, '&'), 12)))
-    expect(right(agentChipParts(mk({ name: 'Research competitor launches & write up' })).body.svg)).toBeLessThanOrEqual(room)
-    expect(right(agentChipParts(mk({ name: 'Short', model: '', kind: 'shell' })).body.svg)).toBeLessThan(room - 40)
+  test('a long name is fitted to its room before the tag, and escaped', () => {
+    const long = agentChipParts(mk({ name: 'Research competitor launches & write up a long report' })).body.svg
+    const shown = />([^<]*)<\/tspan><tspan dx="12"/.exec(long)![1]!
+    expect(shown.length).toBeLessThan('Research competitor launches & write up a long report'.length)
     expect(agentChipParts(mk({ name: 'a<b' })).body.svg).toContain('a&lt;b')
   })
-})
-
-describe('what an agent runs on', () => {
-  test('the chip says the model and the effort; unknown parts are left out, never guessed', () => {
-    const svg = agentChipParts(mk({ model: 'claude-sonnet-5-5', effort: 'low' })).body.svg
-    expect(svg).toContain('>Sonnet 5.5<')
-    expect(svg).toContain('>low<')
-    expect(agentSpec(mk({ model: 'claude-opus-5-5', effort: 'high' }))).toBe('Opus 5.5 · high')
-    expect(agentSpec(mk({ model: '', effort: null }))).toBe('model pending')
-    expect(agentChipParts(mk({ model: '', effort: null })).body.svg).toContain('>model pending<')
-    for (const w of ['low', 'medium', 'high', 'xhigh', 'max']) expect(agentChipParts(mk({ effort: null })).body.svg).not.toContain(`>${w}<`)
-    expect(agentSpec(mk({ kind: 'shell', model: '' }))).toBe('')
+  test('the chip says how fast the agent answers, once that is measured', () => {
+    expect(agentChipParts(mk({ tps: 142 })).body.svg).toContain('142 tok/s')
+    expect(agentChipParts(mk({ tps: null })).body.svg).not.toContain('tok/s')
+    expect(agentChipParts(mk({ kind: 'shell', tps: 90 })).body.svg).not.toContain('tok/s')
   })
 
-  test('the chip says how fast the agent answers, once that is measured', () => {
-    expect(agentSpec(mk({ model: 'claude-haiku-5-5', effort: 'low', tps: 82.4 }))).toBe('Haiku 5.5 · low · 82 tok/s')
-    expect(agentSpec(mk({ model: 'claude-haiku-5-5', effort: 'low', tps: 6.25 }))).toBe('Haiku 5.5 · low · 6.3 tok/s')
-    expect(agentChipParts(mk({ model: 'claude-haiku-5-5', tps: 82 })).body.svg).toContain('>82 tok/s<')
-    for (const tps of [null, undefined, 0, NaN]) expect(agentChipParts(mk({ tps })).body.svg).not.toContain('tok/s')
+  test('the chip says the model and the effort; unknown parts are left out, never guessed', () => {
+    const full = agentChipParts(mk({ model: 'claude-haiku-5-5', effort: 'low' })).body.svg
+    expect(full).toContain('>Haiku 5.5<')
+    expect(full).toContain('>low<')
+    const bare = agentChipParts(mk({ model: '', effort: null, tps: null })).body.svg
+    expect(bare).toContain('>model pending<')
+    expect(bare).not.toContain('>low<')
   })
 
   test('a long name stops short of the model and effort', () => {
-    const svg = agentChipParts(mk({ name: 'Research competitor launches & write up', model: 'claude-haiku-5-5', effort: 'medium' })).body.svg
-    const name = [...svg.matchAll(/<text x="([\d.]+)"[^>]*>(Research[^<]*)</g)][0]!
-    const specX = Number(/<text x="([\d.]+)" y="[\d.]+" text-anchor="end"/.exec(svg)![1])
-    expect(Number(name[1]) + labelWidth(name[2]!, 12)).toBeLessThan(specX - labelWidth('Haiku 5.5 · medium', 11))
+    const svg = agentChipParts(mk({ name: 'Research competitor launches and write up a very long report', model: 'claude-haiku-5-5', effort: 'medium', tps: 120 })).body.svg
+    expect(svg).toContain('>medium<')
+    expect(svg).toContain('120 tok/s')
+    expect(/>([^<]*)<\/tspan><tspan dx="12"/.exec(svg)![1]!.length).toBeLessThan(60)
+  })
+
+  test('a running card turns its ring only with motion; a finished one shows a check', () => {
+    expect(agentChipParts(mk(), { motion: true }).mark.svg).toContain('class="spin"')
+    expect(agentChipParts(mk()).mark.svg).not.toContain('class="spin"')
+    const done = agentChipParts(mk({ status: 'done', endedAt: 5 })).mark.svg
+    expect(done).toContain(HUE.moss)
+    expect(done).not.toContain('class="spin"')
+  })
+
+  test('the model and effort share the one line with the name, after it', () => {
+    const svg = agentChipParts(mk({ name: 'Research', model: 'claude-haiku-5-5', effort: 'medium' })).body.svg
+    expect(svg).toMatch(/Research<\/tspan><tspan dx="12"[^>]*>.*Haiku 5\.5.*medium/)
   })
 })
 

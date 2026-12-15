@@ -5,16 +5,15 @@ import { clip, EASE, fmtClock, fmtSpeed, fmtTokens, HUE, INK, labelWidth, MOTION
 import { esc, SANS } from './hud'
 import { iconGroup } from './icons'
 
-// SAKURA: the efforts and the families tell apart on one cool-to-warm scale: fur, butter, petal,
-// rose.
+// The efforts and the families tell apart on one cool-to-warm scale: sky, sand, clay, brick.
 const EFFORT_COLOR: Record<string, string> = {
-  low: HUE.fur,
-  medium: HUE.butter,
-  high: HUE.petal,
-  xhigh: HUE.rose,
-  max: HUE.rose,
+  low: HUE.sky,
+  medium: HUE.sand,
+  high: HUE.clay,
+  xhigh: HUE.brick,
+  max: HUE.brick,
 }
-const FAMILY_COLOR: Record<string, string> = { haiku: HUE.fur, sonnet: HUE.butter, opus: HUE.petal, fable: HUE.rose, mythos: HUE.rose }
+const FAMILY_COLOR: Record<string, string> = { haiku: HUE.sky, sonnet: HUE.sand, opus: HUE.clay, fable: HUE.brick, mythos: HUE.brick }
 
 /**
  * The card's accent colour: by the effort when it is known, else by model family, else grey.
@@ -145,7 +144,7 @@ export const spriteInner = (seed: string, color: string) => {
     `<rect x="-1" y="-1" width="9" height="9" rx="2" fill="${color}" fill-opacity="0.14"/>` +
     `<path d="M2 1h3v4H2z" fill="${color}"/>` +
     `<path d="${cells.join('')}" fill="${color}"/>` +
-    `<rect x="2" y="2" width="1" height="1" fill="#0c0c0d"/><rect x="4" y="2" width="1" height="1" fill="#0c0c0d"/>`
+    `<rect x="2" y="2" width="1" height="1" fill="${HUE.night}"/><rect x="4" y="2" width="1" height="1" fill="${HUE.night}"/>`
   )
 }
 
@@ -161,8 +160,8 @@ export const agentStats = (a: Agent) => {
   return `${clip(`${Number.isFinite(a.tools) ? a.tools : 0} tools · ${tokens} · ${costText}`, 40 - tail.length)}${tail}`
 }
 
-/** The small card the strip draws: one line, a pill (its ends are half the height). */
-export const AGENT_CHIP = { W: 420, shellW: 216, H: 26, markW: 28 }
+/** The card the strip draws: two lines in a rounded card (its corners are `R`). */
+export const AGENT_CHIP = { W: 410, shellW: 300, H: 28, markW: 30, R: 9 }
 
 /**
  * What a subagent runs on, as the chip says it: the model as the API reported it and the effort
@@ -176,8 +175,8 @@ export const agentSpec = (a: Agent) =>
 /** A subagent's speed as the chip says it, `82 tok/s`; '' until one is measured. */
 const speedText = (a: Agent) => (a.kind !== 'shell' && typeof a.tps === 'number' && Number.isFinite(a.tps) && a.tps > 0 ? `${fmtSpeed(a.tps)} tok/s` : '')
 
-/** A background command's card colour: warm, apart from every model's and effort's. */
-export const SHELL_COLOR = HUE.lilac
+/** A background command's card colour: apart from every model's and effort's. */
+export const SHELL_COLOR = HUE.plum
 
 /** What a card says it is: a subagent, or a command running in the background. */
 export const kindLabel = (a: Agent) => (a.kind === 'shell' ? 'Bg app' : 'Agent')
@@ -229,17 +228,17 @@ export const shellFates = (out: string): Map<string, Agent['status']> => {
 }
 
 /**
- * One agent as a rounded card, in two pictures laid edge to edge: `body`, what it is in a small
- * pill (lit in its accent while it runs), its sprite, its name, and what it runs on (model, then
- * the effort in the accent, then the speed), with a hairline rail under the name while it runs;
- * `mark`, the right end, where a ring turns and its core pulses while it runs (`motion`; the
- * picture holds no figure, so it stays the same while it plays) and a finished one draws its check
- * in once. The stats ride on the picture's alt text (agentStats), not on the card, so the strip
- * stays one line.
+ * One agent as a rounded card, in two pictures laid edge to edge: `body`, a tinted square with its
+ * sprite, the name on the first line with what it is (Agent or Bg app) as a small tag at the end,
+ * and what it runs on on the second (model, then the effort in the accent, then the speed), with a
+ * hairline rail along the foot while it runs; `mark`, the right end, where a ring turns and its
+ * core pulses while it runs (`motion`; the picture holds no figure, so it stays the same while it
+ * plays) and a finished one draws its check in once. The stats ride on the picture's alt text
+ * (agentStats), not on the card.
  */
 export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: boolean } = {}) => {
-  const { H, markW } = AGENT_CHIP
-  // A subagent's chip has room for what it runs on; a background command's runs on nothing.
+  const { H, markW, R } = AGENT_CHIP
+  // A subagent's card has room for what it runs on; a background command's runs on nothing.
   const W = a.kind === 'shell' ? AGENT_CHIP.shellW : AGENT_CHIP.W
   const bodyW = W - markW
   const pad = Math.max(0, Math.round(opts.padBottom ?? 0))
@@ -248,62 +247,65 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
   const motion = opts.motion === true
   const face = `font-family="${SANS}" style="font-variant-numeric:tabular-nums lining-nums"`
   const cy = H / 2
-  // The frame: a pill on the card's ground, its edge the accent while it runs.
-  const frame = `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="${(H - 1) / 2}" fill="${HUE.card}" stroke="${running ? accent : INK.line}" stroke-opacity="${running ? 0.7 : 1}"/>`
-  // What it is, in a small pill: lit while it works, a quiet tint once it has finished.
-  const kind = kindLabel(a)
-  const kindW = labelWidth(kind, 10.5)
-  const tagX = 4
-  const tagH = H - 8
-  const tagW = kindW + 14
-  const tag =
-    `<rect x="${tagX}" y="4" width="${tagW}" height="${tagH}" rx="${tagH / 2}" fill="${accent}"${running ? '' : ' fill-opacity="0.18"'}/>` +
-    `<text x="${tagX + tagW / 2}" y="${cy + 3.6}" text-anchor="middle" ${face} font-size="10.5" font-weight="600" fill="${running ? HUE.night : accent}">${esc(kind)}</text>`
-  // A subagent wears its pixel creature; a background command, a terminal.
-  const sx = tagX + tagW + 8
-  const S = 14
-  const sy = cy - S / 2
+  // The frame: a rounded card on the tile ground, its edge and a faint wash the accent while it runs.
+  const frame =
+    `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="${R}" fill="${HUE.card}" stroke="${running ? accent : INK.line}" stroke-opacity="${running ? 0.75 : 1}"/>` +
+    (running ? `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${R - 0.5}" fill="${accent}" fill-opacity="0.07"/>` : '')
+  // A subagent wears its pixel creature; a background command, a terminal, on a tinted square.
+  const T = 20
+  const tx = 5
+  const ty = cy - T / 2
+  const S = 12
+  const sx = tx + (T - S) / 2
+  const sy = ty + (T - S) / 2
   const sprite =
-    a.kind === 'shell'
+    `<rect x="${tx}" y="${ty}" width="${T}" height="${T}" rx="6" fill="${accent}" fill-opacity="0.16"/>` +
+    (a.kind === 'shell'
       ? iconGroup('terminal', accent, sx, sy, S, 2)
-      : `<svg x="${sx}" y="${sy}" width="${S}" height="${S}" viewBox="-1 -1 9 9" shape-rendering="crispEdges">${spriteInner(a.id, accent)}</svg>`
-  // What it runs on, set to end just short of the mark: the model dim, the effort in the accent, the speed in ink.
-  const specEnd = bodyW - 8
-  const modelPart = a.kind === 'shell' ? '' : a.model ? prettyModel(a.model) : 'model pending'
+      : `<svg x="${sx}" y="${sy}" width="${S}" height="${S}" viewBox="-1 -1 9 9" shape-rendering="crispEdges">${spriteInner(a.id, accent)}</svg>`)
+  // What it is, a small tag at the end of the first line: lit while it works, a quiet tint once it has finished.
+  const kind = kindLabel(a)
+  const tagW = Math.ceil(labelWidth(kind, 9.5, true) + 12)
+  const tagH = 14
+  const tagX = bodyW - 7 - tagW
+  const tagY = (H - tagH) / 2
+  const tag =
+    `<rect x="${tagX}" y="${tagY}" width="${tagW}" height="${tagH}" rx="${tagH / 2}" fill="${accent}"${running ? '' : ' fill-opacity="0.18"'}/>` +
+    `<text x="${tagX + tagW / 2}" y="${tagY + 10.2}" text-anchor="middle" ${face} font-size="9.5" font-weight="600" fill="${running ? HUE.night : accent}">${esc(kind)}</text>`
+  // One line: the name, then what it runs on (the model dim, the effort in the accent, the speed in ink; a
+  // background command says what it is), then the tag at the end. The name is cut to what the rest leaves it.
+  const nameX = tx + T + 8
+  const modelPart = a.kind === 'shell' ? '' : a.model ? clip(prettyModel(a.model), 20) : 'model pending'
   const effortPart = a.kind === 'shell' || !a.effort ? '' : String(a.effort)
-  const parts = [
-    { t: modelPart, fill: INK.label, weight: 500 },
-    { t: effortPart, fill: accent, weight: 600 },
-    { t: speedText(a), fill: INK.value, weight: 600 },
-  ].filter(p => p.t)
-  // The separators drawn are wider than the ' · ' measured (four no-break spaces and a dot), about 4 px more each.
-  const specW = parts.length ? labelWidth(parts.map(p => p.t).join(' · '), 11) + 4 * (parts.length - 1) + 8 : 0
-  // One text set to end at the mark, its parts parted by a quiet dot: the browser spaces it, so the dots sit even.
+  const parts =
+    a.kind === 'shell'
+      ? [{ t: 'command', fill: INK.detail, weight: 400 }]
+      : [
+          { t: modelPart, fill: INK.label, weight: 500 },
+          { t: effortPart, fill: accent, weight: 600 },
+          { t: speedText(a), fill: INK.value, weight: 600 },
+        ].filter(p => p.t)
+  const specW = parts.length ? parts.reduce((n, p) => n + labelWidth(p.t, 10.5, p.weight > 500), 0) + (parts.length - 1) * 14 + 12 : 0
+  const room = tagX - 8 - nameX - specW
+  let nameText = clip(a.name, 28)
+  while (nameText.length > 1 && labelWidth(nameText, 12, true) * 1.12 > room) nameText = clip(nameText, nameText.length - 1)
+  // The name and the spec are one text, so the browser sets the gap between them whatever the font.
   const sep = `<tspan fill="${INK.detail}">\u00a0\u00a0·\u00a0\u00a0</tspan>`
-  const spec = parts.length
-    ? `<text x="${specEnd}" y="${cy + 4}" text-anchor="end" ${face} font-size="11">${parts.map(p => `<tspan font-weight="${p.weight}" fill="${p.fill}">${esc(p.t)}</tspan>`).join(sep)}</text>`
-    : ''
-  // The name, cut to its room where it would run into the spec.
-  const nameX = sx + S + 8
-  const room = (specW ? specEnd - specW - 12 : bodyW - 8) - nameX
-  let nameText = clip(a.name, 22)
-  while (nameText.length > 1 && labelWidth(nameText, 12) > room) nameText = clip(nameText, nameText.length - 1)
-  const name = `<text x="${nameX}" y="${cy + 4.2}" ${face} font-size="12" font-weight="600" fill="${running ? INK.value : INK.label}">${esc(nameText)}</text>`
-  // Running: a hairline rail in the accent along the foot of the card, a short bright head at its start.
-  const railY = H - 3
-  const rail = running
-    ? `<path d="M${nameX} ${railY}H${specEnd}" stroke="${accent}" stroke-opacity="0.3" stroke-width="1" stroke-linecap="round"/>` +
-      `<path d="M${nameX} ${railY}h16" stroke="${accent}" stroke-width="1.5" stroke-linecap="round"/>`
-    : ''
+  const line =
+    `<text x="${nameX}" y="${cy + 4}" ${face}>` +
+    `<tspan font-size="12" font-weight="600" fill="${running ? INK.value : INK.label}">${esc(nameText)}</tspan>` +
+    (parts.length ? `<tspan dx="12" font-size="10.5">${parts.map(p => `<tspan font-weight="${p.weight}" fill="${p.fill}">${esc(p.t)}</tspan>`).join(sep)}</tspan>` : '') +
+    `</text>`
+  const rail = ''
   // The mark, past a hairline divider.
   const cx = bodyW + markW / 2
-  const divider = `<path d="M${bodyW + 0.5} 6V${H - 6}" stroke="${running ? accent : INK.line}" stroke-opacity="${running ? 0.4 : 1}"/>`
+  const divider = `<path d="M${bodyW + 0.5} 7V${H - 7}" stroke="${running ? accent : INK.line}" stroke-opacity="${running ? 0.4 : 1}"/>`
   // Running: a faint ring, a short arc turning round it, a pulsing core.
-  const R = 6
+  const RING = 5.5
   const turning =
-    `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${accent}" stroke-opacity="0.25" stroke-width="1.5"/>` +
-    `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${accent}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="9 29"${motion ? ' class="spin"' : ''}/>` +
-    `<circle cx="${cx}" cy="${cy}" r="2" fill="${accent}"${motion ? ' class="pulse"' : ''}/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${RING}" fill="none" stroke="${accent}" stroke-opacity="0.25" stroke-width="1.6"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${RING}" fill="none" stroke="${accent}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="8 27"${motion ? ' class="spin"' : ''}/>` +
+    `<circle cx="${cx}" cy="${cy}" r="1.8" fill="${accent}"${motion ? ' class="pulse"' : ''}/>` +
     (motion
       ? motionStyle(
           `@keyframes spin{to{transform:rotate(360deg)}}.spin{transform-origin:${cx}px ${cy}px;animation:spin ${MOTION.spinMs}ms linear infinite}` +
@@ -317,14 +319,14 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
       ? turning
       : a.status === 'done'
         ? motion
-          ? `<g class="tick">${icon('check', HUE.mint)}</g>` +
+          ? `<g class="tick">${icon('check', HUE.moss)}</g>` +
             motionStyle(`@keyframes tick{from{stroke-dashoffset:24}}.tick path{stroke-dasharray:24;animation:tick ${MOTION.checkMs}ms ${EASE.out} both}`)
-          : icon('check', HUE.mint)
+          : icon('check', HUE.moss)
         : a.status === 'error'
-          ? icon('cross', HUE.rose)
-          : icon('ban', HUE.butter))
+          ? icon('cross', HUE.brick)
+          : icon('ban', HUE.sand))
   return {
-    body: { svg: svgWindow(0, 0, bodyW, H + pad, frame + tag + sprite + rail + name + spec), width: bodyW, height: H + pad },
+    body: { svg: svgWindow(0, 0, bodyW, H + pad, frame + sprite + tag + line + rail), width: bodyW, height: H + pad },
     mark: { svg: svgWindow(bodyW, 0, markW, H + pad, frame + mark), width: markW, height: H + pad },
   }
 }

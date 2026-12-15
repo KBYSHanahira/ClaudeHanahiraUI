@@ -20,7 +20,8 @@ import {
   tokensPerSec,
 } from './chat'
 export { clip }
-import { CTRL, detailColSvg, esc, skillPillSvg, statusPillSvg } from './hud'
+import { capSvg, cellSvg, headSvg, markSvg, saveSvg, segmentSvg, skillChipSvg, statusBarSvgs } from './hud'
+import type { IconName } from './icons'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from './version'
 
 const remember = <V,>(m: Map<string, V>, k: string, v: V) => {
@@ -419,26 +420,16 @@ const info = atom({ plugin: 'hanahira-claude-ui', key: 'info' } as const, null)
 
 
 const THEME = {
-  // SAKURA: one petal pink on warm black (palette in chat.ts, look in hud.ts).
-  accent: HUE.petal, // the figures' rules and other calm gauges
-  working: HUE.petal, // the status chip (and, without pictures, the dot) while Claude works
-  done: HUE.mint, // both once the turn is done
-  warm: HUE.petal, // frame, the context meter, the limit meters at rest
-  muted: INK.detail, // the figures' icons: quiet, so the meter leads
+  // Claude: one clay accent on warm paper and charcoal (palette in chat.ts, look in hud.ts).
+  accent: HUE.clay, // the calm gauges
+  working: HUE.clay, // the state chip (and, without pictures, the dot) while Claude works
+  done: HUE.moss, // both once the turn is done
+  warm: HUE.clay, // the context meter and the limit meters at rest
+  muted: INK.detail, // quiet words
   fallbackTitle: 'Hanahira',
-  // The band's rounded frame; off since each cell sits on the app's own ground.
-  frame: false,
-  // Two even rows of one-line stats (gauges over figures, in aligned columns) in place of
-  // three-line tiles over tall cards: about half the height. false brings back the full band.
-  compact: true,
-  barPx: 2400, // widest the loading bar is drawn, in px: the surface clips it to its room
-  barHeight: 10, // its height in px: leaning stripes
-  barMin: 200, // the least the bar is drawn on the top line, in px: under that it takes its own line
-  barGap: 4, // room under the bar, in px: keeps it off the rings below
   listAgents: 6, // cards on the strip (agents and background commands): running first, then the latest finished
   keepFinishedMs: 3000, // a finished agent's card stays this long (to show the check), then goes
-  stripGap: 8, // room under the agent strip, in px: keeps it off the band's frame
-  // Icons in front of each label: swap for any glyph or emoji.
+  stripGap: 10, // room under the agent strip, in px: keeps it off the band
 }
 
 type Word = { text: string; quoted: boolean; runs: boolean }
@@ -546,11 +537,11 @@ export const meter = (percent: number, width: number) => {
   return { filled: '▰'.repeat(filled), rest: '▱'.repeat(width - filled) }
 }
 
-/** Petal while there is room, butter as it fills, rose near the limit. */
-export const tone = (percent: number) => (percent >= 85 ? '#f2879a' : percent >= 60 ? '#f3cf7a' : '#8fdcb9')
+/** Moss while there is room, sand as it fills, brick near the limit. */
+export const tone = (percent: number) => (percent >= 85 ? HUE.brick : percent >= 60 ? HUE.sand : HUE.moss)
 
-// A limit's colour says how near it is: calm fur, butter from 60%, rose from 85%.
-export const ringColor = (percent: number) => (percent >= 85 ? HUE.rose : percent >= 60 ? HUE.butter : THEME.warm)
+// A limit's colour says how near it is: calm clay, sand from 60%, brick from 85%.
+export const ringColor = (percent: number) => (percent >= 85 ? HUE.brick : percent >= 60 ? HUE.sand : THEME.warm)
 
 export const limitLabel = (kind: string): string => {
   // A model's own week standing alone (no all-models week beside it) is named, not shown as its key.
@@ -783,64 +774,34 @@ export const saveDefault = async ($: EngineInterface) => {
   $.ui.toast(value === 'off' ? 'Hanahira Claude UI: new chats start OFF' : `Hanahira Claude UI: new chats start at ${LEVEL_LABEL[value]}`)
   await update($, tick, n => (n ?? 0) + 1)
 }
-// The project and its branch at the left of the band, in the system's own greys: the project in a
-// thin rounded outline with white text, the branch as a small branch mark and its name. Widths are
-// estimated from the text, and the text is centred or placed inside, so a small error never clips it.
-const CRUMB_H = CTRL.height
-const crumbSvg = (kind: 'project' | 'branch', text: string) => {
-  const font = 'font-family="ui-sans-serif,system-ui,sans-serif"'
-  if (kind === 'project') {
-    const w = Math.ceil(text.length * 8 + 26)
-    return {
-      w,
-      svg:
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${CRUMB_H}" viewBox="0 0 ${w} ${CRUMB_H}">` +
-        `<rect x="0.5" y="0.5" width="${w - 1}" height="${CRUMB_H - 1}" rx="${(CRUMB_H - 1) / 2}" fill="none" stroke="${INK.detail}"/>` +
-        `<text x="${w / 2}" y="${CRUMB_H / 2 + 4.5}" text-anchor="middle" ${font} font-size="${CTRL.fs}" font-weight="700" fill="${INK.value}">${esc(text)}</text></svg>`,
-    }
-  }
-  const w = Math.ceil(text.length * 7.4 + 26)
-  return {
-    w,
-    svg:
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${CRUMB_H}" viewBox="0 0 ${w} ${CRUMB_H}">` +
-      `<g transform="translate(0 2)" fill="none" stroke="${INK.label}" stroke-width="1.4" stroke-linecap="round"><circle cx="5" cy="5.5" r="2"/><circle cx="5" cy="16.5" r="2"/><circle cx="13" cy="8" r="2"/><path d="M5 7.5v7M13 10c0 3.2-5.5 2.8-8 5"/></g>` +
-      `<text x="21" y="${CRUMB_H / 2 + 4.5}" ${font} font-size="${CTRL.fs}" fill="${INK.label}">${esc(text)}</text></svg>`,
-  }
-}
-
-// Every control on the band is a plain text button: quiet at rest, petal under the
-// pointer, and the one in use a lit plate (the theme's petal, dark ink). They are real Buttons on
-// every surface, so the pointer, the focus and the press need no picture laid over them.
+// Every control on the band is a real Button, so the pointer, the focus and the press need no
+// picture laid over them. On a surface that draws pictures a control is a picture (the level
+// switch's segments, Save) with a chromeless Button of blanks laid over it (a Button holds text
+// alone); elsewhere it is plain text: quiet at rest, clay under the pointer, the one in use a lit
+// plate.
 type Kit = Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Button' | 'Text'> & {
   Svg: ReturnType<EngineInterface['ui']['resolve']> extends infer T ? (T extends { Svg: infer S } ? S : never) | null : never
 }
-const PLATE = { lit: HUE.petal, litHover: HUE.lilac, text: '#cfcac2' } as const
+const PLATE = { lit: HUE.clay, litHover: HUE.sand, text: '#d9d7cf' } as const
 type PressArg = Parameters<Parameters<Kit['Button']>[0]['onPress']>[0]
-const plateButton = (
+const pictureButton = (
   { Box, Button, Text, Svg }: Kit,
+  o: { key: string; title: string; alt: string; art: { svg: string; width: number; height: number }; onPress: (press: PressArg) => void },
+) =>
+  Svg ? (
+    <Box key={`${o.key}-plate`} position="relative" flexShrink={0}>
+      <Svg source={o.art.svg} alt={o.alt} width={o.art.width} height={o.art.height} />
+      <Box position="absolute" top={0} left={0} right={0} bottom={0} overflow="hidden">
+        <Button key={o.key} label={o.title} plain onPress={o.onPress}>
+          <Text color="#00000000">{'\u00a0'.repeat(Math.max(2, Math.floor(o.art.width / 10)))}</Text>
+        </Button>
+      </Box>
+    </Box>
+  ) : null
+const plateButton = (
+  { Box, Button, Text }: Kit,
   o: { key: string; label: string; title: string; lit?: boolean; litColor?: string; tone?: string; onPress: (press: PressArg) => void },
 ) => {
-  // The one in use, on a desktop: a light rounded pill with dark text, and the press laid over it
-  // (a Button holds text alone, so the pill is a picture and a chromeless Button of blanks covers it).
-  if (Svg && o.lit) {
-    const w = Math.ceil(o.label.length * 7.6 + 28)
-    const fill = o.litColor ?? INK.value
-    const pill = themed(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${CTRL.height}" viewBox="0 0 ${w} ${CTRL.height}"><rect width="${w}" height="${CTRL.height}" rx="${CTRL.height / 2}" fill="${fill}"/>` +
-        `<text x="${w / 2}" y="${CTRL.height / 2 + 4.5}" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="${CTRL.fs}" font-weight="600" fill="${HUE.night}">${esc(o.label)}</text></svg>`,
-    )
-    return (
-      <Box key={`${o.key}-plate`} position="relative" flexShrink={0}>
-        <Svg source={pill} alt={`${o.label}, in use`} width={w} height={CTRL.height} />
-        <Box position="absolute" top={0} left={0} right={0} bottom={0} overflow="hidden">
-          <Button key={o.key} label={o.title} plain onPress={o.onPress}>
-            <Text color="#00000000">{'\u00a0'.repeat(Math.max(2, Math.floor(w / 10)))}</Text>
-          </Button>
-        </Box>
-      </Box>
-    )
-  }
   const plate = o.lit ? (o.litColor ?? PLATE.lit) : null
   return (
     <Box key={`${o.key}-plate`} flexShrink={0}>
@@ -849,7 +810,7 @@ const plateButton = (
           color={plate ? HUE.night : (o.tone ?? PLATE.text)}
           bold={Boolean(plate)}
           {...(plate ? { backgroundColor: plate } : {})}
-          hover={plate ? { backgroundColor: PLATE.litHover } : { color: HUE.petal }}
+          hover={plate ? { backgroundColor: PLATE.litHover } : { color: HUE.clay }}
         >
           {` ${o.label} `}
         </Text>
@@ -861,11 +822,9 @@ const plateButton = (
 /** The band's Review, Audit and Debt: the skill's job, sent in the user's name like a level. */
 export const runJob = ($: EngineInterface, job: 'review' | 'audit' | 'debt') => runSkill($, job)
 const LEVEL_LABEL: Record<Level | 'off', string> = { off: 'OFF', lite: 'LITE', full: 'FULL', ultra: 'ULTRA' }
+// The words on the level buttons: sentence case.
+const LEVEL_WORD: Record<Level | 'off', string> = { off: 'Off', lite: 'Lite', full: 'Full', ultra: 'Ultra' }
 
-// The Detail grid's column widths in px, each the widest it has been while the column count held:
-// a figure gaining a digit widens its column once and never makes the rows step back and forth.
-let gridCols = 0
-const gridW: number[] = []
 // The summaries already given a note by this process, so one compaction gets one note.
 const notedSummaries = new Set<string>()
 /**
@@ -1588,7 +1547,7 @@ export const register: Register = on => {
 
     // Working in the accent; once the turn ends, how it went, or idle before the first turn.
     type Status = 'working' | Outcome | 'idle'
-    const STATUS_INK: Record<Status, string> = { working: THEME.working, done: THEME.done, error: HUE.rose, stopped: INK.label, idle: INK.label }
+    const STATUS_INK: Record<Status, string> = { working: THEME.working, done: THEME.done, error: HUE.brick, stopped: INK.label, idle: INK.label }
     const status: Status = e.props.isWorking ? 'working' : (endedAs ?? 'idle')
     const statusWord = status === 'done' ? 'Success' : status[0]!.toUpperCase() + status.slice(1)
 
@@ -1608,22 +1567,37 @@ export const register: Register = on => {
       .filter(l => !(weekly && weeklyModel(l.kind)))
       .map(l => ({ ...l, models: l.kind === 'seven_day' ? use.limits.filter(m => weeklyModel(m.kind)) : [] }))
 
-    // The mode's level as one small segmented switch: chromeless Buttons (a desktop's native
-    // button is taller than the band's chips), the level in use a petal plate, the rest quiet,
-    // then one glyph for Save. What the level means is in the MODE cell, not repeated here.
+    // The mode's level as one segmented switch (a rounded track, the level in use a clay pill in it)
+    // and, after it, Save. Each segment is a real Button under its picture. What the level means is
+    // in the state line, not repeated here.
     const press = (l: Level | 'off') => () => void pressLevel($, l).catch(err => $.ui.log(`band: level ${l}: ${err instanceof Error ? err.message : String(err)}`))
     const saved = levelSaved === levelNow
-    const modeRow = (
-      // Held whole on its line: the quiet line after it is what gives way on a narrow pane.
+    const doSave = () => void saveDefault($).catch(err => $.ui.log(`band: save: ${err instanceof Error ? err.message : String(err)}`))
+    const LEVELS = ['off', 'lite', 'full', 'ultra'] as const
+    const modeRow = Svg ? (
+      // Held whole on its line: the header wraps before this gives way.
       <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={1} flexShrink={0}>
-        {(['off', 'lite', 'full', 'ultra'] as const).map(l =>
-          plateButton(kit, { key: `level-${l}`, label: LEVEL_LABEL[l].toLowerCase(), title: `Hanahira Claude UI ${LEVEL_LABEL[l]}`, tone: INK.detail, lit: levelNow === l, litColor: l === 'off' ? INK.detail : undefined, onPress: press(l) }),
-        )}
+        <Box flexDirection="row" flexWrap="nowrap" flexShrink={0}>
+          {LEVELS.map((l, i) =>
+            pictureButton(kit, {
+              key: `level-${l}`,
+              title: `Hanahira Claude UI ${LEVEL_LABEL[l]}`,
+              alt: levelNow === l ? `${LEVEL_WORD[l]}, in use` : LEVEL_WORD[l],
+              art: segmentSvg(LEVEL_WORD[l], { lit: levelNow === l, litColor: l === 'off' ? INK.detail : undefined, pos: i === 0 ? 'first' : i === LEVELS.length - 1 ? 'last' : 'mid' }),
+              onPress: press(l),
+            }),
+          )}
+        </Box>
         {saved ? (
-          <Text color={INK.detail}>{' ✓'}</Text>
+          <Svg source={saveSvg(true).svg} alt={`Saved: ${LEVEL_LABEL[levelNow]} is the default for new chats`} width={saveSvg(true).width} height={saveSvg(true).height} />
         ) : (
-          plateButton(kit, { key: 'level-save', label: '⤓ SAVE', title: `Save ${LEVEL_LABEL[levelNow]} for new chats (now ${LEVEL_LABEL[levelSaved]})`, tone: HUE.petal, onPress: () => void saveDefault($).catch(err => $.ui.log(`band: save: ${err instanceof Error ? err.message : String(err)}`)) })
+          pictureButton(kit, { key: 'level-save', title: `Save ${LEVEL_LABEL[levelNow]} for new chats (now ${LEVEL_LABEL[levelSaved]})`, alt: 'Save as default', art: saveSvg(false), onPress: doSave })
         )}
+      </Box>
+    ) : (
+      <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={1} flexShrink={0}>
+        {LEVELS.map(l => plateButton(kit, { key: `level-${l}`, label: LEVEL_WORD[l], title: `Hanahira Claude UI ${LEVEL_LABEL[l]}`, tone: INK.detail, lit: levelNow === l, litColor: l === 'off' ? INK.detail : undefined, onPress: press(l) }))}
+        {saved ? <Text color={INK.detail}>{' ✓ saved'}</Text> : plateButton(kit, { key: 'level-save', label: '⤓ Save', title: `Save ${LEVEL_LABEL[levelNow]} for new chats (now ${LEVEL_LABEL[levelSaved]})`, tone: HUE.clay, onPress: doSave })}
       </Box>
     )
     const crewEl = crewCards.length > 0 ? (
@@ -1645,9 +1619,10 @@ export const register: Register = on => {
     // The Detail band: one line of controls, one strip of figures, the rail. Every figure the
     // HUD shows is here, each as a caption, the value and one line under it.
     const pctText = (p: number | null | undefined) => (typeof p === 'number' && Number.isFinite(p) ? `${Math.round(p)}%` : '—')
-    const cols: { key: string; label: string; value: string; sub?: string; percent?: number | null; color?: string; more?: { percent: number | null; color: string }[] }[] = [
+    const cols: { key: string; icon: IconName; label: string; value: string; sub?: string; percent?: number | null; color?: string; more?: { percent: number | null; color: string }[] }[] = [
       {
         key: 'context',
+        icon: 'layers',
         label: 'Context',
         value: pctText(use.percent),
         sub: [contextLeft(use.tokens, use.window, use.percent), use.window !== null ? fmtTokens(use.window) : null].filter(Boolean).join(' · '),
@@ -1656,86 +1631,97 @@ export const register: Register = on => {
       },
       ...limitTiles.map(l => ({
         key: l.kind,
+        icon: (l.kind === 'five_hour' ? 'timer' : 'calendar') as IconName,
         label: shortLimitLabel(l.kind),
         value: pctText(l.shown),
         sub: [fmtReset(l.resetsAt, nowMs)?.replace(/^resets in /, 'resets '), ...l.models.map(m => `${weeklyModel(m.kind)} ${pctText(m.percentUsed)}`)].filter(Boolean).join(' · '),
         percent: l.percentUsed,
         color: ringColor(l.percentUsed),
-        more: l.models.map(m => ({ percent: m.percentUsed, color: m.percentUsed >= 60 ? ringColor(m.percentUsed) : HUE.fur })),
+        more: l.models.map(m => ({ percent: m.percentUsed, color: m.percentUsed >= 60 ? ringColor(m.percentUsed) : HUE.sky })),
       })),
-      { key: 'cost', label: 'Cost', value: use.usd === null ? '—' : fmtCost(use.usd), sub: 'this session' },
-      { key: 'tokens', label: 'Tokens', value: fmtTokens(allTokens), sub: `${fmtTokens(tk.output ?? 0)} out · ${fmtTokens(tk.cacheRead ?? 0)} cached` },
-      { key: 'time', label: 'Run time', value: fmtClock(Math.floor(runShown / 1000) * 1000), sub: `${shownSecs === null ? 'no turn yet' : `turn ${fmtElapsed(shownSecs)}`} · ${shownTools} ${toolWord}` },
-      { key: 'speed', label: 'Speed', value: sp.tps === null ? '—' : `${fmtSpeed(sp.tps)}`, sub: sp.peak > 0 ? `tok/s · peak ${fmtSpeed(sp.peak)}` : 'tok/s' },
-      { key: 'model', label: 'Model', value: mdl ? prettyModel(mdl) : '—' },
+      { key: 'cost', icon: 'coin', label: 'Cost', value: use.usd === null ? '—' : fmtCost(use.usd), sub: 'this session' },
+      { key: 'tokens', icon: 'hash', label: 'Tokens', value: fmtTokens(allTokens), sub: `${fmtTokens(tk.output ?? 0)} out · ${fmtTokens(tk.cacheRead ?? 0)} cached` },
+      { key: 'time', icon: 'clock', label: 'Run time', value: fmtClock(Math.floor(runShown / 1000) * 1000), sub: `${shownSecs === null ? 'no turn yet' : `turn ${fmtElapsed(shownSecs)}`} · ${shownTools} ${toolWord}` },
+      { key: 'speed', icon: 'bolt', label: 'Speed', value: sp.tps === null ? '—' : `${fmtSpeed(sp.tps)}`, sub: sp.peak > 0 ? `tok/s · peak ${fmtSpeed(sp.peak)}` : 'tok/s', percent: sp.tps !== null && sp.peak > 0 ? Math.min(100, (sp.tps / sp.peak) * 100) : null },
+      { key: 'model', icon: 'sparkles', label: 'Model', value: mdl ? prettyModel(mdl) : '—' },
     ]
-    // Gauges (context, limits, speed) over figures (cost, tokens, run time, model).
+    // Two strips of equal cells: the gauges (context, limits, speed), each with its meter, over the
+    // figures (cost, tokens, run time, model). A shorter strip leaves its last places empty, so the
+    // columns line up whatever the account reports.
     const GAUGE = new Set(['context', 'speed', ...limitTiles.map(l => l.kind)])
-    const grid = [cols.filter(c => GAUGE.has(c.key)), cols.filter(c => !GAUGE.has(c.key))]
-    const k = Math.max(...grid.map(r => r.length))
-    if (gridCols !== k) {
-      gridCols = k
-      gridW.length = 0
-    }
-    const colW = Array.from({ length: k }, (_, j) => {
-      const w = Math.max(gridW[j] ?? 0, ...grid.map(r => (r[j] ? detailColSvg(r[j]!.label, r[j]!.value, { sub: r[j]!.sub }).width : 0)))
-      gridW[j] = w
-      return w
-    })
+    const strips = [cols.filter(c => GAUGE.has(c.key)), cols.filter(c => !GAUGE.has(c.key))].filter(r => r.length > 0)
+    const per = Math.max(...strips.map(r => r.length))
+    const working = status === 'working'
+    // A few px of air between pictures: a blank picture, since a Box's gaps come in whole lines.
+    const space = (px: number) => <Svg source={`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="${px}"/>`} alt="spacing" width={1} height={px} />
     return (
       <Box flexDirection="column">
         {crewEl}
-        <Box flexDirection="column" paddingX={1} {...(THEME.frame ? { borderStyle: 'round', borderColor: THEME.warm } : {})}>
-          {/* The project's slab at the far left with its branch, then the level switch, the quiet line
-              of state and version (it gives way first), and the jobs on the right. */}
-          <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={2}>
-            <Box flexShrink={0}>
-              {Svg ? (() => { const c = crumbSvg('project', title); return <Svg source={themed(c.svg)} alt={title} width={c.w} height={CRUMB_H} /> })() : <Text bold color={INK.value}>{title}</Text>}
-            </Box>
-            {branch ? (
+        <Box flexDirection="column" paddingX={1}>
+          {/* The header, one line: the Claude mark, the project and its branch at the left; at the right the
+              controls, state bar then level switch. It wraps, controls last, on a narrow pane. */}
+          <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={0}>
+            <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={1} flexShrink={0}>
+              {Svg ? (
+                <Box flexShrink={0}>{(() => { const m = markSvg(working); return <Svg source={m.svg} alt="Hanahira Claude UI" width={m.width} height={m.height} {...(working ? { isInteractive: true } : {})} /> })()}</Box>
+              ) : null}
               <Box flexShrink={0}>
-                {Svg ? (() => { const c = crumbSvg('branch', branch); return <Svg source={themed(c.svg)} alt={`branch ${branch}`} width={c.w} height={CRUMB_H} /> })() : <Text color={INK.detail}>{`// ${branch}`}</Text>}
+                {Svg ? (() => { const c = headSvg(title, branch); return <Svg source={c.svg} alt={branch ? `${title}, branch ${branch}` : title} width={c.width} height={c.height} /> })() : <Text bold color={INK.value}>{branch ? `${title} // ${branch}` : title}</Text>}
               </Box>
-            ) : null}
+            </Box>
+            <Box flexGrow={1} flexShrink={1} minWidth={0} />
+            {/* The controls, grouped at the right: how the turn stands (the state bar: the versions, the level in use,
+                the skills' copy) and the level switch. */}
+            <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={0} flexShrink={0}>
+              {Svg ? (
+                <Box flexDirection="row" flexWrap="nowrap" flexShrink={0}>
+                {statusBarSvgs(statusWord, STATUS_INK[status], VERSION, `V${SKILLS_VERSION}`, SKILLS_FROM, working, levelNow === 'off' ? '' : LEVEL_LABEL[levelNow]).map((c, i) => (
+                  <Box key={`state-${i}`} flexShrink={0}>
+                    <Svg source={c.svg} alt={i === 0 ? `${statusWord}${levelNow === 'off' ? ', mode off' : ''}` : c.alt} width={c.width} height={c.height} {...(c.loop ? { isInteractive: true } : {})} />
+                  </Box>
+                ))}
+              </Box>
+            ) : (
+              <Text color={INK.detail} wrap="truncate-end">
+                <Text color={STATUS_INK[status]}>{statusWord}</Text>
+                {` · UI V${VERSION} · ${SKILLS_FROM}`}
+              </Text>
+            )}
             {modeRow}
-            <Box flexShrink={1} minWidth={0} overflow="hidden">
-              {Svg ? (() => { const c = statusPillSvg(statusWord.toLowerCase(), STATUS_INK[status], VERSION, `V${SKILLS_VERSION}`, SKILLS_FROM, status === 'working', levelNow === 'off' ? '' : LEVEL_LABEL[levelNow]); return <Svg source={c.svg} alt={`${statusWord}, version ${VERSION}, skill V${SKILLS_VERSION}${levelNow === 'off' ? ', mode off' : `, ${LEVEL_LABEL[levelNow]}`}, ${SKILLS_FROM}`} width={c.width} height={c.height} {...(status === 'working' ? { isInteractive: true } : {})} /> })() : (
-                <Text color={INK.detail} wrap="truncate-end">
-                  <Text color={STATUS_INK[status]}>{statusWord.toLowerCase()}</Text>
-                  {` · UI V${VERSION} · ${SKILLS_FROM}`}
-                </Text>
-              )}
             </Box>
           </Box>
+          {Svg ? space(8) : null}
           {Svg ? (
-            // Two fixed rows, gauges over figures, k columns each: a column is as wide as the
-            // wider of its two cells (and never narrows while the session lasts), and every
-            // column grows by the same share, so the rows line up and nothing jumps between them.
-            <Box flexDirection="column" marginTop={1} rowGap={1}>
-              {grid.map((row, r) => (
-                <Box key={`row-${r}`} flexDirection="row" flexWrap="nowrap">
-                  {Array.from({ length: k }, (_, j) => {
-                    const c = row[j]
-                    const w = colW[j]!
-                    if (!c)
+            <Box flexDirection="column">
+              {strips.map((row, r) => {
+                const bars = r === 0 && row.some(c => c.percent !== undefined)
+                return (
+                  <Box key={`strip-${r}`} flexDirection="row" flexWrap="nowrap">
+                    {Array.from({ length: per }, (_, j) => {
+                      const c = row[j]
+                      // An empty place as wide as a cell, so the strips' columns match.
+                      if (!c) return <Box key={`gap-${r}-${j}`} flexGrow={1} flexShrink={1} width={0} minWidth={0} />
+                      const art = cellSvg(c.label, c.value, { icon: c.icon, sub: c.sub, percent: c.percent, color: c.percent === undefined ? undefined : c.color, more: c.more, first: j === 0, bars, gap: 6 })
+                      const cap = j === row.length - 1 ? capSvg(bars, 6) : null
                       return (
-                        // An empty place as wide as the column, so the row's shares match the other's.
-                        <Box key={`gap-${r}-${j}`} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-                          <Svg source={`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="1" viewBox="0 0 ${w} 1"/>`} alt="gap" width={w} height={1} />
+                        <Box key={`cell-${c.key}`} flexDirection="row" flexWrap="nowrap" flexGrow={1} flexShrink={1} width={0} minWidth={0}>
+                          <Box flexGrow={1} flexShrink={1} width={0} minWidth={0} overflow="hidden">
+                            <Svg source={art.svg} alt={`${c.label} ${c.value}${c.sub ? `, ${c.sub}` : ''}`} width={art.width} height={art.height} />
+                          </Box>
+                          {cap ? (
+                            <Box flexShrink={0}>
+                              <Svg source={cap.svg} alt="end of strip" width={cap.width} height={cap.height} />
+                            </Box>
+                          ) : null}
                         </Box>
                       )
-                    const art = detailColSvg(c.label, c.value, { sub: c.sub, percent: c.percent, color: c.percent === undefined ? undefined : c.color, more: c.more, minWidth: w, divider: j > 0 })
-                    return (
-                      <Box key={`col-${c.key}`} flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-                        <Svg source={art.svg} alt={`${c.label} ${c.value}${c.sub ? `, ${c.sub}` : ''}`} width={art.width} height={art.height} />
-                      </Box>
-                    )
-                  })}
-                </Box>
-              ))}
+                    })}
+                  </Box>
+                )
+              })}
             </Box>
           ) : (
-            <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
+            <Box flexDirection="row" flexWrap="wrap" columnGap={2} marginTop={1}>
               {cols.map(c => (
                 <Box key={`col-${c.key}`} flexDirection="column">
                   <Text dimColor>{c.label}</Text>
@@ -1745,13 +1731,13 @@ export const register: Register = on => {
               ))}
             </Box>
           )}
-          {/* The skills in use, at the band's foot: one long row of small pills that wraps when the pane is narrow. */}
+          {/* The skills in use, at the band's foot: one row of small chips that wraps when the pane is narrow. */}
           {sk.on ? (
-            <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} rowGap={0} marginTop={1}>
-              <Text color={INK.detail}>{'skills '}</Text>
+            <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} rowGap={0}>
+              <Text color={INK.detail}>{'Skills '}</Text>
               {(sk.loaded.length ? sk.loaded : ['core']).map(name =>
                 Svg ? (
-                  <Box key={`skill-${name}`} flexShrink={0}>{(() => { const c = skillPillSvg(name); return <Svg source={c.svg} alt={`skill ${name}`} width={c.width} height={c.height} /> })()}</Box>
+                  <Box key={`skill-${name}`} flexShrink={0}>{(() => { const c = skillChipSvg(name); return <Svg source={c.svg} alt={`skill ${name}`} width={c.width} height={c.height} /> })()}</Box>
                 ) : (
                   <Text key={`skill-${name}`} color={INK.label}>{name}</Text>
                 ),

@@ -8,7 +8,7 @@
 [![Language: English](https://img.shields.io/badge/lang-English-9b8cf7?style=for-the-badge)](README.en.md)
 
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-9b8cf7?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.15.0-34c38f?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.17.0-d97757?style=flat-square)
 ![Skills](https://img.shields.io/badge/skills-Version_30-e8825f?style=flat-square)
 ![Interface mod](https://img.shields.io/badge/type-interface_mod-4aa3f0?style=flat-square)
 
@@ -45,14 +45,15 @@ Other ways to install, SSH hosts included: [📦 Installation](#-installation).
 
 | | Part | What it shows |
 | :-: | :-- | :-- |
-| 📊 | **Top line** | The project and its git branch, the level switch (`off` `lite` `full` `ultra`; the one in use is a petal-pink pill, ✓ once it is the saved default), then one quiet line: the turn's state (`working` in pink, `success` in mint, `error` in rose), the version and which copy of the skills is in use. |
-| ▮▮▮ | **Context** | Context used as one big figure over a thin rounded meter, what is left and the window size. The meter turns butter at 60% and rose past 85%. |
-| ▬ | **Gauge cells** | 5-hour limit, 7-day limit and model speed (tok/s), each a rounded meter under its figure. The limits say when they reset (`resets 3h 20m`) and appear only when the account reports rate limits. When the account also reports a week counted for one model (`seven_day_fable`), the 7-day cell shows it as a second, thinner meter. |
-| 💰 | **Totals** | Cost (`≈`, as the engine reports it), tokens, time spent working, model. |
-| 🤖 | **Agent cards** | Background subagents and commands as a row of pill cards: what it is, its sprite, name, model, effort and speed; a ring turns on a running card. Tools, tokens and estimated cost ride on its alt text. A finished card shows its check for about three seconds, then leaves. |
+| 📊 | **Header** | The Claude mark (its burst turns while Claude works), the project in a serif with its git branch under it, and at the right the level switch (`Off` `Lite` `Full` `Ultra`; the one in use is a clay pill, ✓ saved once it is the saved default). Under it one state line: the turn's state (`Working` in clay, `Success` in moss, `Error` in brick), the version, the skills' version with the level in use, and which copy of the skills is in use. |
+| ▮▮▮ | **Context** | A tile with the context used as one big serif figure over a thin rounded meter, what is left and the window size. The meter turns sand at 60% and brick past 85%. |
+| ▬ | **Gauge tiles** | 5-hour limit, 7-day limit and model speed (tok/s), each a tile with a rounded meter under its figure. The limits say when they reset (`resets 3h 20m`) and appear only when the account reports rate limits. When the account also reports a week counted for one model (`seven_day_fable`), the 7-day cell shows it as a second, thinner meter. |
+| 💰 | **Totals** | Tiles for cost (`≈`, as the engine reports it), tokens, time spent working, model. The tiles sit in one row that wraps on a narrow pane. |
+| ✦ | **Skills** | The skills in use at the foot, one chip each. |
+| 🤖 | **Agent cards** | Background subagents and commands as a row of two-line cards: its sprite, name and what it is (`Agent` or `Bg app`) on the first line, model, effort and speed on the second; a ring turns on a running card. Tools, tokens and estimated cost ride on its alt text. A finished card shows its check for about three seconds, then leaves. |
 
 
-The band is one quiet system: a single petal pink (`#f5a3c7`) on a warm near-black, pastel mint, butter and rose only where a value means it, rounded forms and one sans face (Thai and Japanese faces included). It follows the app's light and dark theme. The version line names which copy of the skills is in use: `Account` (synced from your claude.ai account) or `SSH` (installed on an SSH host by `install-ssh.sh`).
+The band is drawn from Claude's own look: one clay orange (`#d97757`, a darker `#b5532f` on light) on warm charcoal or paper, moss, sand, brick and sky only where a value means it, soft rounded tiles on a hairline edge, a serif for names and figures and the system sans for the rest (Thai and Japanese faces included). It follows the app's light and dark theme. The version line names which copy of the skills is in use: `Account` (synced from your claude.ai account) or `SSH` (installed on an SSH host by `install-ssh.sh`).
 
 > **Honesty rule:** every word on an agent card is a real value. The model is what the API reported, the effort is what the engine sent; anything unknown is left out or reads `model pending`, never guessed. A per-agent cost is an **estimate** from the price table in `hooks/agents.ts`, marked `≈`.
 
@@ -140,7 +141,7 @@ scripts/install-ssh.sh
 Then open a **new session** in Desktop.
 
 - **Skills come from this clone** (named `hanahira-claude-ui-ssh:`), so SSH sessions run the version you are developing. The script switches off the account's synced copy (`hanahira-claude-ui@inline`) on this host only, so every skill is listed once; sessions on your local machine keep the account's copy.
-- **You can tell which copy is in use** — the band shows `V1.15.0` with `SSH` on its version line, and the skill's banner reads `V35 · SSH`.
+- **You can tell which copy is in use** — the band shows `V1.17.0` with `SSH` on its version line, and the skill's banner reads `V35 · SSH`.
 - **`HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh`** goes back to hooks only here, with the skills from your account.
 
 On your local machine none of this is needed; Option 1 works as is.

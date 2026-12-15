@@ -9,8 +9,9 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AGENT_CHIP, agentChipParts, prettyModel } from '../hooks/agents'
-import { HUE, fmtClock, fmtElapsed } from '../hooks/chat'
-import { CTRL, DETAIL, SANS, detailColSvg, esc, skillPillSvg, statusPillSvg } from '../hooks/hud'
+import { HUE, INK, fmtClock, fmtElapsed } from '../hooks/chat'
+import { CELL, SANS, capSvg, cellSvg, headSvg, markSvg, saveSvg, segmentSvg, skillChipSvg, statusBarSvgs } from '../hooks/hud'
+import type { IconName } from '../hooks/icons'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from '../hooks/version'
 import type { Agent } from '../types'
 
@@ -25,82 +26,96 @@ const agents: Agent[] = [
   { id: 'b1', name: 'bun run build', type: 'shell', kind: 'shell', model: '', effort: null, background: true, status: 'running', startedAt: now - 20_000, endedAt: null, tools: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 ]
 
-// Agent strip, then the band: the top line, two rows of figures (gauges over figures), the rail.
+// Agent strip, then the band: the header (mark, project, level switch), the state line, the tiles
+// (wrapping as the band does) and the skills.
 const parts: string[] = []
-// agent strip, above the band as in a session: chips wrap to a new row as the strip does
+// agent strip, above the band as in a session: cards wrap to a new row as the strip does
 const STRIP_MAX = 700
-let stripX = 28
-let stripY = 24
+const X0 = 20
+let stripX = X0
+let stripY = 22
 agents.forEach(a => {
   const art = agentChipParts(a, {})
   const w = art.body.width + art.mark.width
-  if (stripX > 28 && stripX + w > STRIP_MAX) {
-    stripX = 28
-    stripY += AGENT_CHIP.H + 6
+  if (stripX > X0 && stripX + w > STRIP_MAX) {
+    stripX = X0
+    stripY += AGENT_CHIP.H + 8
   }
   parts.push(nest(art.body, stripX, stripY), nest(art.mark, stripX + art.body.width, stripY))
   stripX += w + 8
 })
-const top = stripY + AGENT_CHIP.H + 14
+const top = stripY + AGENT_CHIP.H + 20
 // The preview is the dark theme: the light-theme style is left out.
 const dark = (svg: string) => svg.replace(/<style>@media \(prefers-color-scheme: light\)[\s\S]*?<\/style>/g, '')
-const X0 = 18
-const BAND = 1000 // the band's width: each column takes an even share of it, as the band lays them out
+const BAND = 1000
 const R = X0 + BAND
-// The grid: gauges over figures, each column as wide as the wider of its two cells.
-type Col = { label: string; value: string; sub: string; percent?: number; color?: string; more?: { percent: number; color: string }[] }
-const grid: Col[][] = [
+// The header, as the band draws it: the mark, the project and its branch, and at the far right
+// the level switch (one rounded track, the level in use a clay pill in it) and the saved tick.
+const mark = markSvg()
+parts.push(nest(dark(mark.svg), X0, top))
+const head = headSvg('spa', 'main')
+parts.push(nest(dark(head.svg), X0 + mark.width, top))
+const levels = ['Off', 'Lite', 'Full', 'Ultra'].map((l, i) => segmentSvg(l, { lit: l === 'Ultra', pos: i === 0 ? 'first' : i === 3 ? 'last' : 'mid' }))
+const save = saveSvg(true)
+let bx = R - save.width
+parts.push(nest(dark(save.svg), bx, top + 1))
+bx -= 8 + levels.reduce((n, l) => n + l.width, 0)
+const levelsX = bx
+levels.forEach(l => {
+  parts.push(nest(dark(l.svg), bx, top + 1))
+  bx += l.width
+})
+// the state bar sits just left of the switch
+const bar = statusBarSvgs('Working', HUE.clay, VERSION, `V${SKILLS_VERSION}`, SKILLS_FROM, false, 'ULTRA')
+let stx = levelsX - 16 - bar.reduce((n, c) => n + c.width, 0)
+for (const c of bar) {
+  parts.push(nest(dark(c.svg), stx, top + 1))
+  stx += c.width
+}
+// the two strips: equal cells across the band, gauges over figures
+type Col = { icon: IconName; label: string; value: string; sub: string; percent?: number; color?: string; more?: { percent: number; color: string }[] }
+const strips: Col[][] = [
   [
-    { label: 'Context', value: '15%', sub: '849k left · 1M', percent: 15, color: HUE.petal },
-    { label: '5h limit', value: '4%', sub: 'resets 3h 59m', percent: 4, color: HUE.petal },
-    { label: '7d limit', value: '22%', sub: 'resets 2d 8h · fable 41%', percent: 22, color: HUE.petal, more: [{ percent: 41, color: HUE.fur }] },
-    { label: 'Speed', value: '58', sub: 'tok/s · peak 81' },
+    { icon: 'layers', label: 'Context', value: '15%', sub: '849k left · 1M', percent: 15, color: HUE.clay },
+    { icon: 'timer', label: '5h limit', value: '4%', sub: 'resets 3h 59m', percent: 4, color: HUE.clay },
+    { icon: 'calendar', label: '7d limit', value: '22%', sub: 'resets 2d 8h · fable 41%', percent: 22, color: HUE.clay, more: [{ percent: 41, color: HUE.sky }] },
+    { icon: 'bolt', label: 'Speed', value: '58', sub: 'tok/s · peak 81', percent: 72, color: HUE.clay },
   ],
   [
-    { label: 'Cost', value: '$46.22', sub: 'this session' },
-    { label: 'Tokens', value: '172M', sub: '1.2M out · 168M cached' },
-    { label: 'Run time', value: fmtClock(2_730_000), sub: `turn ${fmtElapsed(134)} · 8 tools` },
-    { label: 'Model', value: prettyModel('claude-fable-5-2') },
+    { icon: 'coin', label: 'Cost', value: '$46.22', sub: 'this session' },
+    { icon: 'hash', label: 'Tokens', value: '172M', sub: '1.2M out · 168M cached' },
+    { icon: 'clock', label: 'Run time', value: fmtClock(2_730_000), sub: `turn ${fmtElapsed(134)} · 8 tools` },
+    { icon: 'sparkles', label: 'Model', value: prettyModel('claude-fable-5-2'), sub: '' },
   ],
 ]
-const k = Math.max(...grid.map(r => r.length))
-const share = BAND / k
-const colW = Array.from({ length: k }, (_, j) => Math.max(...grid.map(r => (r[j] ? detailColSvg(r[j]!.label, r[j]!.value, { sub: r[j]!.sub }).width : 0))))
-// the top line, as the band draws it: the project and its branch, the level switch (the one in
-// use a petal pill, the rest quiet text), then one quiet line of state and version
-const lineH = CTRL.height
-const y0 = top + 12
-const text = (t: string, at: number, fill: string, extra = '') => `<text x="${at}" y="${y0 + 17}" ${font} font-size="13" fill="${fill}"${extra}>${esc(t)}</text>`
-parts.push(text('spa', X0 + 10, '#f2eee8', ' font-weight="700"'), text('main', X0 + 50, '#aaa49b'))
-let x = X0 + 110
-for (const l of ['off', 'lite', 'full', 'ultra']) {
-  const w = Math.ceil(l.length * 7.6 + 24)
-  if (l === 'ultra') parts.push(`<rect x="${x}" y="${y0}" width="${w}" height="${CTRL.height}" rx="${CTRL.height / 2}" fill="${HUE.petal}"/><text x="${x + w / 2}" y="${y0 + 17.5}" text-anchor="middle" ${font} font-size="13" font-weight="600" fill="${HUE.night}">${l}</text>`)
-  else parts.push(`<text x="${x + w / 2}" y="${y0 + 17.5}" text-anchor="middle" ${font} font-size="13" fill="#8c867d">${l}</text>`)
-  x += w + 4
-}
-parts.push(text('✓', x, '#8c867d'))
-parts.push(nest(dark(statusPillSvg('working', HUE.petal, VERSION, `V${SKILLS_VERSION}`, SKILLS_FROM, false, 'ultra').svg), x + 20, y0))
-// the figures, two rows on one grid
-let ry = y0 + lineH + 12
-for (const row of grid) {
-  row.forEach((c, j) => parts.push(nest(dark(detailColSvg(c.label, c.value, { sub: c.sub, percent: c.percent, color: c.color, more: c.more, minWidth: colW[j], divider: j > 0 }).svg), X0 + j * share, ry)))
-  ry += DETAIL.height + 6
-}
-// the skills in use, one long row of pills at the foot
-let sx = X0 + 10
-parts.push(`<text x="${sx}" y="${ry + 15}" ${font} font-size="12" fill="#8c867d">skills</text>`)
-sx += 44
+let ty = top + mark.height + 8
+const cellW = BAND / 4
+strips.forEach((row, r) => {
+  const bars = r === 0
+  row.forEach((c, j) => {
+    const art = cellSvg(c.label, c.value, { icon: c.icon, sub: c.sub, percent: c.percent, color: c.color, more: c.more, first: j === 0, bars, gap: 6 })
+    const w = j === row.length - 1 ? cellW - CELL.capW : cellW
+    // a cell is cropped at its right, as the band's box does
+    parts.push(`<svg x="${X0 + j * cellW}" y="${ty}" width="${w}" height="${art.height}" viewBox="0 0 ${w} ${art.height}">${nest(dark(art.svg), 0, 0)}</svg>`)
+    if (j === row.length - 1) parts.push(nest(dark(capSvg(bars, 6).svg), R - CELL.capW, ty))
+  })
+  ty += (bars ? CELL.bars : CELL.flat) + 6
+})
+let ry = ty + 2
+// the skills in use, one row of chips at the foot
+let sx = X0
+parts.push(`<text x="${sx}" y="${ry + 15}" ${font} font-size="12" fill="${INK.detail}">Skills</text>`)
+sx += 46
 for (const n of ['core', 'design', 'debug-test', 'frontend', 'backend', 'data', 'perf', 'security']) {
-  const c = skillPillSvg(n)
-  parts.push(nest(dark(c.svg), sx, ry + 2))
+  const c = skillChipSvg(n)
+  parts.push(nest(dark(c.svg), sx, ry))
   sx += c.width + 6
 }
-ry += 24
-const H = ry + 36
+ry += 22
+const H = ry + 38
 const W = R + X0
-parts.unshift(`<rect width="${W}" height="${H}" rx="18" fill="#121110"/>`)
-parts.push(`<text x="${W - 24}" y="${H - 14}" text-anchor="end" ${font} font-size="11" fill="#6b655c">Hanahira Claude UI · sample numbers</text>`)
+parts.unshift(`<rect width="${W}" height="${H}" rx="18" fill="#262624"/>`)
+parts.push(`<text x="${W - 24}" y="${H - 16}" text-anchor="end" ${font} font-size="11" fill="${INK.detail}">Hanahira Claude UI · sample numbers</text>`)
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${parts.join('')}</svg>`
 const doc = (name: string) => fileURLToPath(new URL(`../docs/${name}`, import.meta.url))

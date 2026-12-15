@@ -20,48 +20,49 @@ export const fmtElapsed = (totalSecs: number) => {
 }
 
 /**
- * The band's hues: SAKURA, one petal pink on a warm near-black, the rest pastel and used only
- * where a value means it. `petal` is the one accent (work, the mode, every gauge at rest);
- * `fur` the calm second colour (a model's own week, a low effort); `mint` ok or done, `butter`
- * careful, `rose` stop or error; `lilac` a background command, apart from every model. `card` is
- * the ground a card sits on, `night` the dark ink knocked out of a lit petal plate.
+ * The band's hues, drawn from Claude's own palette: `clay` is the one accent (the mark, the mode
+ * in use, every gauge at rest), set on warm paper in light and warm charcoal in dark. The rest is
+ * used only where a value means it: `sky` the calm second colour (a model's own week, a low
+ * effort), `moss` ok or done, `sand` careful, `brick` stop or error, `plum` a background
+ * command, apart from every model. `card` is the ground a tile sits on, `night` the ink knocked
+ * out of a lit clay plate.
  */
 export const HUE = {
-  petal: '#f5a3c7',
-  fur: '#a9b6ec',
-  mint: '#8fdcb9',
-  butter: '#f3cf7a',
-  rose: '#f2879a',
-  lilac: '#c3b5f7',
-  card: '#121110',
-  night: '#0c0c0d',
+  clay: '#d97757',
+  sky: '#6a9bcc',
+  moss: '#8fb070',
+  sand: '#e5b567',
+  brick: '#ee727a',
+  plum: '#b79ae0',
+  card: '#30302e',
+  night: '#141413',
 }
 
-/** The band's text and line colours: ink for values, label and detail for words (each at least 4.5:1 on the band), quiet for lines and muted icons. */
-export const INK = { value: '#f2eee8', label: '#aaa49b', detail: '#8c867d', line: '#2c2925', track: '#2e2a26' }
+/** The band's text and line colours: ink for values, label and detail for words (each at least 4.5:1 on a tile), line for edges, track for the empty part of a meter. */
+export const INK = { value: '#faf9f5', label: '#b0aea5', detail: '#a3a199', line: '#43423f', track: '#464542' }
 
 /**
  * The band follows the app's theme from inside each picture: pictures are drawn in their dark
  * colours, and where the app is light (`prefers-color-scheme: light`) each of those colours is
  * swapped for its light one by an attribute selector, so no builder needs a second palette.
- * Light is white cards with warm ink and pale tracks.
+ * Light is white tiles on cream paper with warm ink and a darker clay.
  */
 export const LIGHT: Record<string, string> = {
-  [INK.value]: '#24211d',
-  [INK.label]: '#6b655c',
-  [INK.detail]: '#857e73',
-  [INK.line]: '#e4ded4',
-  [INK.track]: '#efe9e4', // every track: meters, agent marks
-  // An agent card's ground; its edge, name and words are INK's.
+  [INK.value]: '#141413',
+  [INK.label]: '#5e5d59',
+  [INK.detail]: '#76746d',
+  [INK.line]: '#e8e6dc',
+  [INK.track]: '#eeece3', // every track: meters, agent marks
+  // A tile's ground; its edge, caption and words are INK's.
   [HUE.card]: '#ffffff',
-  // The pastel hues darken enough to read on white; night is the ink of a lit plate.
-  [HUE.night]: '#2b2f36',
-  [HUE.petal]: '#d9609a',
-  [HUE.fur]: '#5b6fc9',
-  [HUE.mint]: '#2f9e74',
-  [HUE.butter]: '#b88a14',
-  [HUE.rose]: '#d4475f',
-  [HUE.lilac]: '#6f5cd0',
+  // The hues darken enough to read on white; night is the ink of a lit plate (cream on dark clay).
+  [HUE.night]: '#faf9f5',
+  [HUE.clay]: '#b5532f',
+  [HUE.sky]: '#3f6f9e',
+  [HUE.moss]: '#5b7a3c',
+  [HUE.sand]: '#996a0c',
+  [HUE.brick]: '#c0383f',
+  [HUE.plum]: '#7a52b5',
 }
 
 /** The light swap as a picture's own `<style>`: only the colours the picture draws with. */
@@ -104,8 +105,8 @@ export const MOTION = {
   dotsMs: 1200, // the working dots' wave
   haloMs: 2400, // the status dot's breath
   chipInMs: 260, // the working chip coming in as a turn starts
-  twinkleMs: 700, // the Hanahira sparkle turning in as the mode switches on
-  sparkMs: 2400, // its breath while the mode is on and Claude works
+  markMs: 9000, // the Claude mark's burst, once round while Claude works
+  blinkMs: 5400, // the bot's blink, once per turn while Claude works
   spinMs: 1100, // a running agent card's ring, once round
   agentBarMs: 1600, // a running agent card's lit stretch, one way along its bar
   checkMs: 420, // a finished agent card's check, drawn in
@@ -251,16 +252,28 @@ export const steadySpeed = (samples: ReadonlyArray<readonly [number, number]>, n
 /** Speed for a tile: 42, 8.5 (one decimal under 10). */
 export const fmtSpeed = (tps: number) => (!Number.isFinite(tps) ? '—' : tps < 10 ? String(Math.round(tps * 10) / 10) : String(Math.round(tps)))
 
-/** Rough width of a label in px at a given font size: symbols run wide, capitals a little wider. */
-export const labelWidth = (text: string, fs: number) =>
+// Advance widths of printable ASCII in thousandths of an em (Helvetica/Arial metrics, from space to ~):
+// the system sans faces the band lands on run within a few percent of these.
+const ADV = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015,
+  667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333,
+  556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+]
+
+/**
+ * Width of a label in px at a given font size, from per-character advances (a few percent over,
+ * to spare a clip): symbols run wide, other scripts about half an em. A bold text is a little wider.
+ */
+export const labelWidth = (text: string, fs: number, bold = false) =>
   Math.round(
     [...text].reduce((w, ch) => {
-      if (ch === ' ') return w + fs * 0.3
+      const c = ch.charCodeAt(0)
+      if (c >= 32 && c <= 126) return w + fs * (ADV[c - 32]! / 1000)
+      if (ch === '·' || ch === '•') return w + fs * 0.35
       if (ch === '−') return w + fs * 0.66
-      if (ch.charCodeAt(0) > 0x2000) return w + fs * 1.0
-      if (/[A-Z0-9mwMW%…]/.test(ch)) return w + fs * 0.66
+      if (c > 0x2000) return w + fs * 1.0
       return w + fs * 0.56
-    }, 0),
+    }, 0) * (bold ? 1.1 : 1.05),
   )
 
 /**
