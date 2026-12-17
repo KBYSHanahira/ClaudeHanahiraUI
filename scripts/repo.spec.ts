@@ -59,6 +59,15 @@ test('every skill folder holds a SKILL.md named after it', () => {
   }
 })
 
+// The claude.ai upload refuses a skill whose description holds an XML tag ("cannot contain XML tags").
+test('no skill description holds an angle bracket', () => {
+  for (const name of readdirSync('skills')) {
+    const d = file(`skills/${name}/SKILL.md`).toString().match(/^description: (.*)$/m)?.[1] ?? ''
+    expect(d.length).toBeGreaterThan(0)
+    expect(`${name}: ${d}`).not.toMatch(/[<>]/)
+  }
+})
+
 // The engine lists every skill's description in about 8,000 characters (1% of a 200k context) shared
 // with every other plugin; past that it drops descriptions, and a companion shows by name only.
 test('skill descriptions stay short enough for the listing budget', () => {
