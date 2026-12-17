@@ -326,7 +326,7 @@ describe('handlers against kept state', () => {
       // While Claude works the bot walks, in a picture of its own that loops.
       await one('turn.start')(live(), {}, async () => 't')
       const working = await draw(true)
-      expect(svgOf(working, 'Hanahira Claude UI')).toContain('class="leg-a"')
+      expect(svgOf(working, 'Hanahira Claude UI')).toContain('class="orb"')
       expect(working.find(p => p.alt === 'Hanahira Claude UI')?.isInteractive).toBe(true)
       // The turn ends well: the bot cheers and the dot pops, once, in plain pictures.
       state.set('outcome', 'done')
@@ -342,10 +342,10 @@ describe('handlers against kept state', () => {
       await one('turn.complete')(live(), { durationMs: 10, isAborted: false }, async () => 'ok')
       expect(svgOf(await draw(), 'Hanahira Claude UI')).toContain('class="cheer"')
 
-      // A new turn: petals drift through the header and a light runs along the seam, both looping.
+      // A new turn: beams of characters fire through the header and a light runs along the seam, both looping.
       await one('turn.start')(live(), {}, async () => 't')
       const busy = await draw(true)
-      expect(busy.find(p => p.alt === 'sakura petals')?.isInteractive).toBe(true)
+      expect(busy.find(p => p.alt === 'context beams')?.isInteractive).toBe(true)
       expect(busy.find(p => p.alt === 'seam')?.isInteractive).toBe(true)
       // A tool that runs long sets the bot thinking; once it returns, the bot walks again.
       let thinking = ''
@@ -355,7 +355,7 @@ describe('handlers against kept state', () => {
         return { result: null }
       })
       expect(thinking).toContain('class="look"')
-      expect(svgOf(await draw(true), 'Hanahira Claude UI')).toContain('class="leg-a"')
+      expect(svgOf(await draw(true), 'Hanahira Claude UI')).toContain('class="orb"')
       // A skill loading pops its chip in, once.
       state.set('skill', { on: true, loaded: ['core', 'data'], level: 'ultra' })
       expect(svgOf(await draw(true), 'skill data')).toContain('class="chip"')
@@ -367,13 +367,13 @@ describe('handlers against kept state', () => {
       expect(svgOf(await draw(true), 'Context')).toContain('class="alert"')
       for (let i = 0; i < 4; i++) await draw(true)
       expect(svgOf(await draw(true), 'Context')).not.toContain('class="alert"')
-      // The turn ends; left idle a while, the bot falls asleep (a loop), and no petals drift.
+      // The turn ends; left idle a while, the bot falls asleep (a loop), and no beams fire.
       await one('turn.complete')(live(), { durationMs: 10, isAborted: false }, async () => 'ok')
       clock += 100_000
       const idle = await draw()
       expect(svgOf(idle, 'Hanahira Claude UI')).toContain('class="zee"')
       expect(idle.find(p => p.alt === 'Hanahira Claude UI')?.isInteractive).toBe(true)
-      expect(idle.find(p => p.alt === 'sakura petals')).toBeUndefined()
+      expect(idle.find(p => p.alt === 'context beams')).toBeUndefined()
     } finally {
       g.h = keep.h
       g.Fragment = keep.Fragment

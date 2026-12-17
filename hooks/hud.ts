@@ -26,14 +26,15 @@ const CREAM = '#fffdf8'
 /**
  * The Claude bot: the pixel mascot (a clay body with two arms, four legs and two black eyes) drawn on a
  * 12 x 8 grid, in a mood, each a loop in a picture that holds no figure (so it never restarts):
- * - `walk`, while Claude works: it walks on the spot, legs stepping in turn, body bobbing a pixel, and blinks;
- * - `think`, while a tool runs long: it stands and looks about, eyes to one side, then the other;
+ * - `cast`, while Claude works: the wizard. A pointed hat on, a wand raised in the right hand, its
+ *   orb pulsing and sparks flying off it to the right, the arm thrusting in time, and a blink;
+ * - `think`, while a tool runs long: hat on, it stands and looks about, eyes to one side, then the other;
  * - `sleep`, idle a while: eyes shut, a slow breath, and a small z rising from beside its head;
  * - `rest`: still.
  * As a turn ends (`end`, the one-shot's age and how it ended) it cheers, arms up twice, when it went
  * well, and winces, eyes squeezed, when it failed. Every motion stays inside its 28 px.
  */
-export type Mood = 'rest' | 'walk' | 'think' | 'sleep'
+export type Mood = 'rest' | 'cast' | 'think' | 'sleep'
 export const MARK = { size: 28 }
 const BOT = { u: 3.5, cols: 12, rows: 8 }
 export const markSvg = (mood: Mood = 'rest', end: { age: number | null; as: 'done' | 'error' | 'stopped' } | null = null) => {
@@ -41,91 +42,173 @@ export const markSvg = (mood: Mood = 'rest', end: { age: number | null; as: 'don
   const u = BOT.u
   const W = BOT.cols * u
   const r = (c: number, y: number, w: number, h: number, fill: string, cls = '') => `<rect${cls ? ` class="${cls}"` : ''} x="${c * u}" y="${y * u}" width="${w * u}" height="${h * u}" fill="${fill}"/>`
-  const walk = mood === 'walk'
+  const wrap = (body: string, css: string) =>
+    ({ svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${S}" viewBox="0 0 ${W} ${S}" shape-rendering="crispEdges">${body}${css ? motionStyle(css) : ''}${themeStyle(body)}</svg>`, width: W, height: S })
+  const blinkCss =
+    `@keyframes blink{0%,44%,50%,100%{transform:scale(1,1)}47%{transform:scale(1,.15)}}` +
+    `.blink{transform-box:fill-box;transform-origin:center;animation:blink ${MOTION.blinkMs}ms linear infinite}`
+  // The wizard's hat, in half pixels so it can come to a point in three rows: a plum cone leaning
+  // right, widening a half pixel each row, a sand band round its foot and a brim wider than the body.
+  const h = u / 2
+  const half = (c0: number, c1: number, row: number, fill: string) => `<rect x="${c0 * h}" y="${row * h}" width="${(c1 - c0) * h}" height="${h}" fill="${fill}"/>`
+  const hat =
+    half(15, 17, 0, HUE.plum) + half(13, 17, 1, HUE.plum) + half(11, 18, 2, HUE.plum) + half(9, 19, 3, HUE.sand) + half(2, 22, 4, HUE.plum) + half(3, 21, 5, HUE.plum)
+  // Under the hat the body is three rows: the eyes in the middle one, the legs below.
+  const wizard = (eyes: string, rightArm: string) =>
+    hat + r(2, 3, 8, 3, HUE.clay) + r(0, 4, 2, 2, HUE.clay) + rightArm + eyes + [2, 4, 7, 9].map(c => r(c, 6, 1, 2, HUE.clay)).join('')
+
+  if (mood === 'cast') {
+    // The right arm raised with the wand, its orb at the top right corner.
+    const ox = 11.5 * u
+    const oy = 0.6 * u
+    const sparks = [0, 1, 2]
+      .map(i => `<rect class="spark s${i}" x="${ox - 1}" y="${oy - 1}" width="2" height="2" fill="${HUE.sand}" opacity="0"/>`)
+      .join('')
+    const arm =
+      `<g class="thrust">${r(10, 3, 2, 1, HUE.clay)}${r(11, 1, 1, 2, HUE.sand)}` +
+      `<circle class="halo" cx="${ox}" cy="${oy}" r="4.5" fill="${CREAM}" fill-opacity=".28"/>` +
+      `<circle class="orb" cx="${ox}" cy="${oy}" r="2" fill="${CREAM}"/></g>`
+    const body = wizard(r(3, 4, 1, 1, HUE.night, 'blink') + r(8, 4, 1, 1, HUE.night, 'blink'), arm) + sparks
+    const beat = MOTION.castMs
+    const css =
+      blinkCss +
+      `@keyframes thrust{0%,60%,100%{transform:translateY(0)}20%{transform:translateY(-1px)}}.thrust{animation:thrust ${beat}ms ${EASE.out} infinite}` +
+      `@keyframes halo{0%,100%{transform:scale(.7);opacity:.5}30%{transform:scale(1.25);opacity:1}}.halo{transform-box:fill-box;transform-origin:center;animation:halo ${beat}ms ${EASE.out} infinite}` +
+      `@keyframes orb{0%,100%{transform:scale(.85)}30%{transform:scale(1.2)}}.orb{transform-box:fill-box;transform-origin:center;animation:orb ${beat}ms ${EASE.out} infinite}` +
+      // Sparks fly off the orb, right and a little up or down, fading out.
+      ([[6, -3], [7, 2], [5, 5]] as const)
+        .map(([dx, dy], i) =>
+          `@keyframes s${i}{0%{opacity:0;transform:translate(0,0)}15%{opacity:1}100%{opacity:0;transform:translate(${dx}px,${dy}px)}}` +
+          `.s${i}{animation:s${i} ${beat}ms ${EASE.out} ${-Math.round((beat / 3) * i)}ms infinite}`,
+        )
+        .join('')
+    return wrap(body, css)
+  }
+
   const think = mood === 'think'
   const sleep = mood === 'sleep'
   const delay = mood !== 'rest' || !end ? null : oneShot(end.age, MOTION.endMs)
   const cheer = delay !== null && end?.as === 'done'
   const wince = delay !== null && end?.as === 'error'
+  if (think) {
+    // Still in the hat while a tool runs: the wand down, the eyes looking about.
+    const look = `<g class="look">${r(3, 4, 1, 1, HUE.night)}${r(8, 4, 1, 1, HUE.night)}</g>`
+    const css =
+      `@keyframes look{0%,20%{transform:translateX(0)}25%,45%{transform:translateX(${u / 2}px)}50%,70%{transform:translateX(0)}75%,95%{transform:translateX(-${u / 2}px)}100%{transform:translateX(0)}}` +
+      `.look{animation:look ${MOTION.thinkMs}ms steps(1,end) infinite}`
+    return wrap(wizard(look, r(10, 4, 2, 2, HUE.clay)), css)
+  }
   // Asleep, the eyes are shut: a thin line low in the eye's square.
   const eye = (c: number) =>
     sleep
       ? `<rect x="${c * u}" y="${1.65 * u}" width="${u}" height="${0.35 * u}" fill="${HUE.night}"/>`
-      : r(c, 1, 1, 1, HUE.night, walk ? 'blink' : wince ? 'wince' : '')
-  const eyes = think ? `<g class="look">${eye(3)}${eye(8)}</g>` : eye(3) + eye(8)
+      : r(c, 1, 1, 1, HUE.night, wince ? 'wince' : '')
   const arms = r(0, 2, 2, 2, HUE.clay) + r(10, 2, 2, 2, HUE.clay)
-  const legs = (cols: number[], cls: string) => cols.map(c => r(c, 6, 1, 2, HUE.clay, walk ? cls : '')).join('')
   // A z: three strokes, small, in the free corner over the right arm.
   const zee = sleep ? `<path class="zee" d="M36.5 1.5h3.5l-3.5 3.5h3.5" fill="none" stroke="${INK.label}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>` : ''
   const body =
-    (walk ? '<g class="bob">' : sleep ? '<g class="breathe">' : '') +
+    (sleep ? '<g class="breathe">' : '') +
     r(2, 0, 8, 6, HUE.clay) + // the body
     (cheer ? `<g class="cheer">${arms}</g>` : arms) +
-    eyes +
-    (walk || sleep ? '</g>' : '') +
-    legs([2, 7], 'leg-a') +
-    legs([4, 9], 'leg-b') +
+    eye(3) +
+    eye(8) +
+    (sleep ? '</g>' : '') +
+    [2, 7, 4, 9].map(c => r(c, 6, 1, 2, HUE.clay)).join('') +
     zee
-  const half = Math.round(MOTION.stepMs / 2)
-  const css = walk
-    ? `@keyframes blink{0%,44%,50%,100%{transform:scale(1,1)}47%{transform:scale(1,.15)}}` +
-      `.blink{transform-box:fill-box;transform-origin:center;animation:blink ${MOTION.blinkMs}ms linear infinite}` +
-      // A step: one pair of legs up half a pixel-unit while the other stands; the body dips as each lands.
-      `@keyframes step{0%,49.9%{transform:translateY(0)}50%,100%{transform:translateY(-${u / 2}px)}}` +
-      `.leg-a{animation:step ${MOTION.stepMs}ms steps(1,end) infinite}` +
-      `.leg-b{animation:step ${MOTION.stepMs}ms steps(1,end) -${half}ms infinite}` +
-      `@keyframes bob{0%,49.9%{transform:translateY(0)}50%,100%{transform:translateY(1px)}}` +
-      `.bob{animation:bob ${half}ms steps(1,end) infinite}`
-    : think
-      ? // Eyes to the right, back, to the left, back: whole pixels, a pause at each.
-        `@keyframes look{0%,20%{transform:translateX(0)}25%,45%{transform:translateX(${u / 2}px)}50%,70%{transform:translateX(0)}75%,95%{transform:translateX(-${u / 2}px)}100%{transform:translateX(0)}}` +
-        `.look{animation:look ${MOTION.thinkMs}ms steps(1,end) infinite}`
-      : sleep
-        ? `@keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(1px)}}.breathe{animation:breathe ${MOTION.sleepMs}ms ${EASE.inOut} infinite}` +
-          `@keyframes zee{0%{opacity:0;transform:translate(0,4px) scale(.6)}25%{opacity:.9}100%{opacity:0;transform:translate(1.5px,-2px) scale(1)}}` +
-          `.zee{transform-box:fill-box;transform-origin:center;animation:zee ${MOTION.sleepMs}ms ${EASE.out} infinite}`
-        : cheer
-          ? `@keyframes cheer{0%,50%,100%{transform:translateY(0)}20%,70%{transform:translateY(-${2 * u}px)}}` +
-            `.cheer{animation:cheer ${MOTION.endMs}ms ${EASE.inOut} ${delay} both}`
-          : wince
-            ? `@keyframes wince{0%,100%{transform:scale(1,1)}25%,70%{transform:scale(1.2,.2)}}` +
-              `.wince{transform-box:fill-box;transform-origin:center;animation:wince ${MOTION.endMs}ms ${EASE.inOut} ${delay} both}`
-            : ''
-  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${S}" viewBox="0 0 ${W} ${S}" shape-rendering="crispEdges">${body}${css ? motionStyle(css) : ''}${themeStyle(body)}</svg>`, width: W, height: S }
+  const css = sleep
+    ? `@keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(1px)}}.breathe{animation:breathe ${MOTION.sleepMs}ms ${EASE.inOut} infinite}` +
+      `@keyframes zee{0%{opacity:0;transform:translate(0,4px) scale(.6)}25%{opacity:.9}100%{opacity:0;transform:translate(1.5px,-2px) scale(1)}}` +
+      `.zee{transform-box:fill-box;transform-origin:center;animation:zee ${MOTION.sleepMs}ms ${EASE.out} infinite}`
+    : cheer
+      ? `@keyframes cheer{0%,50%,100%{transform:translateY(0)}20%,70%{transform:translateY(-${2 * u}px)}}` +
+        `.cheer{animation:cheer ${MOTION.endMs}ms ${EASE.inOut} ${delay} both}`
+      : wince
+        ? `@keyframes wince{0%,100%{transform:scale(1,1)}25%,70%{transform:scale(1.2,.2)}}` +
+          `.wince{transform-box:fill-box;transform-origin:center;animation:wince ${MOTION.endMs}ms ${EASE.inOut} ${delay} both}`
+        : ''
+  return wrap(body, css)
 }
 
 /**
- * Sakura petals drifting through the header's open middle while Claude works: one very wide
- * picture, cropped by its box at the right (`slice`), so the petals fill however wide the pane is.
- * A loop with no figure in it; each petal keeps its own pace and place, so the drift never syncs.
+ * Context beams through the header's open middle while Claude works: streams of Japanese characters
+ * fired to the right in three lanes, each a bright head with a fading trail and a thin light under
+ * it, like the conversation's context being sent on. One very wide picture, cropped at the right
+ * (`slice`), so the beams cross however wide the pane is. A loop with no figure in it: the
+ * characters are fixed, the same on every redraw, so it never restarts; each beam rests left of
+ * the picture (out of sight) and is seen only while it flies. Every place in a beam holds two
+ * characters that take turns, in three groups that flip at their own pace, so the words keep
+ * changing as they fly.
  */
-export const PETALS = { wide: 2400, height: 28, count: 26 }
-export const petalsSvg = () => {
-  const { wide, height, count } = PETALS
-  // Fixed, not random: the same picture on every redraw, so the loop runs on.
-  const petals = Array.from({ length: count }, (_, i) => {
-    const x = Math.round((i * 1777) % 1500) + ((i * 37) % 60)
-    const y = 5 + ((i * 11) % 15)
-    const s = (1.4 + ((i * 7) % 5) * 0.15).toFixed(2)
-    const dur = MOTION.petalMs + ((i * 613) % 3400)
-    const lag = (i * 977) % dur
-    const kind = i % 3
-    // Clay and the palette's pink, as sakura: soft, never as strong as a figure.
-    const tone = i % 4 === 0 ? 0.8 : 0.6
-    const fill = i % 3 === 1 ? HUE.brick : HUE.clay
-    return (
-      `<g transform="translate(${x} ${y}) scale(${s})">` +
-      `<path class="p${kind}" style="animation-duration:${dur}ms;animation-delay:-${lag}ms" d="M0-3.2C1.9-3.2 3.1-1.2 0 3.2C-3.1-1.2-1.9-3.2 0-3.2Z" fill="${fill}" fill-opacity="${tone}" opacity="0"/>` +
-      `</g>`
+export const BEAMS = { wide: 2400, height: 28, lanes: [10, 17, 24], perLane: 12, fs: 7, step: 7.6 }
+const BEAM_HEAD = '#f4a37f'
+const KANA = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン文字雨光流送記憶会話'
+export const beamsSvg = () => {
+  const { wide, height, lanes, perLane, fs, step } = BEAMS
+  const font = `font-family="'Yu Gothic','Meiryo','Hiragino Sans','Noto Sans CJK JP','Noto Sans JP',monospace" font-size="${fs}" font-weight="600"`
+  let css = ''
+  const beams = lanes
+    .map((y, l) =>
+      Array.from({ length: perLane }, (_, b) => {
+        const n = 9 + ((l * 5 + b * 7) % 8) // characters in the beam
+        const len = n * step
+        const dur = MOTION.beamMs + l * 430 + ((b * 290) % 700)
+        // Even spacing along the lane, offset per lane, so a beam is always somewhere in sight.
+        const lag = Math.round(((b / perLane) + l * 0.17) * dur) % dur
+        // Each place: one character, and the one that takes its turn; split into three flip groups.
+        const groups = [0, 1, 2].map(() => ({ a: '', b: '' }))
+        for (let i = 0; i < n; i++) {
+          const pick = (k: number) => KANA.charAt((Math.imul(l * 97 + b * 31 + i * 7 + k * 13 + 1, 2654435761) >>> 0) % KANA.length)
+          const head = i === n - 1
+          // The trail fades toward its tail; the head is the brightest, in a light clay that reads on both themes.
+          const op = head ? 1 : (0.12 + (0.68 * (i + 1)) / n).toFixed(2)
+          const glyph = (ch: string) => `<text x="${(i * step).toFixed(1)}" y="${y}" fill="${head ? BEAM_HEAD : HUE.clay}" fill-opacity="${op}">${ch}</text>`
+          const g = groups[(i * 7 + b) % 3]!
+          g.a += glyph(pick(0))
+          g.b += glyph(pick(1))
+        }
+        const chars = groups
+          .map((g, k) => (g.a ? `<g class="fa f${k}">${g.a}</g><g class="fb f${k}" opacity="0">${g.b}</g>` : ''))
+          .join('')
+        // A soft streak behind the characters, brightening to a glow at the head.
+        const light =
+          `<rect x="0" y="${y - fs + 1}" width="${len + 2}" height="${fs}" rx="${fs / 2}" fill="url(#beam)"/>` +
+          `<circle cx="${len - step / 2}" cy="${y - fs / 2 + 1}" r="${fs * 0.75}" fill="url(#glow)"/>`
+        const id = `b${l}${b}`
+        css += `.${id}{animation:fire ${dur}ms linear -${lag}ms infinite}`
+        // The place at rest is an attribute on the outer group; the flight is CSS on the inner one.
+        return `<g transform="translate(${-len - 10} 0)"><g class="${id}" ${font}>${light}${chars}</g></g>`
+      }).join(''),
     )
-  }).join('')
-  // Three drifts: each petal floats right and a little down, turning over, in and out of sight.
-  const drift = (n: number, dx: number, dy: number, turn: number) =>
-    `@keyframes d${n}{0%{opacity:0;transform:translate(0,0) rotate(0deg)}18%{opacity:1}50%{transform:translate(${dx / 2}px,${dy}px) rotate(${turn / 2}deg)}82%{opacity:1}100%{opacity:0;transform:translate(${dx}px,${dy / 2}px) rotate(${turn}deg)}}` +
-    `.p${n}{transform-box:fill-box;transform-origin:center;animation-name:d${n};animation-timing-function:${EASE.inOut};animation-iteration-count:infinite}`
-  const body = petals
+    .join('')
+  // The portal the beams come out of: a magic circle at the left, two rune rings turning opposite
+  // ways round a pulsing core. It is drawn over the beams, and the beams are cut off left of its
+  // centre, so each one comes out of the middle of the portal; the lanes lie within its ring.
+  const cx = 14
+  const cy = height / 2
+  const circle =
+    `<circle class="core" cx="${cx}" cy="${cy}" r="6" fill="url(#glow)"/>` +
+    `<circle class="rune" cx="${cx}" cy="${cy}" r="11.5" fill="none" stroke="${HUE.clay}" stroke-opacity=".8" stroke-width="1.2" stroke-dasharray="1.5 3 6 3"/>` +
+    `<circle class="rune2" cx="${cx}" cy="${cy}" r="7.5" fill="none" stroke="${BEAM_HEAD}" stroke-opacity=".7" stroke-width="1" stroke-dasharray="4 2.5"/>` +
+    `<path class="rune" d="M${cx} ${cy - 11.5}L${cx + 10} ${cy + 5.75}L${cx - 10} ${cy + 5.75}Z" fill="none" stroke="${HUE.clay}" stroke-opacity=".45" stroke-width=".8"/>`
+  const body =
+    `<defs><linearGradient id="beam" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="${HUE.clay}" stop-opacity="0"/><stop offset="1" stop-color="${HUE.clay}" stop-opacity=".22"/></linearGradient>` +
+    `<radialGradient id="glow"><stop offset="0" stop-color="${BEAM_HEAD}" stop-opacity=".55"/><stop offset="1" stop-color="${HUE.clay}" stop-opacity="0"/></radialGradient></defs>` +
+    `<clipPath id="out"><rect x="${cx}" y="0" width="${wide - cx}" height="${height}"/></clipPath>` +
+    `<g clip-path="url(#out)">${beams}</g>` +
+    circle
+  // A beam flies from out of sight at the left to past the right edge, at an even speed.
+  // The flips: one of each pair shows at a time, swapped in whole steps, each group at its own pace.
+  const flips =
+    `@keyframes fa{0%,49.9%{opacity:1}50%,100%{opacity:0}}@keyframes fb{0%,49.9%{opacity:0}50%,100%{opacity:1}}` +
+    MOTION.flipMs.map((ms, k) => `.fa.f${k}{animation:fa ${ms}ms steps(1,end) infinite}.fb.f${k}{animation:fb ${ms}ms steps(1,end) infinite}`).join('')
+  const spin =
+    `@keyframes spin{to{transform:rotate(360deg)}}@keyframes spin2{to{transform:rotate(-360deg)}}` +
+    `.rune{transform-origin:${cx}px ${cy}px;animation:spin ${MOTION.runeMs}ms linear infinite}` +
+    `.rune2{transform-origin:${cx}px ${cy}px;animation:spin2 ${Math.round(MOTION.runeMs * 0.6)}ms linear infinite}` +
+    `@keyframes core{0%,100%{transform:scale(.8);opacity:.7}40%{transform:scale(1.35);opacity:1}}.core{transform-origin:${cx}px ${cy}px;animation:core ${MOTION.castMs}ms ${EASE.out} infinite}`
+  const motion = spin + `@keyframes fire{from{transform:translateX(0)}to{transform:translateX(${wide + 300}px)}}` + css + flips
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${height}" viewBox="0 0 ${wide} ${height}" preserveAspectRatio="xMinYMid slice">${body}${motionStyle(drift(0, 150, 5, 220) + drift(1, 120, -4, -260) + drift(2, 180, 3, 320))}${themeStyle(body)}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${height}" viewBox="0 0 ${wide} ${height}" preserveAspectRatio="xMinYMid slice">${body}${motionStyle(motion)}${themeStyle(body)}</svg>`,
     width: wide,
     height,
   }

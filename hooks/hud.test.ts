@@ -155,14 +155,16 @@ describe('markSvg', () => {
     followsLight(rest.svg)
   })
 
-  test('while Claude works the bot walks on the spot and blinks', () => {
-    const spin = markSvg('walk')
+  test('while Claude works the bot is the wizard: hat on, wand raised, orb pulsing, sparks flying', () => {
+    const spin = markSvg('cast')
     expect(spin.svg).toContain('@keyframes blink')
-    expect(spin.svg).toContain('class="leg-a"')
-    expect(spin.svg).toContain('class="leg-b"')
-    expect(spin.svg).toContain('<g class="bob">')
-    // Stepping is pixel motion: whole steps, never a slide between them.
-    expect(spin.svg).toContain('steps(1,end)')
+    expect(spin.svg).toContain(`fill="${HUE.plum}"`)
+    expect(spin.svg).toContain('<g class="thrust">')
+    expect(spin.svg).toContain('class="orb"')
+    expect(spin.svg.match(/class="spark s\d"[^>]*opacity="0"/g)!.length).toBe(3)
+    // The same picture size as the bot at rest: nothing in the header moves when it changes.
+    expect(spin.width).toBe(markSvg().width)
+    expect(spin.height).toBe(markSvg().height)
     expect(spin.svg).not.toContain('@keyframes flinch')
     expect(spin.svg).toContain('prefers-reduced-motion: reduce')
     expect(spin.width).toBe(markSvg().width)

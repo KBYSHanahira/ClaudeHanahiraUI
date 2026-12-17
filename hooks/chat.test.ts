@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { base, fmtReset, liveSpeed, steadySpeed, fmtClock, fmtCost, fmtElapsed, fmtTokens, fmtSpeed, tokensPerSec, MOTION, oneShot } from './chat'
-import { cellSvg, markSvg, petalsSvg, seamSvg, segmentSvg, skillChipSvg, statusBarSvgs, SEAM } from './hud'
+import { base, fmtReset, liveSpeed, steadySpeed, fmtClock, fmtCost, fmtElapsed, fmtTokens, fmtSpeed, tokensPerSec, MOTION, oneShot, HUE } from './chat'
+import { beamsSvg, BEAMS, cellSvg, markSvg, seamSvg, segmentSvg, skillChipSvg, statusBarSvgs, SEAM } from './hud'
 import { agentChipParts } from './agents'
 
 /** Rounded to cents: the engine's test kit has no toBeCloseTo. */
@@ -205,7 +205,6 @@ describe('motion', () => {
   // none, shows. A motion that ends anywhere else would leave the band looking wrong.
   test('every motion rests on the still picture', () => {
     const end = (as: 'done' | 'error' | 'stopped') => ({ age: 100, as })
-    expect(still(markSvg('walk').svg)).toBe(still(markSvg().svg))
     for (const as of ['done', 'error', 'stopped'] as const) expect(still(markSvg('rest', end(as)).svg)).toBe(still(markSvg().svg))
     expect(still(segmentSvg('Full', { lit: true, pos: 'mid', picked: 50 }).svg)).toBe(still(segmentSvg('Full', { lit: true, pos: 'mid' }).svg))
     const a = { id: 'a1', name: 'scout', type: 'general-purpose', model: 'claude-haiku-5-5', effort: 'low', background: true, status: 'done' as const, startedAt: 0, endedAt: 5, tools: 1, input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }
@@ -229,33 +228,42 @@ describe('motion', () => {
     // Only the lit segment plays its pick.
     expect(segmentSvg('Lite', { pos: 'mid', picked: 10 }).svg).not.toContain('@keyframes')
     // While Claude works the loops play, never an end's one-shot beside them.
-    const working = markSvg('walk', { age: 10, as: 'done' }).svg
-    expect(working).toContain('class="leg-a"')
+    const working = markSvg('cast', { age: 10, as: 'done' }).svg
+    expect(working).toContain('class="orb"')
     expect(working).not.toContain('cheer')
   })
 
   test('the loops are one picture on every redraw, and their rest shows nothing that moves', () => {
     // A loop's picture must not change while it plays, or the surface starts it over.
-    expect(petalsSvg().svg).toBe(petalsSvg().svg)
+    expect(beamsSvg().svg).toBe(beamsSvg().svg)
     expect(seamSvg({ working: true }).svg).toBe(seamSvg({ working: true }).svg)
-    for (const mood of ['walk', 'think', 'sleep'] as const) expect(markSvg(mood).svg).toBe(markSvg(mood).svg)
-    // Petals are out of sight at rest (opacity 0): only their motion shows them.
-    const petals = petalsSvg().svg
-    expect(petals.match(/<path /g)!.length).toBeGreaterThan(10)
-    expect(petals.match(/<path [^>]*opacity="0"\/>/g)!.length).toBe(petals.match(/<path /g)!.length)
-    expect(petals).toContain('preserveAspectRatio="xMinYMid slice"')
+    for (const mood of ['cast', 'think', 'sleep'] as const) expect(markSvg(mood).svg).toBe(markSvg(mood).svg)
+    // Every beam rests left of the picture (out of sight): only its flight shows it.
+    const beams = beamsSvg().svg
+    const rests = [...beams.matchAll(/<g transform="translate\((-?[\d.]+) 0\)"><g class="b\d+" /g)].map(m => Number(m[1]))
+    expect(rests.length).toBe(BEAMS.lanes.length * BEAMS.perLane)
+    for (const x of rests) expect(x).toBeLessThan(-60)
+    expect(beams.match(/<text /g)!.length).toBeGreaterThan(80)
+    // Every place holds two characters that take turns: the second of each pair is hidden at rest.
+    expect(beams.match(/<g class="fa f\d">/g)!.length).toBe(beams.match(/<g class="fb f\d" opacity="0">/g)!.length)
+    expect(beams).toContain('steps(1,end) infinite')
+    expect(beams).toContain('preserveAspectRatio="xMinYMid slice"')
     // The seam's light rests left of the picture: nothing shows when it does not run.
     const seam = seamSvg({ working: true }).svg
     expect(seam).toContain(`x="${-SEAM.light}"`)
     expect(seam).toContain(`width="${SEAM.light}"`)
     expect(seamSvg().svg).not.toContain('<rect')
-    // Thinking only moves the eyes: still, it is the bot at rest.
-    expect(still(markSvg('think').svg)).toBe(still(markSvg().svg))
+    // Thinking keeps the wizard's hat on and only moves the eyes: still, it is the hatted bot.
+    expect(markSvg('think').svg).toContain('<g class="look">')
+    // The thinking wizard wears the casting one's hat on the same body: only the wand and the eyes differ.
+    const hatAndBody = (svg: string) => svg.slice(svg.indexOf('<rect'), svg.indexOf('<rect', svg.indexOf('height="10.5"')))
+    expect(hatAndBody(markSvg('think').svg)).toContain(`fill="${HUE.plum}"`)
+    expect(hatAndBody(markSvg('think').svg)).toBe(hatAndBody(markSvg('cast').svg))
     // Asleep: eyes shut, the z unseen at rest.
     const sleep = markSvg('sleep').svg
     expect(sleep).toContain('class="zee"')
     expect(sleep).toMatch(/class="zee"[^>]*opacity="0"/)
-    for (const svg of [petals, seam, sleep, markSvg('think').svg]) expect(svg).toContain('prefers-reduced-motion: reduce')
+    for (const svg of [beams, seam, sleep, markSvg('think').svg]) expect(svg).toContain('prefers-reduced-motion: reduce')
   })
 
   test('a meter alert, a skill chip and the end of a turn on the seam each play once', () => {

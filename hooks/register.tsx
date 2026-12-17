@@ -20,7 +20,7 @@ import {
   tokensPerSec,
 } from './chat'
 export { clip }
-import { capSvg, cellSvg, headSvg, markSvg, type Mood, petalsSvg, saveSvg, seamSvg, segmentSvg, skillChipSvg, statusBarSvgs } from './hud'
+import { capSvg, cellSvg, headSvg, markSvg, beamsSvg, type Mood, saveSvg, seamSvg, segmentSvg, skillChipSvg, statusBarSvgs } from './hud'
 import type { IconName } from './icons'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from './version'
 
@@ -1750,11 +1750,11 @@ export const register: Register = on => {
     const strips = [cols.filter(c => GAUGE.has(c.key)), cols.filter(c => !GAUGE.has(c.key))].filter(r => r.length > 0)
     const per = Math.max(...strips.map(r => r.length))
     const working = status === 'working'
-    // The bot's mood: walking while Claude works, thinking while a tool runs long, asleep once idle a while.
+    // The bot's mood: casting as the wizard while Claude works, thinking while a tool runs long, asleep once idle a while.
     const mood: Mood = working
       ? toolsOpen.size > 0 && nowMs - toolSince >= THINK_AFTER_MS
         ? 'think'
-        : 'walk'
+        : 'cast'
       : !trailing && idleSince > 0 && nowMs - idleSince >= SLEEP_AFTER_MS
         ? 'sleep'
         : 'rest'
@@ -1787,9 +1787,9 @@ export const register: Register = on => {
                 {Svg ? (() => { const c = headSvg(title, branch); return <Svg source={c.svg} alt={branch ? `${title}, branch ${branch}` : title} width={c.width} height={c.height} /> })() : <Text bold color={INK.value}>{branch ? `${title} // ${branch}` : title}</Text>}
               </Box>
             </Box>
-            {/* The open middle: sakura petals drift through it while Claude works. */}
+            {/* The open middle: beams of Japanese characters fire through it while Claude works. */}
             <Box flexGrow={1} flexShrink={1} width={0} minWidth={0} overflow="hidden">
-              {Svg && working ? (() => { const p = petalsSvg(); return <Svg source={p.svg} alt="sakura petals" width={p.width} height={p.height} isInteractive /> })() : null}
+              {Svg && working ? (() => { const p = beamsSvg(); return <Svg source={p.svg} alt="context beams" width={p.width} height={p.height} isInteractive /> })() : null}
             </Box>
             {/* The controls, grouped at the right: how the turn stands (the state bar: the versions, the level in use,
                 the skills' copy) and the level switch. */}

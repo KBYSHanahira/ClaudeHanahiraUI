@@ -273,7 +273,7 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
     (leadLoop ? `<g class="hop">${creature}</g>` : creature) +
     (leadLoop
       ? motionStyle(
-          `@keyframes hop{0%,40%,100%{transform:translateY(0)}20%{transform:translateY(-2px)}}.hop{animation:hop ${MOTION.stepMs * 2}ms ${EASE.out} infinite}` +
+          `@keyframes hop{0%,40%,100%{transform:translateY(0)}20%{transform:translateY(-2px)}}.hop{animation:hop ${MOTION.castMs + 140}ms ${EASE.out} infinite}` +
             `@keyframes glow{50%{fill-opacity:.32}}.glow{animation:glow ${MOTION.haloMs}ms ${EASE.inOut} infinite}`,
         )
       : '')
