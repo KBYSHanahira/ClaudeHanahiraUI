@@ -48,12 +48,12 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 ## Windows hosts
 
 - OpenSSH Server on Windows works like any SSH host; set PowerShell as its default shell so commands behave predictably.
-- PowerShell remoting (`Invoke-Command`, `Enter-PSSession`, `$using:`, the second hop): `references/powershell.md` in `hanahira-claude-ui-windows`.
+- PowerShell remoting (`Invoke-Command`, `Enter-PSSession`, `$using:`, the second hop): `../hanahira-claude-ui-windows/references/powershell.md`.
 - Quoting differs: `cmd.exe` and PowerShell do not treat single quotes or `$` like bash; test a harmless command first.
 
 ## Working with tools and other skills
 
 - Pair up: `hanahira-claude-ui-security` for keys, `sshd_config` and the firewall; `hanahira-claude-ui-devops` for deploys; `hanahira-claude-ui-windows` for Windows administration; `hanahira-claude-ui-network` when the host or a tunnelled port cannot be reached; `hanahira-claude-ui-automation` for a job left to run on a schedule; `hanahira-claude-ui-claude-remote` for running Claude Code itself on the host.
-- Helpers follow `references/agents.md` in the core and are never handed a change on a live host; they may read logs and state.
+- Helpers follow the core's `../hanahira-claude-ui/references/agents.md` and are never handed a change on a live host; they may read logs and state.
 
 SSH config, quoting, sudo, tmux and recovery: `references/ssh-and-sessions.md`. rsync, transfers, Ansible, pssh and Windows copies: `references/files-and-fleets.md`.

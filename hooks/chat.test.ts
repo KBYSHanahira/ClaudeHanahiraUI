@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { base, fmtReset, liveSpeed, steadySpeed, fmtClock, fmtCost, fmtElapsed, fmtTokens, fmtSpeed, tokensPerSec, MOTION, reelText } from './chat'
+import { base, fmtReset, liveSpeed, steadySpeed, fmtClock, fmtCost, fmtElapsed, fmtTokens, fmtSpeed, tokensPerSec, MOTION, oneShot } from './chat'
+import { cellSvg, markSvg, petalsSvg, seamSvg, segmentSvg, skillChipSvg, statusBarSvgs, SEAM } from './hud'
+import { agentChipParts } from './agents'
 
+/** Rounded to cents: the engine's test kit has no toBeCloseTo. */
+const HUE_OK = '#7fae8c'
 /** Rounded to cents: the engine's test kit has no toBeCloseTo. */
 const cents = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100)
 
@@ -191,20 +195,87 @@ describe('motion', () => {
     return out.replace(/ class="[^"]*"/g, '')
   }
 
-  test('a reel: the shared front stays, the strip rests on the new value and plays up from the old', () => {
-    const attrs = 'font-size="14" font-weight="700"'
-    expect(reelText(10, 20, 14, attrs, '≈$18.37')).toBe('<text x="10" y="20" font-size="14" font-weight="700">≈$18.37</text>')
-    expect(reelText(10, 20, 14, attrs, '≈$18.37', '≈$18.37')).toBe(reelText(10, 20, 14, attrs, '≈$18.37'))
-    const r = reelText(10, 20, 14, attrs, '≈$18.37', '≈$18.01')
-    expect(r).toContain('<text x="10" y="20" font-size="14" font-weight="700">≈$18.</text>')
-    // Old over new, a line apart; at rest the strip stands a line up, on the new value.
-    expect(r).toContain(`<g class="reel" transform="translate(0 ${-(14 * 1.2).toFixed(1)})">`)
-    expect(r).toMatch(/class="reel-out"><tspan fill-opacity="0">≈\$18\.<\/tspan>01<\/text>/)
-    expect(r).toMatch(/y="36\.8" font-size="14" font-weight="700"><tspan fill-opacity="0">≈\$18\.<\/tspan>37<\/text>/)
-    expect(r).toContain(`.reel{animation:reel ${MOTION.rollMs}ms -0ms both}`)
-    expect(r).toContain('clip-path="url(#reel-cut)"')
-    // A figure that shares no front rolls whole.
-    expect(reelText(10, 20, 14, attrs, '10%', '9%')).not.toMatch(/fill-opacity="0">/)
+  test('a one-shot plays from its age, and only while it plays', () => {
+    expect(oneShot(0, 400)).toBe('-0ms')
+    expect(oneShot(120.4, 400)).toBe('-120ms')
+    for (const age of [400, 9000, -1, Infinity, -Infinity, NaN, null, undefined]) expect(oneShot(age, 400)).toBe(null)
   })
 
+  // Where every motion rests is the still picture: what reduced motion, or a surface that plays
+  // none, shows. A motion that ends anywhere else would leave the band looking wrong.
+  test('every motion rests on the still picture', () => {
+    const end = (as: 'done' | 'error' | 'stopped') => ({ age: 100, as })
+    expect(still(markSvg('walk').svg)).toBe(still(markSvg().svg))
+    for (const as of ['done', 'error', 'stopped'] as const) expect(still(markSvg('rest', end(as)).svg)).toBe(still(markSvg().svg))
+    expect(still(segmentSvg('Full', { lit: true, pos: 'mid', picked: 50 }).svg)).toBe(still(segmentSvg('Full', { lit: true, pos: 'mid' }).svg))
+    const a = { id: 'a1', name: 'scout', type: 'general-purpose', model: 'claude-haiku-5-5', effort: 'low', background: true, status: 'done' as const, startedAt: 0, endedAt: 5, tools: 1, input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }
+    const card = agentChipParts(a, { entered: 10, finished: 10 })
+    const rest = agentChipParts(a)
+    expect(still(card.body.svg)).toBe(still(rest.body.svg))
+    expect(still(card.mark.svg)).toBe(still(rest.mark.svg))
+    // The state dot: its ping and burst rings are unseen at rest (opacity 0); the rest is the still cell.
+    const unseen = (svg: string) => svg.replace(/<circle[^>]*opacity="0"[^>]*\/>/g, '')
+    const cell = (motion: boolean, e: ReturnType<typeof end> | null) => statusBarSvgs('Success', HUE_OK, 'v', 'V9', 'SSH', motion, '', e)[0]!.svg
+    for (const e of [null, end('done'), end('error'), end('stopped')]) expect(unseen(still(cell(false, e)))).toBe(still(cell(false, null)))
+    expect(unseen(still(cell(true, null)))).toBe(still(cell(false, null)))
+  })
+
+  test('a one-shot is left out once it has played, and before a load has drawn anything', () => {
+    const late = { age: MOTION.endMs, as: 'done' as const }
+    expect(markSvg('rest', late).svg).toBe(markSvg().svg)
+    expect(markSvg('rest', { age: -Infinity, as: 'done' }).svg).toBe(markSvg().svg)
+    expect(statusBarSvgs('Success', HUE_OK, 'v', 'V9', 'SSH', false, '', late)[0]!.svg).toBe(statusBarSvgs('Success', HUE_OK, 'v', 'V9', 'SSH')[0]!.svg)
+    expect(segmentSvg('Full', { lit: true, pos: 'mid', picked: MOTION.pickMs }).svg).toBe(segmentSvg('Full', { lit: true, pos: 'mid' }).svg)
+    // Only the lit segment plays its pick.
+    expect(segmentSvg('Lite', { pos: 'mid', picked: 10 }).svg).not.toContain('@keyframes')
+    // While Claude works the loops play, never an end's one-shot beside them.
+    const working = markSvg('walk', { age: 10, as: 'done' }).svg
+    expect(working).toContain('class="leg-a"')
+    expect(working).not.toContain('cheer')
+  })
+
+  test('the loops are one picture on every redraw, and their rest shows nothing that moves', () => {
+    // A loop's picture must not change while it plays, or the surface starts it over.
+    expect(petalsSvg().svg).toBe(petalsSvg().svg)
+    expect(seamSvg({ working: true }).svg).toBe(seamSvg({ working: true }).svg)
+    for (const mood of ['walk', 'think', 'sleep'] as const) expect(markSvg(mood).svg).toBe(markSvg(mood).svg)
+    // Petals are out of sight at rest (opacity 0): only their motion shows them.
+    const petals = petalsSvg().svg
+    expect(petals.match(/<path /g)!.length).toBeGreaterThan(10)
+    expect(petals.match(/<path [^>]*opacity="0"\/>/g)!.length).toBe(petals.match(/<path /g)!.length)
+    expect(petals).toContain('preserveAspectRatio="xMinYMid slice"')
+    // The seam's light rests left of the picture: nothing shows when it does not run.
+    const seam = seamSvg({ working: true }).svg
+    expect(seam).toContain(`x="${-SEAM.light}"`)
+    expect(seam).toContain(`width="${SEAM.light}"`)
+    expect(seamSvg().svg).not.toContain('<rect')
+    // Thinking only moves the eyes: still, it is the bot at rest.
+    expect(still(markSvg('think').svg)).toBe(still(markSvg().svg))
+    // Asleep: eyes shut, the z unseen at rest.
+    const sleep = markSvg('sleep').svg
+    expect(sleep).toContain('class="zee"')
+    expect(sleep).toMatch(/class="zee"[^>]*opacity="0"/)
+    for (const svg of [petals, seam, sleep, markSvg('think').svg]) expect(svg).toContain('prefers-reduced-motion: reduce')
+  })
+
+  test('a meter alert, a skill chip and the end of a turn on the seam each play once', () => {
+    const gauge = (alert: number | null) => cellSvg('Context', '84%', { percent: 84, color: '#c8a25a', bars: true, alert }).svg
+    expect(gauge(100)).toContain('class="alert"')
+    expect(gauge(MOTION.alertMs)).toBe(gauge(null))
+    expect(still(gauge(100)).replace(/<rect [^>]*opacity="0"\/>/, '')).toBe(still(gauge(null)))
+    // A cell with no meter has no alert to pulse.
+    expect(cellSvg('Cost', '$1', { alert: 10 }).svg).not.toContain('alert')
+    expect(skillChipSvg('data', 50).svg).toContain('class="chip"')
+    expect(still(skillChipSvg('data', 50).svg)).toBe(still(skillChipSvg('data').svg))
+    expect(skillChipSvg('data', MOTION.chipMs).svg).toBe(skillChipSvg('data').svg)
+    expect(seamSvg({ end: { age: 200, color: '#7fae8c' } }).svg).toContain(' -200ms both')
+    expect(seamSvg({ end: { age: MOTION.endSweepMs, color: '#7fae8c' } }).svg).toBe(seamSvg().svg)
+  })
+
+  test('each one-shot plays from its age, so a redraw mid-motion goes on from where it is', () => {
+    expect(markSvg('rest', { age: 300, as: 'done' }).svg).toContain(`cheer ${MOTION.endMs}ms`)
+    expect(markSvg('rest', { age: 300, as: 'done' }).svg).toContain(' -300ms both')
+    expect(statusBarSvgs('Error', HUE_OK, 'v', 'V9', 'SSH', false, '', { age: 40, as: 'error' })[0]!.svg).toContain('class="shake"')
+    expect(segmentSvg('Ultra', { lit: true, pos: 'last', picked: 90 }).svg).toContain(' -90ms both')
+  })
 })

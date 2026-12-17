@@ -82,3 +82,21 @@ test('every script still resolves its imports', async () => {
     expect([name, out.success, out.logs.map(l => String(l.message ?? l))]).toEqual([name, true, []])
   }
 })
+
+// A path a skill names is opened by the model from that skill's base directory: `references/x.md`
+// is its own, `../<sibling>/references/x.md` another skill's. One that does not resolve costs a
+// failed read mid-task, so every path in every skill file must be there.
+test('every references/*.md path a skill names resolves from its own folder', () => {
+  const root = new URL('../skills/', import.meta.url)
+  const missing: string[] = []
+  for (const { name: dir } of readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory())) {
+    const refs = readdirSync(new URL(`${dir}/`, root), { recursive: true }).map(String).filter(f => f.endsWith('.md'))
+    for (const f of refs) {
+      const text = readFileSync(new URL(`${dir}/${f}`, root)).toString()
+      for (const m of text.matchAll(/`((?:\.\.\/[\w-]+\/)?references\/[\w.-]+\.md)`/g)) {
+        try { readFileSync(new URL(`${dir}/${m[1]}`, root)) } catch { missing.push(`${dir}/${f} → ${m[1]}`) }
+      }
+    }
+  }
+  expect(missing).toEqual([])
+})

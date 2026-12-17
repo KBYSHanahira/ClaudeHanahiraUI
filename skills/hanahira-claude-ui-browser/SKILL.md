@@ -24,7 +24,7 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 - **Go straight to the URL** when it is known, instead of clicking through menus; one navigation beats five clicks.
 - **`form_input` over typing** into fields one keystroke at a time; check each value after filling.
 - **Check the result, not the click.** After an action, read the page again: the toast, the new row, the URL, the error. A click that returned is not a change that happened (core rule 5).
-- **Stop after the same action fails twice the same way** (core rule 4): say what was tried and what the page did, and ask. The same click a third time is not a new approach.
+- **Stop after the same action fails twice the same way** (core rule 4): say what was tried and what the page did, and ask only what the user alone can settle (a login, an approval, a choice); otherwise change approach. The same click a third time is not a new approach.
 
 ## Checking a web app I built
 
@@ -43,6 +43,6 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 ## Working with tools and other skills
 
 - Pair up: `hanahira-claude-ui-design` for what the layout should be, `hanahira-claude-ui-frontend` for fixing what the check found in the app's code, `hanahira-claude-ui-debug-test` when the cause is not plain, `hanahira-claude-ui-perf` for a performance trace or Lighthouse run, `hanahira-claude-ui-api` for a failing request seen in the network panel, `hanahira-claude-ui-security` before anything that touches sign-in or credentials, `hanahira-claude-ui-claude-remote` when the session and the browser are on different machines.
-- Helpers do not share my browser session, so driving the browser stays with me; scouts, side-by-side pieces and the fresh reviewer for any code change still follow `references/agents.md` in the core.
+- Helpers do not share my browser session, so driving the browser stays with me; scouts, side-by-side pieces and the fresh reviewer for any code change still follow the core's `../hanahira-claude-ui/references/agents.md`.
 
 Testing a site end to end, forms, waits and flaky pages, and reaching a dev server from the person's browser: `references/web-checks.md`. Open it only when the lines above do not settle the question.

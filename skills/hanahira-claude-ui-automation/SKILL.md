@@ -10,7 +10,7 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## The one discipline
 
-**A job that runs without anyone watching must be safe to run twice, must say when it fails, and must have a dry-run mode.** Run it once by hand in the real environment before scheduling it. A job that deletes or sends is an outward step under the core's rule 2 unless the user named it.
+**A job that runs without anyone watching must be safe to run twice, must say when it fails, and must have a dry-run mode.** Run it once by hand in the real environment, with `--dry-run` first, before scheduling it. A job that deletes or sends is an outward step under the core's rule 2 unless the user named it.
 
 ## What saves the most time
 
@@ -54,6 +54,6 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 - Pair up when part of the job lies in another field: `hanahira-claude-ui-remote` for running on servers, `hanahira-claude-ui-windows` for Task Scheduler and PowerShell, `hanahira-claude-ui-data` for database backups, `hanahira-claude-ui-devops` for jobs scheduled in CI, `hanahira-claude-ui-backend` for jobs run from a queue inside a service, `hanahira-claude-ui-security` for a credential the job holds (a root-only file or the environment, never the command line or the log), `hanahira-claude-ui-debug-test` for a job that fails only when unattended, `hanahira-claude-ui-claude-remote` for a job that runs `claude -p`.
 - A recurring task for Claude itself (a check every morning, a re-run on a timer) is first the session's own scheduling skill (`schedule` or `loop` where the session lists one); a cron job that starts `claude -p` only when it must run on that machine, by `hanahira-claude-ui-claude-remote`.
-- Helpers checking separate jobs or hosts follow `references/agents.md` in the core.
+- Helpers checking separate jobs or hosts follow the core's `../hanahira-claude-ui/references/agents.md`.
 
 Script skeletons and pitfalls in bash and Python: `references/scripts.md`. Cron, systemd and Task Scheduler examples, monitoring, log rotation and backup jobs: `references/scheduling-and-ops.md`.

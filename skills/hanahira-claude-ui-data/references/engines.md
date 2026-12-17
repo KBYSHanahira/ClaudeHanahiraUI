@@ -26,7 +26,7 @@ Row counts from statistics are estimates; `COUNT(*)` is exact and can be slow on
 | SQL Server | `SET SHOWPLAN_XML ON` | `SET STATISTICS XML ON` then run (add `SET STATISTICS IO, TIME ON` for I/O and timing) |
 | MongoDB | `db.c.find(...).explain()` | `.explain('executionStats')` |
 
-"Actual" executes the statement. For a write, wrap it in a transaction and roll back (`BEGIN; EXPLAIN ANALYZE UPDATE ...; ROLLBACK;`) — and that is still a write needing a yes. That works in PostgreSQL; check the MySQL manual for which statements its `EXPLAIN ANALYZE` accepts. A rollback does not undo sequence values, trigger side effects or writes to non-transactional (MyISAM) tables.
+"Actual" executes the statement. For a write, wrap it in a transaction and roll back (`BEGIN; EXPLAIN ANALYZE UPDATE ...; ROLLBACK;`) — and that is still a write: asked first unless the user named it (core rule 2). That works in PostgreSQL; check the MySQL manual for which statements its `EXPLAIN ANALYZE` accepts. A rollback does not undo sequence values, trigger side effects or writes to non-transactional (MyISAM) tables.
 
 Reading them: PostgreSQL — compare `rows=` estimated with actual; `Seq Scan` on a big table and a large gap between the two are the usual findings. MySQL — `type: ALL` is a full scan; `Using filesort` and `Using temporary` are sorts and temp tables. MongoDB — `COLLSCAN` is a full scan; compare `totalDocsExamined` with `nReturned`.
 
@@ -79,7 +79,7 @@ Cancelling or killing a session is a state change: ask first unless the user nam
 | SQL Server | `BACKUP DATABASE db TO DISK='...' WITH COPY_ONLY, CHECKSUM;` | `RESTORE DATABASE newdb FROM DISK='...' WITH MOVE ...;` · check first with `RESTORE VERIFYONLY` |
 | MongoDB | `mongodump --uri=... --db=db --out=dir` · for a consistent point in time on a replica set, a full dump with `--oplog` (it cannot be combined with `--db` or `--collection`) | `mongorestore --nsFrom='db.*' --nsTo='newdb.*' dir` |
 
-Give credentials through the client's own mechanism (`~/.pgpass`, `~/.my.cnf` or `--defaults-extra-file` with mode 600; not `MYSQL_PWD`), never on the command line, where they show in the process list and the shell history. A logical dump of a large database is slow to restore; where recovery time matters, physical backups and point-in-time recovery are the right tool, and the user's existing backup system is the first thing to ask about.
+Give credentials through the client's own mechanism (`~/.pgpass`, `~/.my.cnf` or `--defaults-extra-file` with mode 600; not `MYSQL_PWD`), never on the command line, where they show in the process list and the shell history. A logical dump of a large database is slow to restore; where recovery time matters, physical backups and point-in-time recovery are the right tool, and the user's existing backup system is the first thing to look for (crontab, systemd timers, backup tool configs, the provider's snapshot settings); ask only if nothing is found.
 
 Check a backup at once: the file exists and has a plausible size; for a PostgreSQL custom dump `pg_restore -l db.dump | head`; for SQL `tail -n 3 db.sql` shows the completion comment. The real test is a restore into a scratch database and a row-count comparison.
 

@@ -4,7 +4,7 @@ A look-up for a health check of an entire repository, or the folder or package t
 
 ## 1. Build the map first
 
-- Start from the project's own description and wiring: README, build and deploy files, the dependency manifest, every way in (servers, routes, workers, CLIs, scheduled jobs) and the test suite. On a large repository a read-only scout draws this map (rule 6).
+- Start from the project's own description and wiring: README, build and deploy files, the dependency manifest, every way in (servers, routes, workers, CLIs, scheduled jobs) and the test suite. Unless I already read this codebase in this chat, a read-only scout draws this map first, at low effort (rule 6).
 - Decide what traffic it must survive, from those same files: a tool one operator runs, or a service many people and workers hit at the same time. State that assumption in the report.
 - Follow the important flows from input to storage to output and read them completely, giving most time to outside input, payments, login and permissions, writes to stored data, background work and shared state.
 - Depth goes where failure is expensive; breadth is not the goal. Whatever stayed unread is listed in the report.

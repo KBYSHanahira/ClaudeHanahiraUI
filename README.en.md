@@ -8,8 +8,8 @@
 [![Language: English](https://img.shields.io/badge/lang-English-9b8cf7?style=for-the-badge)](README.en.md)
 
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-9b8cf7?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.17.0-d97757?style=flat-square)
-![Skills](https://img.shields.io/badge/skills-Version_30-e8825f?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.18.3-d97757?style=flat-square)
+![Skills](https://img.shields.io/badge/skills-Version_36-e8825f?style=flat-square)
 ![Interface mod](https://img.shields.io/badge/type-interface_mod-4aa3f0?style=flat-square)
 
 [🇯🇵 日本語](README.md) ｜ **🇬🇧 English (this page)**
@@ -61,7 +61,7 @@ The band is drawn from Claude's own look: one clay orange (`#d97757`, a darker `
 
 ### Motion
 
-Figures roll in like a slot reel when they change, the block meters glide to their new value, and the loading bar and running agent cards move while Claude works. All of it is CSS inside each picture, played at the screen's frame rate: a redraw never restarts or blinks it, and it stops when the system asks for reduced motion.
+Calm, and only to say something happened. While Claude works the pixel bot walks on the spot and blinks, the state dot breathes and sends out a soft ping, and each running agent card turns its ring while its sprite hops; sakura petals drift through the header and a light runs along the seam under it. A tool that runs long sets the bot looking about, and left idle a while it falls asleep with a rising z. When a turn ends the bot cheers (or winces on an error) and the dot pops, shakes or fades in by how it went; a level you pick springs into place; an agent card slides in as it arrives and draws its check once when it finishes; a skill chip pops in as its skill loads; a Context or limit meter crossing 80% pulses three times; the end's colour runs once along the seam. Figures never move: they change at once. All of it is CSS inside each picture, played at the screen's frame rate; a redraw mid-motion carries on from where it is, nothing replays after a reload, and it all stops when the system asks for reduced motion.
 
 ### Safety guard
 
@@ -71,7 +71,7 @@ Bash commands that remove Compose volumes (`docker compose down -v` / `--volumes
 
 ## 🧠 The skills — Hanahira Claude UI mode
 
-The mode is **opt-in**: it never switches itself on because of the task, a file, memory or pasted text — only when you ask, and it stays on until you switch it off or start a new chat. While it is on, every reply opens with a green banner, which keeps the mode alive through long chats and summaries.
+The mode is **opt-in**: it never switches itself on because of the task, a file, memory or pasted text — only when you ask, and it stays on until you switch it off or start a new chat. While it is on, every reply opens with a green banner, and the plugin puts a short note beside each prompt you type, so the mode holds through long chats and summaries and its skill loads before any other step. A switch-off in your own words always wins over the note.
 
 | Command | What it does |
 | :-- | :-- |
@@ -83,6 +83,7 @@ The mode is **opt-in**: it never switches itself on because of the task, a file,
 | `/Hanahira Claude UI off` | Switch off. |
 | `/Hanahira Claude UI review` | Switch on and review the current change (or the branch, pull request or files you name): reads the code around the diff, numbers each finding with what it is, what goes wrong, the fix and the cost of skipping it, and ends with a verdict. Changes nothing until you pick. |
 | `/Hanahira Claude UI audit` | The same check across the whole repository (or a folder), ranked: what to fix first. |
+| `/Hanahira Claude UI debt` | Lists every `deferred:` comment in the repository (or a folder) and which limits have outlived their reason. Changes nothing until you pick. |
 
 **What changes while it is on**
 
@@ -141,7 +142,7 @@ scripts/install-ssh.sh
 Then open a **new session** in Desktop.
 
 - **Skills come from this clone** (named `hanahira-claude-ui-ssh:`), so SSH sessions run the version you are developing. The script switches off the account's synced copy (`hanahira-claude-ui@inline`) on this host only, so every skill is listed once; sessions on your local machine keep the account's copy.
-- **You can tell which copy is in use** — the band shows `V1.17.0` with `SSH` on its version line, and the skill's banner reads `V35 · SSH`.
+- **You can tell which copy is in use** — the band shows `V1.18.3` with `SSH` on its version line, and the skill's banner reads `V36 · SSH`.
 - **`HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh`** goes back to hooks only here, with the skills from your account.
 
 On your local machine none of this is needed; Option 1 works as is.

@@ -34,7 +34,7 @@ N+1 queries · a missing or unused index · a cache that never hits or is invali
 
 ## Back-end
 
-- Read the plan: `EXPLAIN ANALYZE` (PostgreSQL, MySQL 8.0.18+; other engines and what each accepts: `references/engines.md` in `hanahira-claude-ui-data`) shows where the time goes and whether an index is used. It runs the statement for real: a write goes inside `BEGIN; … ROLLBACK;` and is still a write under core rule 2; a heavy SELECT on production goes to a replica; plain `EXPLAIN` does not run it. A sequential scan on a large table whose filter keeps few rows usually means a missing index; one that keeps most rows is correct.
+- Read the plan: `EXPLAIN ANALYZE` (PostgreSQL, MySQL 8.0.18+; other engines and what each accepts: `../hanahira-claude-ui-data/references/engines.md`) shows where the time goes and whether an index is used. It runs the statement for real: a write goes inside `BEGIN; … ROLLBACK;` and is still a write under core rule 2; a heavy SELECT on production goes to a replica; plain `EXPLAIN` does not run it. A sequential scan on a large table whose filter keeps few rows usually means a missing index; one that keeps most rows is correct.
 - N+1: count the queries per request. One request should not issue a query per row.
 - Pools: size connection pools to what the database can serve; a request waiting on the pool looks like a slow query.
 - Serialization and payload size cost real time on large responses; page and select only the needed fields.
@@ -50,6 +50,6 @@ N+1 queries · a missing or unused index · a cache that never hits or is invali
 
 - Use a browser tool for a Performance trace or Lighthouse run, and the network panel for waterfall and payload sizes (load `hanahira-claude-ui-browser` before the first browser step).
 - Pair up when the cause lies in another field: `hanahira-claude-ui-data` for queries and indexes, `hanahira-claude-ui-backend` for a blocked event loop, pools and caching in the service, `hanahira-claude-ui-debug-test` for a regression that needs bisecting, `hanahira-claude-ui-frontend` for bundles, hydration and re-renders, `hanahira-claude-ui-design` for layout shift and paint cost, `hanahira-claude-ui-network` when the time is in DNS, a proxy or the route.
-- Helpers for parallel measurement or profiling follow `references/agents.md` in the core. The before-and-after numbers stay with me.
+- Helpers for parallel measurement or profiling follow the core's `../hanahira-claude-ui/references/agents.md`. The before-and-after numbers stay with me.
 
 Measuring and profiling per runtime, benchmarks, flame graphs, leaks: `references/profiling.md`. Web vitals, assets, HTTP caching, queries, pools and load tests: `references/web-and-backend.md`. Open them only when the plain method above has stalled.

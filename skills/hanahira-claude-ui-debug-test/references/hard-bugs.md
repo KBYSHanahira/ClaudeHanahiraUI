@@ -35,7 +35,7 @@ Use the tools the platform offers: a race detector (`go test -race`, ThreadSanit
 
 ## Memory
 
-- **A leak** grows steadily under steady work: the snapshot-and-compare method is in `references/profiling.md` of `hanahira-claude-ui-perf`.
+- **A leak** grows steadily under steady work: the snapshot-and-compare method is in `../hanahira-claude-ui-perf/references/profiling.md`.
 - **A spike** comes from one large operation: a whole file or result set loaded at once. Stream it or page it.
 - A process killed by the operating system for memory leaves its trace in the system log, not the application's.
 
@@ -47,7 +47,7 @@ Slowness is `hanahira-claude-ui-perf`'s job: a number before, a number after, th
 
 The difference between the environments is the bug. List the differences and test each: data volume and shape; real users' inputs; configuration and environment variables; versions of the runtime, dependencies and operating system; several instances behind a load balancer; proxies, CDNs and caches in front; network latency and time-outs; permissions; the clock and the time zone.
 
-Investigate with read-only evidence first: logs, metrics, traces, error reports. Adding diagnostics to production is a deploy, so it is asked first (core rule 2). Never debug by experimenting on live data.
+Investigate with read-only evidence first: logs, metrics, traces, error reports. Adding diagnostics to production is a deploy, so it is asked first unless the user named it (core rule 2). Never debug by experimenting on live data.
 
 ## When the code is not the code
 

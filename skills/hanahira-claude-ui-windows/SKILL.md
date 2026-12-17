@@ -55,6 +55,6 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## Working with tools and other skills
 
-- Pair up: `hanahira-claude-ui-remote` for reaching the machine, `hanahira-claude-ui-security` for firewall policy and accounts, `hanahira-claude-ui-automation` for writing a scheduled job, `hanahira-claude-ui-network` for a port or name that fails, `hanahira-claude-ui-devops` for CI on Windows runners. Helpers follow `references/agents.md` in the core; outward steps (registry, service, firewall, account changes on a live machine) stay with me.
+- Pair up: `hanahira-claude-ui-remote` for reaching the machine, `hanahira-claude-ui-security` for firewall policy and accounts, `hanahira-claude-ui-automation` for writing a scheduled job, `hanahira-claude-ui-network` for a port or name that fails, `hanahira-claude-ui-devops` for CI on Windows runners. Helpers follow the core's `../hanahira-claude-ui/references/agents.md`; outward steps (registry, service, firewall, account changes on a live machine) stay with me.
 
 PowerShell scripts, quoting, remoting and encoding: `references/powershell.md`. Services, tasks, event logs, IIS, registry, updates, features and disks: `references/admin.md`. Open them only when the lines above are not enough.

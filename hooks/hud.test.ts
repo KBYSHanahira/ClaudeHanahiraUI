@@ -155,9 +155,14 @@ describe('markSvg', () => {
     followsLight(rest.svg)
   })
 
-  test('while Claude works the bot blinks; nothing else moves', () => {
-    const spin = markSvg(true)
+  test('while Claude works the bot walks on the spot and blinks', () => {
+    const spin = markSvg('walk')
     expect(spin.svg).toContain('@keyframes blink')
+    expect(spin.svg).toContain('class="leg-a"')
+    expect(spin.svg).toContain('class="leg-b"')
+    expect(spin.svg).toContain('<g class="bob">')
+    // Stepping is pixel motion: whole steps, never a slide between them.
+    expect(spin.svg).toContain('steps(1,end)')
     expect(spin.svg).not.toContain('@keyframes flinch')
     expect(spin.svg).toContain('prefers-reduced-motion: reduce')
     expect(spin.width).toBe(markSvg().width)

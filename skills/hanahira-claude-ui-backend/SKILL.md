@@ -63,6 +63,6 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 - Pair up: `hanahira-claude-ui-api` for the contract, status codes and calls to third parties; `hanahira-claude-ui-data` for queries, transactions and migrations; `hanahira-claude-ui-security` for auth, sessions and secrets; `hanahira-claude-ui-perf` for a slow endpoint or a memory leak; `hanahira-claude-ui-debug-test` for a bug with no plain cause or a flaky test; `hanahira-claude-ui-devops` for the container, the deploy and its logs; `hanahira-claude-ui-automation` for a job run by cron or a timer rather than a queue; `hanahira-claude-ui-frontend` for the client that calls it; `hanahira-claude-ui-ai` when the service calls a model.
 - Use the session's tools on the real system: the database connector for the row, a log connector for the failing request, `curl` for the endpoint.
-- Helpers follow `references/agents.md` in the core. A write to a real database, a restart of a live service and a message sent as a real bot are never a helper's.
+- Helpers follow the core's `../hanahira-claude-ui/references/agents.md`. A write to a real database, a restart of a live service and a message sent as a real bot are never a helper's.
 
 Queues, outbox, locks, cache patterns, shutdown and bot gateways in detail: `references/services.md`. Traps in Node, Python, Go and the JVM: `references/runtimes.md`. Open one only when about to rely on a detail I am not sure of.

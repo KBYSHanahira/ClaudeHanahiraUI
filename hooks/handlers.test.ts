@@ -270,6 +270,117 @@ describe('handlers against kept state', () => {
     done()
   })
 
+  test('while ON, each typed prompt carries the turn note; never while OFF, nor on a command or a notification', async () => {
+    state.clear()
+    const make = () => engine({ ...live(), session: { ...live().session, messages: async () => [] }, store: { get: async () => undefined, set: async () => undefined } })
+    const ctx = async (text: string, extra: Record<string, unknown> = {}) => {
+      let seen: { context?: string[] } = {}
+      await one('prompt.submit')(make(), { text, ...extra }, async (e: { context?: string[] }) => ((seen = e), 'ok'))
+      return seen.context
+    }
+    expect(await ctx('fix the bug')).toBeUndefined()
+    // Switched on in words: the skill has not loaded, so this very prompt is told to load it first.
+    expect((await ctx('Hanahira Claude UI lite, fix the bug'))?.[0]).toContain('ON at the lite level')
+    expect((await ctx('and the logout'))?.[0]).toContain('first tool call')
+    // The mode's own command loads its skill itself; another command is not a prompt for the model.
+    expect(await ctx('/hanahira-claude-ui ultra')).toBeUndefined()
+    expect(await ctx('/model')).toBeUndefined()
+    expect((await ctx('next one'))?.[0]).toContain('ON at the ultra level')
+    // Not typed by the person: nothing is said.
+    expect(await ctx('a peer note', { isMeta: true })).toBeUndefined()
+    expect(await ctx('Hanahira Claude UI off')).toBeUndefined()
+    expect(await ctx('fix the bug')).toBeUndefined()
+    done()
+  })
+
+  test('the band plays each one-shot once: a level picked springs its pill, the end of a turn makes the bot and the dot react', async () => {
+    state.clear()
+    const g = globalThis as { h?: unknown; Fragment?: unknown }
+    const keep = { h: g.h, Fragment: g.Fragment }
+    type Node = { type: unknown; props: Record<string, unknown> | null; children: unknown[] }
+    g.h = (type: unknown, props: Record<string, unknown> | null, ...children: unknown[]): Node => ({ type, props, children })
+    g.Fragment = 'Fragment'
+    const pictures = (n: unknown, out: Record<string, unknown>[] = []): Record<string, unknown>[] => {
+      if (Array.isArray(n)) n.forEach(c => pictures(c, out))
+      else if (n && typeof n === 'object' && 'type' in n) {
+        const node = n as Node
+        if (node.type === 'Svg' && node.props) out.push(node.props)
+        pictures(node.children, out)
+      }
+      return out
+    }
+    const draw = async (isWorking = false) => {
+      const $ = engine({ ...live(), store: { get: async () => undefined, set: async () => undefined }, ui: { log() {}, resolve: () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg' }) } })
+      const tree = await one('ui.render:{"component":"AbovePrompt"}')($, { props: { isWorking, hasSurvey: false }, surface: 'desktop' }, async () => null)
+      return pictures(tree)
+    }
+    const svgOf = (ps: Record<string, unknown>[], alt: string) => String(ps.find(p => String(p.alt).startsWith(alt))?.source ?? '')
+    try {
+      state.set('skill', { on: true, loaded: ['core'], level: 'full' })
+      // The first drawing times nothing: a load never replays a motion.
+      expect(svgOf(await draw(), 'Full, in use')).not.toContain('class="pick"')
+      state.set('skill', { on: true, loaded: ['core'], level: 'ultra' })
+      expect(svgOf(await draw(), 'Ultra, in use')).toContain('class="pick"')
+      // The clock moves on (500 ms a reading here): the pick has played and is not sent again.
+      expect(svgOf(await draw(), 'Ultra, in use')).not.toContain('class="pick"')
+      // While Claude works the bot walks, in a picture of its own that loops.
+      await one('turn.start')(live(), {}, async () => 't')
+      const working = await draw(true)
+      expect(svgOf(working, 'Hanahira Claude UI')).toContain('class="leg-a"')
+      expect(working.find(p => p.alt === 'Hanahira Claude UI')?.isInteractive).toBe(true)
+      // The turn ends well: the bot cheers and the dot pops, once, in plain pictures.
+      state.set('outcome', 'done')
+      const ended = await draw()
+      expect(svgOf(ended, 'Hanahira Claude UI')).toContain('class="cheer"')
+      expect(ended.find(p => p.alt === 'Hanahira Claude UI')?.isInteractive).toBeUndefined()
+      expect(svgOf(ended, 'Success')).toContain('class="pop"')
+      await draw()
+      const later = await draw()
+      expect(svgOf(later, 'Hanahira Claude UI')).not.toContain('cheer')
+      expect(svgOf(later, 'Success')).not.toContain('@keyframes')
+      // The next turn ends the same way: it is a new end, and the bot cheers again.
+      await one('turn.complete')(live(), { durationMs: 10, isAborted: false }, async () => 'ok')
+      expect(svgOf(await draw(), 'Hanahira Claude UI')).toContain('class="cheer"')
+
+      // A new turn: petals drift through the header and a light runs along the seam, both looping.
+      await one('turn.start')(live(), {}, async () => 't')
+      const busy = await draw(true)
+      expect(busy.find(p => p.alt === 'sakura petals')?.isInteractive).toBe(true)
+      expect(busy.find(p => p.alt === 'seam')?.isInteractive).toBe(true)
+      // A tool that runs long sets the bot thinking; once it returns, the bot walks again.
+      let thinking = ''
+      await one('tool.call')(live(), { tool: 'Bash', command: 'make test', tool_use_id: 't1' }, async () => {
+        for (let i = 0; i < 4; i++) await draw(true)
+        thinking = svgOf(await draw(true), 'Hanahira Claude UI')
+        return { result: null }
+      })
+      expect(thinking).toContain('class="look"')
+      expect(svgOf(await draw(true), 'Hanahira Claude UI')).toContain('class="leg-a"')
+      // A skill loading pops its chip in, once.
+      state.set('skill', { on: true, loaded: ['core', 'data'], level: 'ultra' })
+      expect(svgOf(await draw(true), 'skill data')).toContain('class="chip"')
+      expect(svgOf(await draw(true), 'skill data')).not.toContain('class="chip"')
+      // The context crossing 80% pulses its meter once.
+      state.set('usage', { usd: 1, percent: 50, tokens: 100_000, window: 200_000, limits: [] })
+      expect(svgOf(await draw(true), 'Context')).not.toContain('class="alert"')
+      state.set('usage', { usd: 1, percent: 85, tokens: 170_000, window: 200_000, limits: [] })
+      expect(svgOf(await draw(true), 'Context')).toContain('class="alert"')
+      for (let i = 0; i < 4; i++) await draw(true)
+      expect(svgOf(await draw(true), 'Context')).not.toContain('class="alert"')
+      // The turn ends; left idle a while, the bot falls asleep (a loop), and no petals drift.
+      await one('turn.complete')(live(), { durationMs: 10, isAborted: false }, async () => 'ok')
+      clock += 100_000
+      const idle = await draw()
+      expect(svgOf(idle, 'Hanahira Claude UI')).toContain('class="zee"')
+      expect(idle.find(p => p.alt === 'Hanahira Claude UI')?.isInteractive).toBe(true)
+      expect(idle.find(p => p.alt === 'sakura petals')).toBeUndefined()
+    } finally {
+      g.h = keep.h
+      g.Fragment = keep.Fragment
+      done()
+    }
+  })
+
   test('the level buttons: a press sets the level and says it as the person; Save makes new chats start there', async () => {
     state.clear()
     const store = new Map<string, unknown>()
@@ -306,8 +417,12 @@ describe('handlers against kept state', () => {
     let seen: { context?: string[] } = {}
     await one('prompt.submit')(make([]), { text: 'fix the login bug' }, async (e: { context?: string[] }) => ((seen = e), 'ok'))
     expect(seen.context?.[0]).toContain('ON at the ultra level')
+    expect(seen.context?.[0]).toContain('source="saved-default"')
+    // Every later prompt carries the turn note instead, so the mode holds for the whole chat.
     await one('prompt.submit')(make([]), { text: 'and the logout' }, async (e: { context?: string[] }) => ((seen = e), 'ok'))
-    expect(seen.context).toBeUndefined()
+    expect(seen.context).toHaveLength(1)
+    expect(seen.context?.[0]).toContain('source="turn"')
+    expect(seen.context?.[0]).toContain('ON at the ultra level')
     // A chat with rows already (a resume, a reload) is not switched by the default.
     state.set('skill', { on: false, loaded: [] })
     await one('session.start')(make([{ role: 'user', text: 'hi', toolUses: [] }]), {}, async () => 's')

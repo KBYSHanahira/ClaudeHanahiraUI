@@ -19,7 +19,7 @@ A look-up for measuring and profiling when the plain method needs sharper tools:
 
 ## Per runtime
 
-On a live service: serve pprof only on a localhost or admin port; a heap dump or snapshot pauses the process and holds secrets and personal data, so take it off-peak, ask first, and never commit or paste it; py-spy and perf need ptrace or root rights (`sudo`, `CAP_SYS_PTRACE`).
+On a live service: serve pprof only on a localhost or admin port; a heap dump or snapshot pauses the process and holds secrets and personal data, so take it off-peak, ask first when it was my idea (core rule 2), and never commit or paste it; py-spy and perf need ptrace or root rights (`sudo`, `CAP_SYS_PTRACE`).
 
 ### Node and Bun
 

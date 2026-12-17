@@ -36,12 +36,12 @@ let stripX = X0
 let stripY = 22
 agents.forEach(a => {
   const art = agentChipParts(a, {})
-  const w = art.body.width + art.mark.width
+  const w = art.lead.width + art.body.width + art.mark.width
   if (stripX > X0 && stripX + w > STRIP_MAX) {
     stripX = X0
     stripY += AGENT_CHIP.H + 8
   }
-  parts.push(nest(art.body, stripX, stripY), nest(art.mark, stripX + art.body.width, stripY))
+  parts.push(nest(art.lead, stripX, stripY), nest(art.body, stripX + art.lead.width, stripY), nest(art.mark, stripX + art.lead.width + art.body.width, stripY))
   stripX += w + 8
 })
 const top = stripY + AGENT_CHIP.H + 20

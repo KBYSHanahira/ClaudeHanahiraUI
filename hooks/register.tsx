@@ -20,7 +20,7 @@ import {
   tokensPerSec,
 } from './chat'
 export { clip }
-import { capSvg, cellSvg, headSvg, markSvg, saveSvg, segmentSvg, skillChipSvg, statusBarSvgs } from './hud'
+import { capSvg, cellSvg, headSvg, markSvg, type Mood, petalsSvg, saveSvg, seamSvg, segmentSvg, skillChipSvg, statusBarSvgs } from './hud'
 import type { IconName } from './icons'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from './version'
 
@@ -247,6 +247,8 @@ const END_TH = '(?![฀-๿])(?![^.!\\n]*\\?)'
 const SWITCH_ON = new RegExp(
   [
     `${NAME}[\\s:]+(?:v\\d+\\s+)?(?:on|lite|full|ultra)${WORD}${ASKED}`,
+    // The command alone, with no word after it, is `on` (the core skill's own rule).
+    `^\\s*\\/${NAME}\\s*$`,
     // A job as the command itself (the band's Review, Audit, Debt): it switches the mode on too.
     `^\\s*\\/${NAME}\\s+(?:review|audit|debt)${WORD}`,
     `${NOT}\\bturn\\s+on\\s+(?:the\\s+)?${NAME}\\b${WORD}`,
@@ -342,6 +344,7 @@ export const modeFrom = (rows: readonly ModeRow[], seed: Skill = { on: false, lo
 }
 /** The level the person's own words name for the mode ("Hanahira Claude UI lite"), the last one; null for none. */
 export const levelIn = (text: string): Level | null => {
+  if (new RegExp(`^\\s*\\/${NAME}\\s*$`, 'i').test(text)) return 'full'
   let last: string | null = null
   for (const m of text.matchAll(new RegExp(`${NAME}[\\s:]+(?:v\\d+\\s+)?(lite|full|ultra|on)${WORD}`, 'gi'))) last = m[1]!.toLowerCase()
   return last === null ? null : last === 'on' ? 'full' : (last as Level)
@@ -716,7 +719,21 @@ let pendingDefault: Level | null = null
 export const defaultNote = (level: Level): string =>
   `<hanahira-claude-ui-mode state="on" level="${level}" source="saved-default">\n` +
   `Hanahira Claude UI mode is ON at the ${level} level: the user saved it as the default for new chats with the Save button on the plugin's band. ` +
-  'Before replying, load the hanahira-claude-ui skill through the Skill tool (by the name the session lists; some installs prefix it) and follow it, opening every reply with its banner line.\n' +
+  'Load the hanahira-claude-ui skill through the Skill tool (by the name the session lists; some installs prefix it) as the first tool call of this turn, before any other tool and before replying, and follow it, opening every reply with its banner line.\n' +
+  '</hanahira-claude-ui-mode>'
+// Said beside each prompt the person types while the mode is ON. The skill loaded once sits far
+// back in a long chat and the model drifts from it (no banner, companions loaded midway, the mode
+// forgotten), and a model told only at a chat's start acts before it loads the skill. Short, as
+// it rides every prompt; worded so no switch reads in it (`modeSwitch`). It defers to the user's
+// own words: an `off` in a language the band does not read, or a skill the model loaded by
+// mistake, must not be held ON by the note itself.
+/** What the model reads beside each of the person's prompts while the mode is ON. */
+export const turnNote = (s: Skill): string =>
+  `<hanahira-claude-ui-mode state="on" level="${s.level ?? 'full'}" source="turn">\n` +
+  `The plugin records Hanahira Claude UI mode as ON at the ${s.level ?? 'full'} level. ` +
+  "The user's own words decide: if they switched it off since (in any language), it is off and this note is void. " +
+  'Otherwise it is still ON for this prompt: if the hanahira-claude-ui skill text is not in this conversation (never loaded, or dropped by a summary), load it through the Skill tool as the first tool call of this turn, before any other tool. ' +
+  'Load the companion skills for every field this task touches before its first step, not midway. Open the reply with the banner line and follow the skill.\n' +
   '</hanahira-claude-ui-mode>'
 /** A new chat (no rows yet) starts at the saved level, unless that is OFF. */
 const applyDefault = async ($: EngineInterface) => {
@@ -981,6 +998,40 @@ const agentBeat = ($: EngineInterface) => {
   })
 }
 
+// The band's one-shots are timed from the first render that shows what they show (a turn's end,
+// a level picked, a card come in or finished), by the plugin's clock: what a redraw mid-motion
+// needs to go on from where it is. The first render after a load times nothing, so a reload never
+// replays them. Kept for this process only.
+let bandDrawn = false
+let endKey = ''
+// Turns ended in this process: what tells two ends apart, even two alike in a row.
+let turnsEnded = 0
+let endSeen = -Infinity
+let levelShown: string | null = null
+let levelSeen = -Infinity
+const cardSeen = new Map<string, number>()
+// A meter's warning (`<key>:warn|danger`) and a skill's chip, first drawn: each plays once.
+const alertSeen = new Map<string, number>()
+const chipSeen = new Map<string, number>()
+/** The age of what `key` shows in `seen`, first drawn now unless already seen. */
+const firstAge = (seen: Map<string, number>, key: string, now: number) => {
+  if (!seen.has(key)) seen.set(key, bandDrawn ? now : -Infinity)
+  return now - seen.get(key)!
+}
+// The bot's mood: it thinks while one of the main loop's tools has run this long, and sleeps once
+// the session has sat idle this long (`idleSince`: when the last turn ended, or the band loaded).
+const THINK_AFTER_MS = 1500
+const SLEEP_AFTER_MS = 90_000
+// Each by its own call id: a tool left over from an aborted turn cannot close a new turn's.
+const toolsOpen = new Set<string>()
+let toolSince = 0
+let idleSince = 0
+/** The age of what `key` shows, first drawn now unless already seen. */
+const seenAge = (key: string, now: number) => {
+  if (!cardSeen.has(key)) cardSeen.set(key, bandDrawn ? now : -Infinity)
+  return now - cardSeen.get(key)!
+}
+
 export const register: Register = on => {
   // What the running turn's clock shows: set on each beat alone, so it moves once a second
   // whenever else the band redraws. Every other figure shows its value as it comes, on its own.
@@ -995,6 +1046,11 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     await quiet(() => locate($))
+    // The bot falls asleep after a while idle from here too, not only after a turn.
+    await quiet(async () => {
+      idleSince = await $.clock.now()
+      $.clock.after(SLEEP_AFTER_MS + 200, () => void update($, tick, n => (n ?? 0) + 1).catch(() => undefined))
+    })
     await quiet(() => reconcileMode($))
     await quiet(() => applyDefault($))
     // Cards still running from before a reload: the beat that settles them starts again.
@@ -1082,6 +1138,12 @@ export const register: Register = on => {
     }
     // The person's first prompt after a compaction whose hook was skipped: the note goes in now.
     if (typed && !cmd && s === null) await noteAfterSummary($)
+    // Every other prompt of the person's while the mode is ON carries the turn note. Not a
+    // command of the mode's own (its skill loads with it) or any other `/command`.
+    if (typed && !told && !cmd && s !== 'off' && !switchedOff && pendingPress !== 'off' && !e.text.trimStart().startsWith('/')) {
+      const now = asSkill(await read($, skill))
+      if (now.on) told = turnNote(now)
+    }
     })
     const note = told as string | null
     return note ? next({ ...e, context: [...(e.context ?? []), note] }) : next(e)
@@ -1249,7 +1311,18 @@ export const register: Register = on => {
       }))
     })
     const t0 = await $.clock.now().catch(() => 0)
-    const result = await next(e)
+    // The main loop's tools in flight: one that runs long sets the bot thinking.
+    const callId = String(e.tool_use_id ?? t0)
+    if (!agentId) {
+      if (toolsOpen.size === 0) toolSince = t0
+      toolsOpen.add(callId)
+    }
+    let result: Awaited<ReturnType<typeof next>>
+    try {
+      result = await next(e)
+    } finally {
+      if (!agentId) toolsOpen.delete(callId)
+    }
     const t1 = await $.clock.now().catch(() => t0)
     await quiet(async () => {
 
@@ -1465,6 +1538,13 @@ export const register: Register = on => {
       return next(e)
     }
     const reason = (e as unknown as { reason?: string }).reason
+    turnsEnded += 1
+    toolsOpen.clear()
+    await quiet(async () => {
+      idleSince = await $.clock.now()
+      // Nothing redraws an idle band: a redraw is asked for when the bot is due to fall asleep.
+      $.clock.after(SLEEP_AFTER_MS + 200, () => void update($, tick, n => (n ?? 0) + 1).catch(() => undefined))
+    })
     await quiet(() => update($, outcome, () => (reason === 'error' || reason === 'refusal' ? 'error' : e.isAborted || reason === 'aborted' ? 'stopped' : 'done')))
     // An agent or background command the turn started still works: the clock runs on until the
     // last one settles (restAgentBeat), so the time it takes is counted. Otherwise it stops here,
@@ -1526,6 +1606,11 @@ export const register: Register = on => {
     const sk = asSkill(skNow)
     // The level buttons: the one showing now, and the one new chats start at (Save).
     const levelNow: Level | 'off' = sk.on ? (sk.level ?? 'full') : 'off'
+    // A level picked (on the band or typed): its pill springs in once.
+    if (levelShown !== levelNow) {
+      levelSeen = bandDrawn && levelShown !== null ? nowMs : -Infinity
+      levelShown = levelNow
+    }
     const savedRaw = await $.store.get(DEFAULT_KEY).catch(() => undefined)
     const levelSaved: Level | 'off' = asLevel(savedRaw) ?? 'off'
     const live = (e.props.isWorking || trailing) && startedAt > 0
@@ -1549,15 +1634,27 @@ export const register: Register = on => {
     type Status = 'working' | Outcome | 'idle'
     const STATUS_INK: Record<Status, string> = { working: THEME.working, done: THEME.done, error: HUE.brick, stopped: INK.label, idle: INK.label }
     const status: Status = e.props.isWorking ? 'working' : (endedAs ?? 'idle')
+    // The turn's end, once per turn: the state dot and the bot react to how it went.
+    if (status !== 'working' && status !== 'idle' && endKey !== `${turnsEnded}:${status}`) {
+      endKey = `${turnsEnded}:${status}`
+      endSeen = bandDrawn ? nowMs : -Infinity
+    }
+    const ended = status !== 'working' && status !== 'idle' ? { age: nowMs - endSeen, as: status } : null
     const statusWord = status === 'done' ? 'Success' : status[0]!.toUpperCase() + status.slice(1)
 
     // The agent strip: running agents first, then the ones that finished lately.
     const crew = visibleAgents(asList(roster), nowMs, { max: THEME.listAgents, keepMs: THEME.keepFinishedMs })
     // A running agent's ring turns by its own state, not the session's: a background agent works on
     // while the session sits idle, and a ring that stopped then would read as stuck.
+    // Its loops run only while it runs (a picture of their own, `isInteractive`); its one-shots, a
+    // card come in and a card finished, are timed from the render that first showed them.
+    const ids = new Set(asList(roster).map(a => a.id))
+    for (const k of [...cardSeen.keys()]) if (!ids.has(k.slice(k.indexOf(':') + 1))) cardSeen.delete(k)
     const crewCards = crew.shown.map(a => {
-      const moving = e.props.isWorking || a.status === 'running'
-      return { a, moving, art: agentChipParts(a, { padBottom: THEME.stripGap, motion: moving }) }
+      const moving = a.status === 'running'
+      const entered = seenAge(`in:${a.id}`, nowMs)
+      const finished = a.status === 'done' ? seenAge(`done:${a.id}`, nowMs) : null
+      return { a, moving, art: agentChipParts(a, { padBottom: THEME.stripGap, motion: moving, entered, finished }) }
     })
 
     // A week counted for one model alone (`seven_day_fable`) is no column of its own: it is named
@@ -1583,7 +1680,7 @@ export const register: Register = on => {
               key: `level-${l}`,
               title: `Hanahira Claude UI ${LEVEL_LABEL[l]}`,
               alt: levelNow === l ? `${LEVEL_WORD[l]}, in use` : LEVEL_WORD[l],
-              art: segmentSvg(LEVEL_WORD[l], { lit: levelNow === l, litColor: l === 'off' ? INK.detail : undefined, pos: i === 0 ? 'first' : i === LEVELS.length - 1 ? 'last' : 'mid' }),
+              art: segmentSvg(LEVEL_WORD[l], { lit: levelNow === l, litColor: l === 'off' ? INK.detail : undefined, pos: i === 0 ? 'first' : i === LEVELS.length - 1 ? 'last' : 'mid', picked: nowMs - levelSeen }),
               onPress: press(l),
             }),
           )}
@@ -1605,6 +1702,7 @@ export const register: Register = on => {
         {crewCards.map(({ a, moving, art }) =>
           Svg ? (
             <Box key={`agent-${a.id}`} flexDirection="row">
+              <Svg source={themed(art.lead.svg)} alt={`${a.name} ${a.status === 'running' ? 'at work' : 'resting'}`} width={art.lead.width} height={art.lead.height} {...(art.leadLoop ? { isInteractive: true } : {})} />
               <Svg source={themed(art.body.svg)} alt={`${kindLabel(a)} ${a.name}: ${a.kind === 'shell' ? 'running in the background' : `${agentSpec(a)} · ${agentStats(a)}`}`} width={art.body.width} height={art.body.height} />
               <Svg source={themed(art.mark.svg)} alt={`${a.name} ${a.status === 'running' ? 'working' : a.status}`} width={art.mark.width} height={art.mark.height} {...(moving ? { isInteractive: true } : {})} />
             </Box>
@@ -1652,8 +1750,28 @@ export const register: Register = on => {
     const strips = [cols.filter(c => GAUGE.has(c.key)), cols.filter(c => !GAUGE.has(c.key))].filter(r => r.length > 0)
     const per = Math.max(...strips.map(r => r.length))
     const working = status === 'working'
-    // A few px of air between pictures: a blank picture, since a Box's gaps come in whole lines.
-    const space = (px: number) => <Svg source={`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="${px}"/>`} alt="spacing" width={1} height={px} />
+    // The bot's mood: walking while Claude works, thinking while a tool runs long, asleep once idle a while.
+    const mood: Mood = working
+      ? toolsOpen.size > 0 && nowMs - toolSince >= THINK_AFTER_MS
+        ? 'think'
+        : 'walk'
+      : !trailing && idleSince > 0 && nowMs - idleSince >= SLEEP_AFTER_MS
+        ? 'sleep'
+        : 'rest'
+    // A meter crossing into warning (80%) or danger (95%) pulses once; falling back below 80% resets it.
+    const alertAge = (key: string, pct: number | null | undefined) => {
+      const level = typeof pct === 'number' && Number.isFinite(pct) ? (pct >= 95 ? 'danger' : pct >= 80 ? 'warn' : null) : null
+      if (!level) {
+        for (const k of [...alertSeen.keys()]) if (k.startsWith(`${key}:`)) alertSeen.delete(k)
+        return null
+      }
+      return firstAge(alertSeen, `${key}:${level}`, nowMs)
+    }
+    // A skill's chip pops in as its skill loads.
+    const chips = sk.on ? (sk.loaded.length ? sk.loaded : ['core']) : []
+    for (const k of [...chipSeen.keys()]) if (!chips.includes(k)) chipSeen.delete(k)
+    // From here on, a change the band shows is new: its one-shot plays.
+    bandDrawn = true
     return (
       <Box flexDirection="column">
         {crewEl}
@@ -1663,19 +1781,22 @@ export const register: Register = on => {
           <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={0}>
             <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={1} flexShrink={0}>
               {Svg ? (
-                <Box flexShrink={0}>{(() => { const m = markSvg(working); return <Svg source={m.svg} alt="Hanahira Claude UI" width={m.width} height={m.height} {...(working ? { isInteractive: true } : {})} /> })()}</Box>
+                <Box flexShrink={0}>{(() => { const m = markSvg(mood, ended); return <Svg source={m.svg} alt="Hanahira Claude UI" width={m.width} height={m.height} {...(mood !== 'rest' ? { isInteractive: true } : {})} /> })()}</Box>
               ) : null}
               <Box flexShrink={0}>
                 {Svg ? (() => { const c = headSvg(title, branch); return <Svg source={c.svg} alt={branch ? `${title}, branch ${branch}` : title} width={c.width} height={c.height} /> })() : <Text bold color={INK.value}>{branch ? `${title} // ${branch}` : title}</Text>}
               </Box>
             </Box>
-            <Box flexGrow={1} flexShrink={1} minWidth={0} />
+            {/* The open middle: sakura petals drift through it while Claude works. */}
+            <Box flexGrow={1} flexShrink={1} width={0} minWidth={0} overflow="hidden">
+              {Svg && working ? (() => { const p = petalsSvg(); return <Svg source={p.svg} alt="sakura petals" width={p.width} height={p.height} isInteractive /> })() : null}
+            </Box>
             {/* The controls, grouped at the right: how the turn stands (the state bar: the versions, the level in use,
                 the skills' copy) and the level switch. */}
             <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={0} flexShrink={0}>
               {Svg ? (
                 <Box flexDirection="row" flexWrap="nowrap" flexShrink={0}>
-                {statusBarSvgs(statusWord, STATUS_INK[status], VERSION, `V${SKILLS_VERSION}`, SKILLS_FROM, working, levelNow === 'off' ? '' : LEVEL_LABEL[levelNow]).map((c, i) => (
+                {statusBarSvgs(statusWord, STATUS_INK[status], VERSION, `V${SKILLS_VERSION}`, SKILLS_FROM, working, levelNow === 'off' ? '' : LEVEL_LABEL[levelNow], ended).map((c, i) => (
                   <Box key={`state-${i}`} flexShrink={0}>
                     <Svg source={c.svg} alt={i === 0 ? `${statusWord}${levelNow === 'off' ? ', mode off' : ''}` : c.alt} width={c.width} height={c.height} {...(c.loop ? { isInteractive: true } : {})} />
                   </Box>
@@ -1690,7 +1811,14 @@ export const register: Register = on => {
             {modeRow}
             </Box>
           </Box>
-          {Svg ? space(8) : null}
+          {/* The seam: a light runs along it while Claude works, and once in the end's colour as a turn ends. */}
+          {Svg ? (
+            <Box flexDirection="row" flexWrap="nowrap">
+              <Box flexGrow={1} flexShrink={1} width={0} minWidth={0} overflow="hidden">
+                {(() => { const sm = seamSvg({ working, end: ended ? { age: ended.age, color: STATUS_INK[status] } : null }); return <Svg source={sm.svg} alt="seam" width={sm.width} height={sm.height} {...(working ? { isInteractive: true } : {})} /> })()}
+              </Box>
+            </Box>
+          ) : null}
           {Svg ? (
             <Box flexDirection="column">
               {strips.map((row, r) => {
@@ -1701,7 +1829,8 @@ export const register: Register = on => {
                       const c = row[j]
                       // An empty place as wide as a cell, so the strips' columns match.
                       if (!c) return <Box key={`gap-${r}-${j}`} flexGrow={1} flexShrink={1} width={0} minWidth={0} />
-                      const art = cellSvg(c.label, c.value, { icon: c.icon, sub: c.sub, percent: c.percent, color: c.percent === undefined ? undefined : c.color, more: c.more, first: j === 0, bars, gap: 6 })
+                      const alert = bars && c.key !== 'speed' ? alertAge(c.key, c.percent) : null
+                      const art = cellSvg(c.label, c.value, { icon: c.icon, sub: c.sub, percent: c.percent, color: c.percent === undefined ? undefined : c.color, more: c.more, first: j === 0, bars, gap: 6, alert })
                       const cap = j === row.length - 1 ? capSvg(bars, 6) : null
                       return (
                         <Box key={`cell-${c.key}`} flexDirection="row" flexWrap="nowrap" flexGrow={1} flexShrink={1} width={0} minWidth={0}>
@@ -1735,9 +1864,9 @@ export const register: Register = on => {
           {sk.on ? (
             <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} rowGap={0}>
               <Text color={INK.detail}>{'Skills '}</Text>
-              {(sk.loaded.length ? sk.loaded : ['core']).map(name =>
+              {chips.map(name =>
                 Svg ? (
-                  <Box key={`skill-${name}`} flexShrink={0}>{(() => { const c = skillChipSvg(name); return <Svg source={c.svg} alt={`skill ${name}`} width={c.width} height={c.height} /> })()}</Box>
+                  <Box key={`skill-${name}`} flexShrink={0}>{(() => { const c = skillChipSvg(name, firstAge(chipSeen, name, nowMs)); return <Svg source={c.svg} alt={`skill ${name}`} width={c.width} height={c.height} /> })()}</Box>
                 ) : (
                   <Text key={`skill-${name}`} color={INK.label}>{name}</Text>
                 ),

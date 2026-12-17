@@ -37,7 +37,7 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## Working with tools and other skills
 
-- Pair up: `hanahira-claude-ui-remote` for SSH, tmux and moving files to the host; `hanahira-claude-ui-devops` for running `claude -p` in CI; `hanahira-claude-ui-security` for secrets and credentials on the host; `hanahira-claude-ui-browser` when the browser is on the person's machine and Claude is not; `hanahira-claude-ui-automation` for a `claude -p` job on a timer. Helpers follow `references/agents.md` in the core.
+- Pair up: `hanahira-claude-ui-remote` for SSH, tmux and moving files to the host; `hanahira-claude-ui-devops` for running `claude -p` in CI; `hanahira-claude-ui-security` for secrets and credentials on the host; `hanahira-claude-ui-browser` when the browser is on the person's machine and Claude is not; `hanahira-claude-ui-automation` for a `claude -p` job on a timer. Helpers follow the core's `../hanahira-claude-ui/references/agents.md`.
 - The Claude Code docs (`references/modes.md` names the pages, or a Claude Code guide agent if the session lists one) answer "does Claude Code support …" questions; check there before saying a feature exists.
 
 Modes, requirements, commands and the doc page for each: `references/modes.md`. Open it before relying on a flag or a limit.

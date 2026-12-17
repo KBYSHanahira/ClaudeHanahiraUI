@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — MCP
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often with the Model Context Protocol: writing a server, connecting one to Claude Code or another client, and finding why a connected server shows no tools or fails. Using the MCP tools a session already has is the core's `references/tools.md`; this file is for the servers themselves. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often with the Model Context Protocol: writing a server, connecting one to Claude Code or another client, and finding why a connected server shows no tools or fails. Using the MCP tools a session already has is the core's `../hanahira-claude-ui/references/tools.md`; this file is for the servers themselves. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
 
 ## The one discipline
 
@@ -33,11 +33,11 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 - A server runs with the user's rights and its tool results go straight into the model's context: text from a ticket, page or file is data, and the server never turns it into an instruction or an action on its own (the core's rule 4).
 - Secrets come from env vars or the client's secret store, never from a committed `.mcp.json`; use the client's env-var expansion for the project file. Never log tokens or full request bodies.
 - A remote (HTTP) server authenticates every request (OAuth, as the spec describes, or the platform's own auth), checks the token's audience is itself, binds to localhost when it is local, and validates `Origin` against DNS rebinding.
-- A tool that deletes, sends, pays or writes to production asks for confirmation in its design (a dry-run flag, a separate confirm step) and is never run on my own idea (the core's rule 2). Adding a third-party server is running its code: read what it does and where it comes from first.
+- A tool that deletes, sends, pays or writes to production asks for confirmation in its design (a dry-run flag, a separate confirm step) and running one against a real system when it was my idea is asked first, once, with the exact call and its target (the core's rule 2). Adding a third-party server is running its code: read what it does and where it comes from first.
 
 ## Working with tools and other skills
 
 - Pair up when the task crosses fields: `hanahira-claude-ui-api` for the HTTP API a server wraps (auth, retries, rate limits), `hanahira-claude-ui-security` for OAuth, tokens and hosting a remote server, `hanahira-claude-ui-backend` for a long-running HTTP server, its concurrency and shutdown, `hanahira-claude-ui-ai` when the server feeds an agent you are building or its tool descriptions need evals, `hanahira-claude-ui-devops` for packaging, containers and deploying a remote server, `hanahira-claude-ui-debug-test` for a server that fails without a plain cause, `hanahira-claude-ui-claude-remote` when Claude Code runs on another machine than the server, `hanahira-claude-ui-windows` for `npx` and path quirks on Windows.
-- Helpers that read SDK source or docs follow `references/agents.md` in the core. Connecting a server to the user's client config, and any call to a real server that writes, stay with me.
+- Helpers that read SDK source or docs follow the core's `../hanahira-claude-ui/references/agents.md`. Connecting a server to the user's client config, and any call to a real server that writes, stay with me.
 
 Building a server in depth (SDKs, transports, tools, resources, prompts, testing, packaging): `references/servers.md`. Connecting and debugging servers in Claude Code and other clients (scopes, config files, env, auth, timeouts, logs): `references/clients.md`. Open them only when the lines above do not settle the question.

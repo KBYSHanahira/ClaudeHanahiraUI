@@ -4,7 +4,7 @@ A look-up for work with numbers, spreadsheets, charts, research across sources, 
 
 ## Start from the decision
 
-Ask what will be decided with the answer, and how precise it needs to be for that. An estimate good to 20% that arrives today often beats an exact figure next week — but say which one it is.
+Work out from the request what will be decided with the answer, and how precise it needs to be for that; if only the user can say, take a default, state it in one line, and go on. An estimate good to 20% that arrives today often beats an exact figure next week — but say which one it is.
 
 ## Numbers
 

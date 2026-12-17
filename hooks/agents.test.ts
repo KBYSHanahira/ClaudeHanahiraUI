@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 
 import type { Agent } from '../types'
-import { fmtClock, HUE, INK, LIGHT, labelWidth } from './chat'
+import { fmtClock, HUE, INK, LIGHT, labelWidth, MOTION } from './chat'
 import { AGENT_CHIP, agentSpec, SHELL_COLOR, accentFor, agentChipParts, kindLabel, settledStatus, shellFates, taskNotice, agentStats, agentUsd, prettyModel, spriteInner, totalTokens, usd, visibleAgents } from './agents'
 
 /** Rounded to cents: the engine's test kit has no toBeCloseTo. */
@@ -162,9 +162,10 @@ describe('agent card', () => {
 })
 
 describe('small agent card', () => {
-  test('one line: its two pictures are the chip height and lie edge to edge', () => {
+  test('one line: its three pictures are the chip height and lie edge to edge', () => {
     const p = agentChipParts(mk(), { padBottom: 4 })
-    expect(p.body.width + p.mark.width).toBe(AGENT_CHIP.W)
+    expect(p.lead.width + p.body.width + p.mark.width).toBe(AGENT_CHIP.W)
+    expect(p.lead.height).toBe(AGENT_CHIP.H + 4)
     expect(p.body.height).toBe(AGENT_CHIP.H + 4)
     expect(p.mark.height).toBe(AGENT_CHIP.H + 4)
   })
@@ -239,6 +240,28 @@ describe('small agent card', () => {
     const done = agentChipParts(mk({ status: 'done', endedAt: 5 })).mark.svg
     expect(done).toContain(HUE.moss)
     expect(done).not.toContain('class="spin"')
+  })
+
+  test('a running card\'s sprite hops in a picture of its own, the same whatever the figures do', () => {
+    const at = (tools: number, tps: number) => agentChipParts(mk({ tools, tps, input: tools * 1000 }), { motion: true })
+    expect(at(1, 20).leadLoop).toBe(true)
+    expect(at(1, 20).lead.svg).toBe(at(9, 140).lead.svg)
+    expect(at(1, 20).lead.svg).toContain('class="hop"')
+    // No loop while it comes in (a one-shot never sits in a looping picture), nor once it has finished.
+    expect(agentChipParts(mk(), { motion: true, entered: 10 }).leadLoop).toBe(false)
+    expect(agentChipParts(mk({ status: 'done', endedAt: 5 }), { motion: true }).leadLoop).toBe(false)
+  })
+
+  test('a finished card draws its check once, from its age, and a card come in slides in once', () => {
+    const done = mk({ status: 'done', endedAt: 5 })
+    expect(agentChipParts(done, { finished: 100 }).mark.svg).toContain(`tick ${MOTION.checkMs}ms`)
+    expect(agentChipParts(done, { finished: 100 }).mark.svg).toContain(' -100ms both')
+    // Past its length, or with no age, the check is drawn still: a new turn no longer replays it.
+    expect(agentChipParts(done, { finished: MOTION.checkMs }).mark.svg).not.toContain('class="tick"')
+    expect(agentChipParts(done, { motion: true }).mark.svg).not.toContain('class="tick"')
+    expect(agentChipParts(mk({ status: 'error', endedAt: 5 }), { finished: 10 }).mark.svg).not.toContain('class="tick"')
+    expect(agentChipParts(mk(), { entered: 50 }).body.svg).toContain('<g class="enter">')
+    expect(agentChipParts(mk(), { entered: MOTION.enterMs }).body.svg).toBe(agentChipParts(mk()).body.svg)
   })
 
   test('the model and effort share the one line with the name, after it', () => {

@@ -4,7 +4,7 @@ A look-up for when the deliverable is text for someone to read: an email, messag
 
 ## Before writing
 
-Know three things; ask only if one is missing and cannot be inferred:
+Know three things; infer a missing one, write the draft with a visible placeholder or the default I took, and ask about it in one line after the draft:
 
 1. **Reader** — who, what they already know, and how much time they will give it.
 2. **Purpose** — what the reader should know or do after reading. If it is an action, it must be findable in five seconds.

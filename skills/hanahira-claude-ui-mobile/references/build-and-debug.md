@@ -5,7 +5,7 @@ A look-up for when a mobile build fails or a bug resists the plain method. Read 
 ## Before touching anything
 
 - Note the exact versions in use: Node, package manager, Ruby, CocoaPods, JDK, Gradle wrapper, Android Gradle Plugin, Xcode, Flutter. Compare them with the lock files and CI config.
-- Ask what changed: a dependency bump, an OS or Xcode update, a new native module, a config plugin.
+- Find what changed before asking: the history of the lock files, `Podfile.lock`, `build.gradle` and `app.json`/`app.config.*`, and the Xcode and toolchain versions (a dependency bump, an OS or Xcode update, a new native module, a config plugin); ask only what no read shows.
 - Run the build from the command line once; IDE output often hides the first error.
 
 ## CocoaPods (iOS)

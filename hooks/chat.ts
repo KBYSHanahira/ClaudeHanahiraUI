@@ -82,37 +82,34 @@ export const themeStyle = (body?: string) => {
 export const themed = (svg: string) => svg.replace(/<\/svg>$/, `${themeStyle(svg)}</svg>`)
 
 /**
- * The band's motion, on two rules so a redraw never blinks or starts a motion over (the reason
- * v1.8.0 took motion out):
- * - Motion inside a picture (the bar's lights, the working dots, an agent chip's ring) is CSS
- *   in the picture's own `<style>` (`motionStyle`), with no time in it: while the state holds,
- *   every redraw draws the same picture and the surface keeps the one it has, so a loop runs on
- *   and a one-shot plays once. The still look (the elements' own attributes) is where every
- *   motion rests, so a surface that plays none, or a person who asks for reduced motion, sees
- *   the right picture. It runs only in the surface's frame (`isInteractive`), drawn while
- *   Claude works.
- * - A figure that changes plays its change once, in CSS inside its picture too: a written
- *   figure rolls like a slot reel (`reelText`), a ring or meter glides to its new value. The
- *   picture holds where the change came from (`glideHolder`) for as long as it plays, so a redraw then sends the same picture; after
- *   that the plain picture, which looks the same as where the motion rests. The surface runs
- *   it at its own frame rate, with no redraw while it moves.
+ * The band's motion. Its direction: calm, and only to say something happened (Claude works, a
+ * turn ends, a level is picked, an agent arrives or finishes); a figure never moves, it changes at
+ * once. Every motion is CSS in the picture's own `<style>` (`motionStyle`), so the surface plays it
+ * at its frame rate with no redraw, and the still markup is where each motion rests: a surface that
+ * plays none, or a person who asks for reduced motion, sees the right picture.
+ * - A loop (the bot walking, the state dot breathing, an agent's ring) runs only in an
+ *   `isInteractive` picture whose source holds while it plays: a picture that changes, a figure
+ *   beside the loop or a time in it, starts the loop over.
+ * - A one-shot plays from its age (`oneShot`, a negative `animation-delay`), so a picture drawn
+ *   again mid-motion goes on from where it is, and it is left out once it has played, so later
+ *   redraws send the still picture. It is a plain picture: a surface draws it again on every redraw.
  */
 export const MOTION = {
-  barMs: 2200, // one light's step to where the next one was
-  barPeriod: 280, // px between two lights
-  barGlow: 150, // px wide each light
-  glowInk: '#ffffff',
-  dotsMs: 1200, // the working dots' wave
-  haloMs: 2400, // the status dot's breath
-  chipInMs: 260, // the working chip coming in as a turn starts
-  markMs: 9000, // the Claude mark's burst, once round while Claude works
-  blinkMs: 5400, // the bot's blink, once per turn while Claude works
+  haloMs: 2400, // the state dot's breath and its ping, once
+  blinkMs: 5400, // the bot's blink, once per round while Claude works
+  stepMs: 520, // the bot's walk, one step of its legs while Claude works
   spinMs: 1100, // a running agent card's ring, once round
-  agentBarMs: 1600, // a running agent card's lit stretch, one way along its bar
-  checkMs: 420, // a finished agent card's check, drawn in
-  agentFillMs: 600, // a finished agent card's bar filling from its stretch to the end, once
-  glideMs: 640, // a ring, meter or needle moving to its new value
-  rollMs: 450, // a figure's slot roll, old value out and new one in
+  checkMs: 420, // a finished agent card's check, drawn in once
+  endMs: 760, // the turn's end: the state dot's pop (or shake), the bot's hop
+  pickMs: 380, // a level picked: its pill springs in
+  enterMs: 420, // an agent card coming in
+  petalMs: 7000, // a sakura petal's drift across the header while Claude works (each its own pace)
+  sweepMs: 2600, // the light along the band's seam while Claude works: one pass, then a rest
+  endSweepMs: 1200, // the turn's end: one pass of its colour along the seam
+  thinkMs: 1800, // the bot looking about while a tool runs long
+  sleepMs: 3600, // the bot's breath, and a z rising, while it sleeps
+  alertMs: 1800, // a meter crossing into warning or danger: three soft pulses
+  chipMs: 420, // a skill chip coming in as its skill loads
 }
 
 /** The curves motion runs on: out settles softly, spring overshoots a touch, inOut breathes. */
@@ -130,49 +127,12 @@ export const motionStyle = (css: string) =>
   `<style>${css}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>`
 
 /**
- * A motion under way: where it comes `from`, and its `age`, the ms since the change began.
- * A picture plays its motion from its age (a negative `animation-delay`), so a surface that
- * draws the picture again mid-motion picks it up where it is instead of starting it over.
+ * A one-shot's start as CSS, from its `age` (ms since what it shows happened): `-<age>ms` while
+ * it plays, so a picture drawn again mid-motion goes on from where it is; null before it began,
+ * once it has played, or with no age, so the picture is the still one.
  */
-export type Since<T> = { from: T; age: number }
-
-/** A motion's start as a builder takes it: a `Since`, or a bare value for a motion just begun. */
-export const since = <T>(f: Since<T> | T | null | undefined): Since<T> | null =>
-  f === null || f === undefined ? null : typeof f === 'object' ? (f as Since<T>) : { from: f as T, age: 0 }
-
-/**
- * A figure as SVG text that rolls in from `from` by itself, as a slot reel turned by CSS in the
- * picture: the shared front stays put; the rest is a strip, old over new a line apart, behind a
- * window the figure's height, that turns up a line, 6% past it, and snaps back onto the new
- * value. At rest (no motion run, or reduced motion) the strip stands on the new value.
- */
-export const reelText = (x: number, y: number, fs: number, attrs: string, value: string, start?: Since<string> | string | null) => {
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const from = since(start)?.from
-  // Played from its age, so a picture drawn again mid-roll goes on from where the roll is.
-  const delay = `-${Math.round(since(start)?.age ?? 0)}ms`
-  if (!from || from === value) return `<text x="${x}" y="${y}" ${attrs}>${esc(value)}</text>`
-  let n = 0
-  while (n < from.length && n < value.length && from[n] === value[n]) n++
-  const keep = value.slice(0, n)
-  const line = +(fs * 1.2).toFixed(1)
-  const held = keep ? `<tspan fill-opacity="0">${esc(keep)}</tspan>` : ''
-  return (
-    `<clipPath id="reel-cut"><rect x="0" y="${(y - fs * 0.9).toFixed(1)}" width="100000" height="${(fs * 1.05).toFixed(1)}"/></clipPath>` +
-    (keep ? `<text x="${x}" y="${y}" ${attrs}>${esc(keep)}</text>` : '') +
-    `<g clip-path="url(#reel-cut)"><g class="reel" transform="translate(0 ${-line})">` +
-    `<text x="${x}" y="${y}" ${attrs} class="reel-out">${held}${esc(from.slice(n))}</text>` +
-    `<text x="${x}" y="${(y + line).toFixed(1)}" ${attrs}>${held}${esc(value.slice(n))}</text>` +
-    `</g></g>` +
-    motionStyle(
-      `@keyframes reel{from{transform:translateY(0);animation-timing-function:${EASE.inOut}}` +
-        `75%{transform:translateY(${(-line * 1.06).toFixed(1)}px);animation-timing-function:${EASE.out}}` +
-        `to{transform:translateY(${-line}px)}}.reel{animation:reel ${MOTION.rollMs}ms ${delay} both}` +
-        // The old value dims as it leaves, so the eye follows the one coming in.
-        `@keyframes reel-out{to{opacity:.35}}.reel-out{animation:reel-out ${Math.round(MOTION.rollMs * 0.75)}ms ${EASE.inOut} ${delay} both}`,
-    )
-  )
-}
+export const oneShot = (age: number | null | undefined, ms: number): string | null =>
+  typeof age === 'number' && Number.isFinite(age) && age >= 0 && age < ms ? `-${Math.round(age)}ms` : null
 
 /** ≈-free money for a stat card: always two decimals, $15.62. */
 export const fmtCost = (usd: number) => (Number.isFinite(usd) ? `$${usd.toFixed(2)}` : '—')

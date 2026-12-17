@@ -1,6 +1,6 @@
 # Diagnosis
 
-A look-up for when something on the network does not answer. Walk from the client outward and stop at the first layer that fails; that is where the fix goes. Connections that work and then drop or slow down are in `hanahira-claude-ui-security`'s `references/connections.md`.
+A look-up for when something on the network does not answer. Walk from the client outward and stop at the first layer that fails; that is where the fix goes. Connections that work and then drop or slow down are in `../hanahira-claude-ui-security/references/connections.md`.
 
 ## Layer by layer
 

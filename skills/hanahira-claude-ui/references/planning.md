@@ -6,7 +6,7 @@ A look-up for when the request does not settle what to build, when a big task ne
 
 Read what exists first: the repository, the document, the thread. Most questions answer themselves there.
 
-Then close the gaps that would change the design. Ask one question per reply, the one whose answer changes the most, with the answer I would assume. Stop asking when the remaining unknowns would not change the first version. Things worth knowing, in the order they usually matter:
+Then close the gaps that would change the design: settle by reading whatever a read can settle; for what only the user can settle, ask once, as one question naming the default I will take, and go on with that default. Stop when the remaining unknowns would not change the first version. Things worth knowing, in the order they usually matter:
 
 1. Who uses it, and what are they doing the moment before and after?
 2. What does "working" look like — something a person could watch happen?

@@ -1,7 +1,7 @@
 // Pure helpers for the agent strip: no engine calls, so tests run them as is.
 
 import type { Agent } from '../types'
-import { clip, EASE, fmtClock, fmtSpeed, fmtTokens, HUE, INK, labelWidth, MOTION, motionStyle } from './chat'
+import { clip, EASE, fmtClock, fmtSpeed, fmtTokens, HUE, INK, labelWidth, MOTION, motionStyle, oneShot } from './chat'
 import { esc, SANS } from './hud'
 import { iconGroup } from './icons'
 
@@ -228,15 +228,17 @@ export const shellFates = (out: string): Map<string, Agent['status']> => {
 }
 
 /**
- * One agent as a rounded card, in two pictures laid edge to edge: `body`, a tinted square with its
- * sprite, the name on the first line with what it is (Agent or Bg app) as a small tag at the end,
+ * One agent as a rounded card, in three pictures laid edge to edge: `lead`, its sprite on a tinted
+ * square, which hops while the card runs and its square glows (a loop in a picture with no figure,
+ * `leadLoop`); `body`, the name on the first line with what it is (Agent or Bg app) as a small tag at the end,
  * and what it runs on on the second (model, then the effort in the accent, then the speed), with a
  * hairline rail along the foot while it runs; `mark`, the right end, where a ring turns and its
  * core pulses while it runs (`motion`; the picture holds no figure, so it stays the same while it
- * plays) and a finished one draws its check in once. The stats ride on the picture's alt text
- * (agentStats), not on the card.
+ * plays). Two one-shots, each from its age: a card just come in (`entered`) slides its contents
+ * in from the left, and a card just finished (`finished`) draws its check in. The stats ride on
+ * the picture's alt text (agentStats), not on the card.
  */
-export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: boolean } = {}) => {
+export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: boolean; entered?: number | null; finished?: number | null } = {}) => {
   const { H, markW, R } = AGENT_CHIP
   // A subagent's card has room for what it runs on; a background command's runs on nothing.
   const W = a.kind === 'shell' ? AGENT_CHIP.shellW : AGENT_CHIP.W
@@ -245,6 +247,8 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
   const accent = a.kind === 'shell' ? SHELL_COLOR : accentFor(a.effort, a.model)
   const running = a.status === 'running'
   const motion = opts.motion === true
+  const enter = oneShot(opts.entered, MOTION.enterMs)
+  const check = a.status === 'done' ? oneShot(opts.finished, MOTION.checkMs) : null
   const face = `font-family="${SANS}" style="font-variant-numeric:tabular-nums lining-nums"`
   const cy = H / 2
   // The frame: a rounded card on the tile ground, its edge and a faint wash the accent while it runs.
@@ -258,11 +262,21 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
   const S = 12
   const sx = tx + (T - S) / 2
   const sy = ty + (T - S) / 2
-  const sprite =
-    `<rect x="${tx}" y="${ty}" width="${T}" height="${T}" rx="6" fill="${accent}" fill-opacity="0.16"/>` +
-    (a.kind === 'shell'
+  // The lead's loop runs only once the card has come in: a one-shot never sits in a looping picture.
+  const leadLoop = motion && running && !enter
+  const creature =
+    a.kind === 'shell'
       ? iconGroup('terminal', accent, sx, sy, S, 2)
-      : `<svg x="${sx}" y="${sy}" width="${S}" height="${S}" viewBox="-1 -1 9 9" shape-rendering="crispEdges">${spriteInner(a.id, accent)}</svg>`)
+      : `<svg x="${sx}" y="${sy}" width="${S}" height="${S}" viewBox="-1 -1 9 9" shape-rendering="crispEdges">${spriteInner(a.id, accent)}</svg>`
+  const sprite =
+    `<rect x="${tx}" y="${ty}" width="${T}" height="${T}" rx="6" fill="${accent}" fill-opacity="0.16"${leadLoop ? ' class="glow"' : ''}/>` +
+    (leadLoop ? `<g class="hop">${creature}</g>` : creature) +
+    (leadLoop
+      ? motionStyle(
+          `@keyframes hop{0%,40%,100%{transform:translateY(0)}20%{transform:translateY(-2px)}}.hop{animation:hop ${MOTION.stepMs * 2}ms ${EASE.out} infinite}` +
+            `@keyframes glow{50%{fill-opacity:.32}}.glow{animation:glow ${MOTION.haloMs}ms ${EASE.inOut} infinite}`,
+        )
+      : '')
   // What it is, a small tag at the end of the first line: lit while it works, a quiet tint once it has finished.
   const kind = kindLabel(a)
   const tagW = Math.ceil(labelWidth(kind, 9.5, true) + 12)
@@ -318,15 +332,23 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
     (running
       ? turning
       : a.status === 'done'
-        ? motion
+        ? check
           ? `<g class="tick">${icon('check', HUE.moss)}</g>` +
-            motionStyle(`@keyframes tick{from{stroke-dashoffset:24}}.tick path{stroke-dasharray:24;animation:tick ${MOTION.checkMs}ms ${EASE.out} both}`)
+            motionStyle(`@keyframes tick{from{stroke-dashoffset:24}}.tick path{stroke-dasharray:24;animation:tick ${MOTION.checkMs}ms ${EASE.out} ${check} both}`)
           : icon('check', HUE.moss)
         : a.status === 'error'
           ? icon('cross', HUE.brick)
           : icon('ban', HUE.sand))
+  // The lead ends before the name begins: the sprite's square and a little air.
+  const leadW = tx + T + 4
+  const slideIn = (inner: string) =>
+    enter
+      ? `<g class="enter">${inner}</g>` + motionStyle(`@keyframes enter{from{opacity:0;transform:translateX(-10px)}}.enter{animation:enter ${MOTION.enterMs}ms ${EASE.out} ${enter} both}`)
+      : inner
   return {
-    body: { svg: svgWindow(0, 0, bodyW, H + pad, frame + sprite + tag + line + rail), width: bodyW, height: H + pad },
+    leadLoop,
+    lead: { svg: svgWindow(0, 0, leadW, H + pad, frame + slideIn(sprite)), width: leadW, height: H + pad },
+    body: { svg: svgWindow(leadW, 0, bodyW - leadW, H + pad, frame + slideIn(tag + line + rail)), width: bodyW - leadW, height: H + pad },
     mark: { svg: svgWindow(bodyW, 0, markW, H + pad, frame + mark), width: markW, height: H + pad },
   }
 }

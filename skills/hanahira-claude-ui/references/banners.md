@@ -6,7 +6,7 @@ The full boxes a `/Hanahira Claude UI` command answers with: the green one for `
 ```diff
   ╭─────────────────────────────────────────────────╮
 + │  H A N A H I R A  ·  C L A U D E   U I          │
-+ │  ┃ Version 35 · SKILL  ● ACTIVE                 │
++ │  ┃ Version 36 · SKILL  ● ACTIVE                 │
 + │  ┃ ━━━━━ ready to work                          │
   ├─────────────────────────────────────────────────┤
 + │  ▸ Hanahira Claude UI                           │
@@ -18,7 +18,7 @@ The full boxes a `/Hanahira Claude UI` command answers with: the green one for `
 ```diff
   ╭─────────────────────────────────────────────────╮
 - │  H A N A H I R A  ·  C L A U D E   U I          │
-- │  ┃ Version 35 · SKILL  ○ DEACTIVE               │
+- │  ┃ Version 36 · SKILL  ○ DEACTIVE               │
 - │  ┃ ───── resting                                │
   ╰─────────────────────────────────────────────────╯
 ```

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { keepCards, addUsage, dangerous, asList, asSkill, hanahiraPart, modeFrom, modeNote, noteMode, compactInstructions, modeSwitch, skillCommand, clip, limitLabel, shortLimitLabel, sameLimits, scopedLimits, streamChars, toUsage, learnCompact, weeklyModel, meter, tone, top } from './register'
+import { keepCards, addUsage, dangerous, asList, asSkill, hanahiraPart, modeFrom, modeNote, noteMode, turnNote, levelIn, compactInstructions, modeSwitch, skillCommand, clip, limitLabel, shortLimitLabel, sameLimits, scopedLimits, streamChars, toUsage, learnCompact, weeklyModel, meter, tone, top } from './register'
 import { HUE } from './chat'
 
 
@@ -265,6 +265,17 @@ describe('the mode across a compaction', () => {
   })
   test('the note is not the person switching it on, nor a switch in its own words', () => {
     expect(modeSwitch(modeNote({ on: true, loaded: ['core'] }))).toBe(null)
+    // The command alone is `on`, at full; with other words after it, it is not a switch.
+    expect(modeSwitch('/Hanahira Claude UI')).toBe('on')
+    expect(modeSwitch('  /hanahira claude ui  ')).toBe('on')
+    expect(levelIn('/Hanahira Claude UI')).toBe('full')
+    expect(modeSwitch('/Hanahira Claude UI please fix the bug')).toBe(null)
+    expect(modeSwitch('see /Hanahira Claude UI')).toBe(null)
+    // The turn note names the mode at every level but switches nothing and is no compaction note.
+    for (const level of ['lite', 'full', 'ultra'] as const) {
+      expect(modeSwitch(turnNote({ on: true, loaded: [], level }))).toBe(null)
+      expect(noteMode(turnNote({ on: true, loaded: [], level }))).toBe(null)
+    }
   })
   test('the summarizer is told to keep the mode, after its own instructions', () => {
     expect(compactInstructions(undefined, { on: true, loaded: ['core'] })).toBe('State in the summary that Hanahira Claude UI mode is ON (parts loaded: core).')

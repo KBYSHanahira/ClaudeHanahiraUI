@@ -50,14 +50,14 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## Containers
 
-- Bridge networks need published ports (`-p 8080:80`); host networking shares the host's stack and ports. A published port skips ufw/firewalld INPUT rules: publish only what must be public (`references/hardening.md` in `hanahira-claude-ui-security`).
+- Bridge networks need published ports (`-p 8080:80`); host networking shares the host's stack and ports. A published port skips ufw/firewalld INPUT rules: publish only what must be public (`../hanahira-claude-ui-security/references/hardening.md`).
 - A service bound to `127.0.0.1` inside a container is unreachable from outside it; bind `0.0.0.0` inside the container and narrow at the publish (`-p 127.0.0.1:…`).
 - Docker's embedded DNS (127.0.0.11) resolves service names only on user-defined networks.
 - Kubernetes: Pod, then Service (check `kubectl get endpoints`), then Ingress; `kubectl port-forward svc/name 8080:80` tests one layer at a time.
 
 ## Working with tools and other skills
 
-- Drops and slowness after connecting: load `hanahira-claude-ui-security` (its `references/connections.md`); do not repeat it here.
-- Pair up: `hanahira-claude-ui-security` for TLS and firewall rules, `hanahira-claude-ui-remote` for reaching hosts, `hanahira-claude-ui-devops` for ingress manifests, `hanahira-claude-ui-backend` when the service itself is not listening or drops its connections, `hanahira-claude-ui-windows` for the Windows side (`Test-NetConnection`, its firewall), `hanahira-claude-ui-perf` when it connects but is slow under load. Helpers follow `references/agents.md` in the core.
+- Drops and slowness after connecting: load `hanahira-claude-ui-security` (its `../hanahira-claude-ui-security/references/connections.md`); do not repeat it here.
+- Pair up: `hanahira-claude-ui-security` for TLS and firewall rules, `hanahira-claude-ui-remote` for reaching hosts, `hanahira-claude-ui-devops` for ingress manifests, `hanahira-claude-ui-backend` when the service itself is not listening or drops its connections, `hanahira-claude-ui-windows` for the Windows side (`Test-NetConnection`, its firewall), `hanahira-claude-ui-perf` when it connects but is slow under load. Helpers follow the core's `../hanahira-claude-ui/references/agents.md`.
 
 Layer-by-layer checks, captures and symptom table: `references/diagnosis.md`. DNS records, proxy and VPN configs, subnet planning: `references/dns-proxies-vpn.md`.

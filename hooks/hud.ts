@@ -3,7 +3,7 @@
 // Pure builders like chat.ts (no engine calls), drawn from its colours so every picture follows
 // the app's theme (`themeStyle`).
 
-import { EASE, HUE, INK, labelWidth, MOTION, motionStyle, themeStyle } from './chat'
+import { EASE, HUE, INK, labelWidth, MOTION, motionStyle, oneShot, themeStyle } from './chat'
 import { iconGroup, type IconName } from './icons'
 
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -25,32 +25,133 @@ const CREAM = '#fffdf8'
 
 /**
  * The Claude bot: the pixel mascot (a clay body with two arms, four legs and two black eyes) drawn on a
- * 12 x 8 grid. While Claude works (`spin`) it blinks now and then. The picture holds no figure, so a loop in
- * it never restarts.
+ * 12 x 8 grid, in a mood, each a loop in a picture that holds no figure (so it never restarts):
+ * - `walk`, while Claude works: it walks on the spot, legs stepping in turn, body bobbing a pixel, and blinks;
+ * - `think`, while a tool runs long: it stands and looks about, eyes to one side, then the other;
+ * - `sleep`, idle a while: eyes shut, a slow breath, and a small z rising from beside its head;
+ * - `rest`: still.
+ * As a turn ends (`end`, the one-shot's age and how it ended) it cheers, arms up twice, when it went
+ * well, and winces, eyes squeezed, when it failed. Every motion stays inside its 28 px.
  */
+export type Mood = 'rest' | 'walk' | 'think' | 'sleep'
 export const MARK = { size: 28 }
 const BOT = { u: 3.5, cols: 12, rows: 8 }
-export const markSvg = (spin = false) => {
+export const markSvg = (mood: Mood = 'rest', end: { age: number | null; as: 'done' | 'error' | 'stopped' } | null = null) => {
   const S = MARK.size
   const u = BOT.u
-  const BW = BOT.cols * u
-  const W = BW
+  const W = BOT.cols * u
   const r = (c: number, y: number, w: number, h: number, fill: string, cls = '') => `<rect${cls ? ` class="${cls}"` : ''} x="${c * u}" y="${y * u}" width="${w * u}" height="${h * u}" fill="${fill}"/>`
-  const eye = (c: number) => r(c, 1, 1, 1, HUE.night, spin ? 'blink' : '')
-  const bot =
+  const walk = mood === 'walk'
+  const think = mood === 'think'
+  const sleep = mood === 'sleep'
+  const delay = mood !== 'rest' || !end ? null : oneShot(end.age, MOTION.endMs)
+  const cheer = delay !== null && end?.as === 'done'
+  const wince = delay !== null && end?.as === 'error'
+  // Asleep, the eyes are shut: a thin line low in the eye's square.
+  const eye = (c: number) =>
+    sleep
+      ? `<rect x="${c * u}" y="${1.65 * u}" width="${u}" height="${0.35 * u}" fill="${HUE.night}"/>`
+      : r(c, 1, 1, 1, HUE.night, walk ? 'blink' : wince ? 'wince' : '')
+  const eyes = think ? `<g class="look">${eye(3)}${eye(8)}</g>` : eye(3) + eye(8)
+  const arms = r(0, 2, 2, 2, HUE.clay) + r(10, 2, 2, 2, HUE.clay)
+  const legs = (cols: number[], cls: string) => cols.map(c => r(c, 6, 1, 2, HUE.clay, walk ? cls : '')).join('')
+  // A z: three strokes, small, in the free corner over the right arm.
+  const zee = sleep ? `<path class="zee" d="M36.5 1.5h3.5l-3.5 3.5h3.5" fill="none" stroke="${INK.label}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>` : ''
+  const body =
+    (walk ? '<g class="bob">' : sleep ? '<g class="breathe">' : '') +
     r(2, 0, 8, 6, HUE.clay) + // the body
-    r(0, 2, 2, 2, HUE.clay) + r(10, 2, 2, 2, HUE.clay) + // the arms
-    [2, 4, 7, 9].map(c => r(c, 6, 1, 2, HUE.clay)).join('') + // the legs
-    eye(3) +
-    eye(8)
-  const body = bot
-  const style = spin
-    ? motionStyle(
-        `@keyframes blink{0%,44%,50%,100%{transform:scale(1,1)}47%{transform:scale(1,.15)}}` +
-          `.blink{transform-box:fill-box;transform-origin:center;animation:blink ${MOTION.blinkMs}ms linear infinite}`
-      )
-    : ''
-  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${S}" viewBox="0 0 ${W} ${S}" shape-rendering="crispEdges">${body}${style}${themeStyle(body)}</svg>`, width: W, height: S }
+    (cheer ? `<g class="cheer">${arms}</g>` : arms) +
+    eyes +
+    (walk || sleep ? '</g>' : '') +
+    legs([2, 7], 'leg-a') +
+    legs([4, 9], 'leg-b') +
+    zee
+  const half = Math.round(MOTION.stepMs / 2)
+  const css = walk
+    ? `@keyframes blink{0%,44%,50%,100%{transform:scale(1,1)}47%{transform:scale(1,.15)}}` +
+      `.blink{transform-box:fill-box;transform-origin:center;animation:blink ${MOTION.blinkMs}ms linear infinite}` +
+      // A step: one pair of legs up half a pixel-unit while the other stands; the body dips as each lands.
+      `@keyframes step{0%,49.9%{transform:translateY(0)}50%,100%{transform:translateY(-${u / 2}px)}}` +
+      `.leg-a{animation:step ${MOTION.stepMs}ms steps(1,end) infinite}` +
+      `.leg-b{animation:step ${MOTION.stepMs}ms steps(1,end) -${half}ms infinite}` +
+      `@keyframes bob{0%,49.9%{transform:translateY(0)}50%,100%{transform:translateY(1px)}}` +
+      `.bob{animation:bob ${half}ms steps(1,end) infinite}`
+    : think
+      ? // Eyes to the right, back, to the left, back: whole pixels, a pause at each.
+        `@keyframes look{0%,20%{transform:translateX(0)}25%,45%{transform:translateX(${u / 2}px)}50%,70%{transform:translateX(0)}75%,95%{transform:translateX(-${u / 2}px)}100%{transform:translateX(0)}}` +
+        `.look{animation:look ${MOTION.thinkMs}ms steps(1,end) infinite}`
+      : sleep
+        ? `@keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(1px)}}.breathe{animation:breathe ${MOTION.sleepMs}ms ${EASE.inOut} infinite}` +
+          `@keyframes zee{0%{opacity:0;transform:translate(0,4px) scale(.6)}25%{opacity:.9}100%{opacity:0;transform:translate(1.5px,-2px) scale(1)}}` +
+          `.zee{transform-box:fill-box;transform-origin:center;animation:zee ${MOTION.sleepMs}ms ${EASE.out} infinite}`
+        : cheer
+          ? `@keyframes cheer{0%,50%,100%{transform:translateY(0)}20%,70%{transform:translateY(-${2 * u}px)}}` +
+            `.cheer{animation:cheer ${MOTION.endMs}ms ${EASE.inOut} ${delay} both}`
+          : wince
+            ? `@keyframes wince{0%,100%{transform:scale(1,1)}25%,70%{transform:scale(1.2,.2)}}` +
+              `.wince{transform-box:fill-box;transform-origin:center;animation:wince ${MOTION.endMs}ms ${EASE.inOut} ${delay} both}`
+            : ''
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${S}" viewBox="0 0 ${W} ${S}" shape-rendering="crispEdges">${body}${css ? motionStyle(css) : ''}${themeStyle(body)}</svg>`, width: W, height: S }
+}
+
+/**
+ * Sakura petals drifting through the header's open middle while Claude works: one very wide
+ * picture, cropped by its box at the right (`slice`), so the petals fill however wide the pane is.
+ * A loop with no figure in it; each petal keeps its own pace and place, so the drift never syncs.
+ */
+export const PETALS = { wide: 2400, height: 28, count: 26 }
+export const petalsSvg = () => {
+  const { wide, height, count } = PETALS
+  // Fixed, not random: the same picture on every redraw, so the loop runs on.
+  const petals = Array.from({ length: count }, (_, i) => {
+    const x = Math.round((i * 1777) % 1500) + ((i * 37) % 60)
+    const y = 5 + ((i * 11) % 15)
+    const s = (1.4 + ((i * 7) % 5) * 0.15).toFixed(2)
+    const dur = MOTION.petalMs + ((i * 613) % 3400)
+    const lag = (i * 977) % dur
+    const kind = i % 3
+    // Clay and the palette's pink, as sakura: soft, never as strong as a figure.
+    const tone = i % 4 === 0 ? 0.8 : 0.6
+    const fill = i % 3 === 1 ? HUE.brick : HUE.clay
+    return (
+      `<g transform="translate(${x} ${y}) scale(${s})">` +
+      `<path class="p${kind}" style="animation-duration:${dur}ms;animation-delay:-${lag}ms" d="M0-3.2C1.9-3.2 3.1-1.2 0 3.2C-3.1-1.2-1.9-3.2 0-3.2Z" fill="${fill}" fill-opacity="${tone}" opacity="0"/>` +
+      `</g>`
+    )
+  }).join('')
+  // Three drifts: each petal floats right and a little down, turning over, in and out of sight.
+  const drift = (n: number, dx: number, dy: number, turn: number) =>
+    `@keyframes d${n}{0%{opacity:0;transform:translate(0,0) rotate(0deg)}18%{opacity:1}50%{transform:translate(${dx / 2}px,${dy}px) rotate(${turn / 2}deg)}82%{opacity:1}100%{opacity:0;transform:translate(${dx}px,${dy / 2}px) rotate(${turn}deg)}}` +
+    `.p${n}{transform-box:fill-box;transform-origin:center;animation-name:d${n};animation-timing-function:${EASE.inOut};animation-iteration-count:infinite}`
+  const body = petals
+  return {
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${height}" viewBox="0 0 ${wide} ${height}" preserveAspectRatio="xMinYMid slice">${body}${motionStyle(drift(0, 150, 5, 220) + drift(1, 120, -4, -260) + drift(2, 180, 3, 320))}${themeStyle(body)}</svg>`,
+    width: wide,
+    height,
+  }
+}
+
+/**
+ * The seam between the header and the figures, 8 px of air: while Claude works a soft light runs
+ * along it, one pass and a rest (`working`, a loop); as a turn ends one pass in the end's colour
+ * (`end`, its age and colour); else nothing. Very wide and cropped at the right like the cells.
+ */
+export const SEAM = { wide: 2400, height: 8, light: 320 }
+export const seamSvg = (opts: { working?: boolean; end?: { age: number | null; color: string } | null } = {}) => {
+  const { wide, height, light } = SEAM
+  const endDelay = opts.working || !opts.end ? null : oneShot(opts.end.age, MOTION.endSweepMs)
+  const color = opts.working ? HUE.clay : endDelay !== null ? opts.end!.color : null
+  const wrap = (inner: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${height}" viewBox="0 0 ${wide} ${height}" preserveAspectRatio="xMinYMid slice">${inner}</svg>`
+  if (!color) return { svg: wrap(''), width: wide, height }
+  // The light rests out of sight at the left (x < 0), so the still picture shows nothing.
+  const body =
+    `<defs><linearGradient id="seam" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="${color}" stop-opacity="0"/><stop offset=".6" stop-color="${color}" stop-opacity="1"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>` +
+    `<rect class="run" x="${-light}" y="${height / 2 - 1.5}" width="${light}" height="3" rx="1.5" fill="url(#seam)"/>`
+  const css = opts.working
+    ? `@keyframes run{0%{transform:translateX(0)}70%,100%{transform:translateX(${wide + light}px)}}.run{animation:run ${MOTION.sweepMs * 2}ms ${EASE.inOut} infinite}`
+    : `@keyframes run{from{transform:translateX(0)}to{transform:translateX(${wide + light}px)}}.run{animation:run ${MOTION.endSweepMs}ms ${EASE.inOut} ${endDelay} both}`
+  return { svg: wrap(body + motionStyle(css) + themeStyle(body)), width: wide, height }
 }
 
 /**
@@ -82,7 +183,7 @@ const cellH = (bars: boolean) => (bars ? CELL.bars : CELL.flat)
 export const cellSvg = (
   label: string,
   value: string,
-  opts: { icon?: IconName; sub?: string; percent?: number | null; color?: string; more?: { percent: number | null; color: string }[]; first?: boolean; bars?: boolean; gap?: number } = {},
+  opts: { icon?: IconName; sub?: string; percent?: number | null; color?: string; more?: { percent: number | null; color: string }[]; first?: boolean; bars?: boolean; gap?: number; alert?: number | null } = {},
 ) => {
   const C = CELL
   const H = cellH(opts.bars === true)
@@ -93,6 +194,11 @@ export const cellSvg = (
     `<rect x="${C.pad}" y="${y}" width="${C.meterW}" height="${h}" rx="${h / 2}" fill="${INK.track}"/>` +
     (pct > 0 ? `<rect x="${C.pad}" y="${y}" width="${Math.max(h, +((C.meterW * Math.min(100, pct)) / 100).toFixed(1))}" height="${h}" rx="${h / 2}" fill="${fill}"/>` : '')
   const meter = opts.bars && typeof opts.percent === 'number' && Number.isFinite(opts.percent) ? bar(46, 3, Math.max(0, opts.percent), color) : ''
+  // A meter just crossed into warning or danger (`alert`, the one-shot's age): a glow behind it pulses three times.
+  const alertDelay = meter ? oneShot(opts.alert, MOTION.alertMs) : null
+  const glow = alertDelay
+    ? `<rect class="alert" x="${C.pad - 4}" y="42.5" width="${C.meterW + 8}" height="10" rx="5" fill="${color}" opacity="0"/>`
+    : ''
   const more = opts.bars
     ? (opts.more ?? [])
         .slice(0, 1)
@@ -112,10 +218,14 @@ export const cellSvg = (
     (opts.icon ? iconGroup(opts.icon, INK.detail, C.pad, 5.5, C.iconSize, 2.2, 0) : '') +
     `<text x="${capX}" y="15.5" font-family="${SANS}" font-size="${C.capFs}" fill="${INK.label}">${esc(label)}</text>` +
     `<text x="${C.pad}" y="38" ${FACE} font-size="${C.fs}" font-weight="600" fill="${opts.color ?? INK.value}">${esc(value)}</text>` +
+    glow +
     meter +
     more +
     (sub ? `<text x="${C.pad}" y="${opts.bars ? 65 : 54}" font-family="${SANS}" font-size="${C.subFs}" fill="${INK.label}">${esc(sub)}</text>` : '')
-  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${C.wide}" height="${H + (opts.gap ?? 0)}" viewBox="0 0 ${C.wide} ${H + (opts.gap ?? 0)}" preserveAspectRatio="xMinYMid slice">${body}${themeStyle(body)}</svg>`, width: C.wide, height: H + (opts.gap ?? 0) }
+  const style = alertDelay
+    ? motionStyle(`@keyframes alert{0%,33%,66%,100%{opacity:0}16%,50%,83%{opacity:.38}}.alert{animation:alert ${MOTION.alertMs}ms ${EASE.inOut} ${alertDelay} both}`)
+    : ''
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${C.wide}" height="${H + (opts.gap ?? 0)}" viewBox="0 0 ${C.wide} ${H + (opts.gap ?? 0)}" preserveAspectRatio="xMinYMid slice">${body}${style}${themeStyle(body)}</svg>`, width: C.wide, height: H + (opts.gap ?? 0) }
 }
 /** The right end of a strip: the last cell's rounded corners, `bars` as tall as its cells. */
 export const capSvg = (bars: boolean, gap = 0) => {
@@ -148,7 +258,7 @@ const trackRect = (w: number, pos: 'first' | 'mid' | 'last' | 'only') => {
  * breathes only while `motion` (Claude works), in the first cell, a picture with no figure that
  * changes in it while it plays.
  */
-export const statusBarSvgs = (word: string, color: string, version: string, skills: string, from: string, motion = false, level = '') => {
+export const statusBarSvgs = (word: string, color: string, version: string, skills: string, from: string, motion = false, level = '', end: { age: number | null; as: 'done' | 'error' | 'stopped' } | null = null) => {
   const h = CTRL.height
   const fs = 11.5
   const pad = 13
@@ -160,14 +270,25 @@ export const statusBarSvgs = (word: string, color: string, version: string, skil
   const part = (t: string, fill: string, weight = 400, dx = 0) => `<tspan${dx ? ` dx="${dx}"` : ''} font-weight="${weight}" fill="${fill}">${esc(t)}</tspan>`
   const mid = (w: number, ...tspans: string[]) => `<text x="${w / 2}" y="${h / 2 + 4}" text-anchor="middle" ${FACE} font-size="${fs}" letter-spacing="${SPACING}">${tspans.join('')}</text>`
   type Cell = { alt: string; width: number; draw: (w: number) => string; loop?: boolean }
-  // PROCESS | VERSION : 1.17.0 | SKILL V36 [ FULL ] | SSH
+  // The turn's end, once: the dot pops with a burst when it went well, the state shakes when it
+  // failed, the dot fades in when it was stopped.
+  const endDelay = motion || !end ? null : oneShot(end.age, MOTION.endMs)
+  const pop = endDelay !== null && end?.as === 'done'
+  const shake = endDelay !== null && end?.as === 'error'
+  const fade = endDelay !== null && end?.as === 'stopped'
+  const dotAt = `transform-box:fill-box;transform-origin:center`
+  // PROCESS | VERSION : 1.18.3 | SKILL V36 [ FULL ] | SSH
   const cells: Cell[] = [
     {
       alt: word,
       width: pad + 14 + est(W, true) + pad,
       draw: () =>
-        `<circle cx="${pad + 3.5}" cy="${h / 2}" r="3.5" fill="${color}"${motion ? ' class="dot"' : ''}/>` +
-        `<text x="${pad + 14}" y="${h / 2 + 4}" ${FACE} font-size="${fs}" font-weight="600" letter-spacing="${SPACING}" fill="${INK.value}">${esc(W)}</text>`,
+        (shake ? '<g class="shake">' : '') +
+        // The ping: a ring that leaves the dot and fades, at rest unseen (opacity 0).
+        (motion || pop ? `<circle cx="${pad + 3.5}" cy="${h / 2}" r="3.5" fill="none" stroke="${color}" stroke-width="1.2" opacity="0" class="${motion ? 'ping' : 'burst'}"/>` : '') +
+        `<circle cx="${pad + 3.5}" cy="${h / 2}" r="3.5" fill="${color}"${motion ? ' class="dot"' : pop ? ' class="pop"' : fade ? ' class="fade"' : ''}/>` +
+        `<text x="${pad + 14}" y="${h / 2 + 4}" ${FACE} font-size="${fs}" font-weight="600" letter-spacing="${SPACING}" fill="${INK.value}">${esc(W)}</text>` +
+        (shake ? '</g>' : ''),
       loop: motion,
     },
     {
@@ -182,7 +303,21 @@ export const statusBarSvgs = (word: string, color: string, version: string, skil
     },
     { alt: from, width: est(from.toUpperCase(), true) + pad * 2, draw: w => mid(w, part(from.toUpperCase(), INK.label, 600)) },
   ]
-  const style = motion ? motionStyle(`@keyframes dot{50%{opacity:.35}}.dot{animation:dot ${MOTION.haloMs}ms ${EASE.inOut} infinite}`) : ''
+  const style = motion
+    ? motionStyle(
+        `@keyframes dot{50%{opacity:.35}}.dot{animation:dot ${MOTION.haloMs}ms ${EASE.inOut} infinite}` +
+          `@keyframes ping{0%{opacity:.6;transform:scale(1)}60%,100%{opacity:0;transform:scale(2.6)}}.ping{${dotAt};animation:ping ${MOTION.haloMs}ms ${EASE.out} infinite}`,
+      )
+    : pop
+      ? motionStyle(
+          `@keyframes pop{0%{transform:scale(.3)}55%{transform:scale(1.35)}100%{transform:scale(1)}}.pop{${dotAt};animation:pop ${MOTION.endMs}ms ${EASE.spring} ${endDelay} both}` +
+            `@keyframes burst{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(3.2)}}.burst{${dotAt};animation:burst ${MOTION.endMs}ms ${EASE.out} ${endDelay} both}`,
+        )
+      : shake
+        ? motionStyle(`@keyframes shake{0%,100%{transform:translateX(0)}15%,55%{transform:translateX(-2px)}35%,75%{transform:translateX(2px)}}.shake{animation:shake ${MOTION.endMs}ms ${EASE.inOut} ${endDelay} both}`)
+        : fade
+          ? motionStyle(`@keyframes fade{from{opacity:.15}}.fade{animation:fade ${MOTION.endMs}ms ${EASE.out} ${endDelay} both}`)
+          : ''
   return cells.map((c, i) => {
     const pos = i === 0 ? 'first' : i === cells.length - 1 ? 'last' : 'mid'
     const body = trackRect(c.width, pos) + (i > 0 ? `<path d="M.5 7V${h - 7}" stroke="${INK.line}"/>` : '') + c.draw(c.width)
@@ -195,7 +330,7 @@ export const statusBarSvgs = (word: string, color: string, version: string, skil
  * The band wraps them.
  */
 export const SKILL_CHIP = { height: 20, fs: 11, pad: 9 }
-export const skillChipSvg = (name: string) => {
+export const skillChipSvg = (name: string, loaded?: number | null) => {
   const P = SKILL_CHIP
   const w = Math.ceil(P.pad + 12 + labelWidth(name, P.fs) + P.pad)
   const h = P.height
@@ -203,7 +338,12 @@ export const skillChipSvg = (name: string) => {
     `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="${(h - 1) / 2}" fill="${HUE.card}" stroke="${INK.line}"/>` +
     `<circle cx="${P.pad + 2.5}" cy="${h / 2}" r="2.5" fill="${HUE.clay}"/>` +
     `<text x="${P.pad + 12}" y="${h / 2 + 4}" font-family="${SANS}" font-size="${P.fs}" fill="${INK.label}">${esc(name)}</text>`
-  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}${themeStyle(body)}</svg>`, width: w, height: h }
+  // A skill just loaded (`loaded`, the one-shot's age): the chip springs in from its middle.
+  const pop = oneShot(loaded, MOTION.chipMs)
+  const style = pop
+    ? motionStyle(`@keyframes chip{from{opacity:0;transform:scale(.6)}}.chip{transform-box:fill-box;transform-origin:center;animation:chip ${MOTION.chipMs}ms ${EASE.spring} ${pop} both}`)
+    : ''
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${pop ? `<g class="chip">${body}</g>` : body}${style}${themeStyle(body)}</svg>`, width: w, height: h }
 }
 
 /** The height every control on the band shares, and its type. */
@@ -214,14 +354,19 @@ export const CTRL = { height: 26, fs: 12.5 }
  * rounded track: the track's ends are on the first and last, and the level in use is a lit pill
  * inset in its segment (clay, or `litColor`), dark ink on it. `pos` says which end it is.
  */
-export const segmentSvg = (label: string, opts: { lit?: boolean; litColor?: string; pos: 'first' | 'mid' | 'last' | 'only' }) => {
+export const segmentSvg = (label: string, opts: { lit?: boolean; litColor?: string; pos: 'first' | 'mid' | 'last' | 'only'; picked?: number | null }) => {
   const h = CTRL.height
   const w = Math.max(46, Math.ceil(labelWidth(label, CTRL.fs, true) + 24))
   const track = trackRect(w, opts.pos)
-  const pill = opts.lit ? `<rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="${(h - 6) / 2}" fill="${opts.litColor ?? HUE.clay}"/>` : ''
+  // Just picked (`picked`, the one-shot's age): the pill springs in from its middle.
+  const pick = opts.lit ? oneShot(opts.picked, MOTION.pickMs) : null
+  const pill = opts.lit ? `<rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="${(h - 6) / 2}" fill="${opts.litColor ?? HUE.clay}"${pick ? ' class="pick"' : ''}/>` : ''
   const text = `<text x="${w / 2}" y="${h / 2 + 4.6}" text-anchor="middle" font-family="${SANS}" font-size="${CTRL.fs}" font-weight="${opts.lit ? 600 : 500}" fill="${opts.lit ? HUE.night : INK.label}">${esc(label)}</text>`
   const body = track + pill + text
-  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}${themeStyle(body)}</svg>`, width: w, height: h }
+  const style = pick
+    ? motionStyle(`@keyframes pick{from{opacity:0;transform:scale(.55,.7)}}.pick{transform-box:fill-box;transform-origin:center;animation:pick ${MOTION.pickMs}ms ${EASE.spring} ${pick} both}`)
+    : ''
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}${style}${themeStyle(body)}</svg>`, width: w, height: h }
 }
 
 /** The Save control: an outlined pill to press, or a quiet "Saved" once the level is the default. */
