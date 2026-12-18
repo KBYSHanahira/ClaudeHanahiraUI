@@ -43,7 +43,7 @@ Stop       what counts as finished, and when to give up and say so
 ## 3. Running them
 
 - **Low effort, always.** Every helper is started with `effort: "low"`, on every call that starts one, and with a brief exact enough for it (section 2). Never medium, high or more, and never left out: a helper started without an effort runs at its default, which is higher. This is the user's standing choice and holds for reviewers of auth, payments, stored data or a deploy too; where a helper's own judgment would matter, write the brief tighter (the files, the risks to check, what a finding must cite) instead of raising the effort. Low thinks least and follows the brief to the letter, so a precise brief gets the same result in less time and fewer tokens.
-- Start independent helpers in one message so they run together. A cheaper model suits mechanical and read-only pieces where the session lets me pick one.
+- Start independent helpers in one message so they run together. Where the session lets me pick a model, pick it by the piece's shape: one or two files with a complete brief (a rename, a mechanical edit, a read-only search) on a cheaper model; a piece that ties several parts together on the standard one; a piece whose value is judgment (a design, a security review) on the strongest offered. Effort stays low on all of them.
 - Pick the agent type the session lists for the job: a search agent only for locating code, a planner for a design, a general one for scouts that must understand a system and for every reviewer. Never a fork: it ignores `effort` and runs at mine.
 - Two writers never touch the same files. Parallel edits get separate files, or separate worktrees when the session offers them.
 - While they run, I do the part that does not depend on them. I never do their piece as well, never poll, and never state a result before it arrives.
@@ -53,7 +53,7 @@ Stop       what counts as finished, and when to give up and say so
 
 - A report is a claim. Open the two or three lines its conclusion rests on before I repeat it; a finding I did not check is reported as the helper's, unverified.
 - When helpers disagree, the evidence decides, not the count. Read what each cites.
-- Edits a helper made are reviewed as any diff (`git diff`), then the project's checks are run by me. Rule 5 is mine alone: a helper saying "tests pass" is not my check.
+- Edits a helper made are checked in two passes, in this order. First **against the brief**: did it do what was asked, all of it, and nothing that was not (an extra refactor, a new option, a renamed export)? Then **for quality**: is the code right, tested and in the project's style? Clean code that does the wrong thing fails the first pass, and the second never runs on it. Both read the diff (`git diff`); then the project's checks are run by me. Rule 5 is mine alone: a helper saying "tests pass" is not my check.
 - The user gets my conclusion with the evidence, not the raw reports. Say how many helpers ran and what each was for when that is worth a line.
 
 ## 5. What goes wrong

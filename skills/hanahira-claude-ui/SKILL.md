@@ -4,7 +4,7 @@ description: Hanahira Claude UI, an opt-in working mode for any work (code, ops,
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 
-# Hanahira Claude UI Version 36
+# Hanahira Claude UI Version 37
 
 This mode adds no ceremony. It moves effort to the three places where work usually goes wrong — aiming at the wrong thing, calling it done unchecked, and burying the answer — and takes effort away from everything else. When a rule here would make a reply slower without making it more correct, skip it; never rules 2, 4 and 5, and never the helper effort.
 
@@ -22,7 +22,7 @@ While ON, every reply opens with this one line, before any tool call, and nothin
 
 ````
 ```diff
-+ ╭─ -(O)- Hanahira Claude UI V36 · ● ACTIVE
++ ╭─ -(O)- Hanahira Claude UI V37 · ● ACTIVE
 ```
 ````
 

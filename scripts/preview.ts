@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AGENT_CHIP, agentChipParts, prettyModel } from '../hooks/agents'
 import { HUE, INK, fmtClock, fmtElapsed } from '../hooks/chat'
-import { CELL, SANS, capSvg, cellSvg, headSvg, markSvg, saveSvg, segmentSvg, skillChipSvg, statusBarSvgs } from '../hooks/hud'
+import { CELL, SANS, capSvg, cellSvg, headSvg, markSvg, saveSvg, segmentSvg, skillChipSvg, statusBarSvgs, switchEndSvg } from '../hooks/hud'
 import type { IconName } from '../hooks/icons'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from '../hooks/version'
 import type { Agent } from '../types'
@@ -59,12 +59,16 @@ const levels = ['Off', 'Lite', 'Full', 'Ultra'].map((l, i) => segmentSvg(l, { li
 const save = saveSvg(true)
 let bx = R - save.width
 parts.push(nest(dark(save.svg), bx, top + 1))
-bx -= 8 + levels.reduce((n, l) => n + l.width, 0)
+const ends = [switchEndSvg('left'), switchEndSvg('right', true)]
+bx -= 8 + ends[0]!.width * 2 + levels.reduce((n, l) => n + l.width, 0)
+parts.push(nest(dark(ends[0]!.svg), bx, top + 1))
+bx += ends[0]!.width
 const levelsX = bx
 levels.forEach(l => {
   parts.push(nest(dark(l.svg), bx, top + 1))
   bx += l.width
 })
+parts.push(nest(dark(ends[1]!.svg), bx, top + 1))
 // the state bar sits just left of the switch
 const bar = statusBarSvgs('Working', HUE.clay, VERSION, `V${SKILLS_VERSION}`, SKILLS_FROM, false, 'ULTRA')
 let stx = levelsX - 16 - bar.reduce((n, c) => n + c.width, 0)
@@ -78,7 +82,7 @@ const strips: Col[][] = [
   [
     { icon: 'layers', label: 'Context', value: '15%', sub: '849k left · 1M', percent: 15, color: HUE.clay },
     { icon: 'timer', label: '5h limit', value: '4%', sub: 'resets 3h 59m', percent: 4, color: HUE.clay },
-    { icon: 'calendar', label: '7d limit', value: '22%', sub: 'resets 2d 8h · fable 41%', percent: 22, color: HUE.clay, more: [{ percent: 41, color: HUE.sky }] },
+    { icon: 'calendar', label: '7d limit', value: '22%', sub: '2d 8h · fable 41%', percent: 22, color: HUE.clay, more: [{ percent: 41, color: HUE.sky, name: 'fable' }] },
     { icon: 'bolt', label: 'Speed', value: '58', sub: 'tok/s · peak 81', percent: 72, color: HUE.clay },
   ],
   [
@@ -89,23 +93,24 @@ const strips: Col[][] = [
   ],
 ]
 let ty = top + mark.height + 8
-const cellW = BAND / 4
-strips.forEach((row, r) => {
-  const bars = r === 0
+// a wide pane: the two halves touch, one strip
+const cellW = BAND / 8
+;[strips.flat()].forEach((row, r) => {
+  const bars = true
   row.forEach((c, j) => {
-    const art = cellSvg(c.label, c.value, { icon: c.icon, sub: c.sub, percent: c.percent, color: c.color, more: c.more, first: j === 0, bars, gap: 6 })
+    const art = cellSvg(c.label, c.value, { icon: c.icon, sub: c.sub, percent: c.percent, color: c.color, more: c.more, first: j === 0, mark: r === 0, bars, gap: 6 })
     const w = j === row.length - 1 ? cellW - CELL.capW : cellW
     // a cell is cropped at its right, as the band's box does
     parts.push(`<svg x="${X0 + j * cellW}" y="${ty}" width="${w}" height="${art.height}" viewBox="0 0 ${w} ${art.height}">${nest(dark(art.svg), 0, 0)}</svg>`)
     if (j === row.length - 1) parts.push(nest(dark(capSvg(bars, 6).svg), R - CELL.capW, ty))
   })
-  ty += (bars ? CELL.bars : CELL.flat) + 6
+  ty += CELL.bars + 6
 })
 let ry = ty + 2
 // the skills in use, one row of chips at the foot
 let sx = X0
-parts.push(`<text x="${sx}" y="${ry + 15}" ${font} font-size="12" fill="${INK.detail}">Skills</text>`)
-sx += 46
+parts.push(`<text x="${sx}" y="${ry + 14}" font-family="ui-monospace,Menlo,monospace" font-size="12" fill="${HUE.clay}">skills</text>`)
+sx += 50
 for (const n of ['core', 'design', 'debug-test', 'frontend', 'backend', 'data', 'perf', 'security']) {
   const c = skillChipSvg(n)
   parts.push(nest(dark(c.svg), sx, ry))

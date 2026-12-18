@@ -97,18 +97,17 @@ export const themed = (svg: string) => svg.replace(/<\/svg>$/, `${themeStyle(svg
 export const MOTION = {
   haloMs: 2400, // the state dot's breath and its ping, once
   blinkMs: 5400, // the bot's blink, once per round while Claude works
-  runeMs: 6000, // the magic circle's outer ring, once round (the inner turns back, faster)
-  castMs: 900, // the wizard's beat: the wand thrusts, the orb pulses, sparks fly
+  castMs: 900, // an agent card's sprite hopping while it runs
+  conductMs: 1600, // the bot conducting while Claude works: one bar of four beats
   spinMs: 1100, // a running agent card's ring, once round
   checkMs: 420, // a finished agent card's check, drawn in once
   endMs: 760, // the turn's end: the state dot's pop (or shake), the bot's hop
   pickMs: 380, // a level picked: its pill springs in
   enterMs: 420, // an agent card coming in
-  flipMs: [260, 380, 530], // the beams' characters taking turns, three groups at their own pace
-  beamMs: 3400, // a beam of characters fired across the header while Claude works (each lane its own pace)
+  tapMs: 420, // the crew typing: one key down and up, each hand in turn
+  codeMs: 2400, // a bit of code popping up off a crew bot's laptop, once a round
   sweepMs: 2600, // the light along the band's seam while Claude works: one pass, then a rest
   endSweepMs: 1200, // the turn's end: one pass of its colour along the seam
-  thinkMs: 1800, // the bot looking about while a tool runs long
   sleepMs: 3600, // the bot's breath, and a z rising, while it sleeps
   alertMs: 1800, // a meter crossing into warning or danger: three soft pulses
   chipMs: 420, // a skill chip coming in as its skill loads

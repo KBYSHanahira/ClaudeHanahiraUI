@@ -39,13 +39,18 @@ Rules for steps:
 - Each step leaves the system working. A step that breaks things "until step 6" is two steps in the wrong order.
 - Each step is small enough to verify on its own and to describe in one line.
 - The riskiest or least certain step comes first, so a wrong approach fails early and cheaply.
+- Each step says what it needs from earlier steps and what it hands on: the exact names, signatures, files and shapes. A later step, or a helper working from the plan alone, then builds against what exists instead of guessing a name.
 - Every irreversible or outward action is named with its exact target. Approving a plan is not a yes to each of them: a destructive write, push, merge or access change the user did not name in their own words still gets its own yes when reached.
+
+Before handing the plan over, read it once against the request, as a stranger would: every requirement has a step; no step says "TBD", "handle errors" or "similar to step 3" in place of the real content; the names a step hands on are the names the next step uses. Then add one line of **gaps**: the inputs and failures the request implies that no step covers (an empty list, a retry, a second user at the same time), so the reviewer knows where to look first.
 
 A project (many days, several components) gets a short design document before the plan: the problem, the chosen approach and the rejected one, the data it holds, the interfaces between parts, how it is run and tested. The design gets the user's yes when they asked to see it first; otherwise state it in a line and go on to the plan.
 
 ## 4. Execute
 
 Follow the plan in order. After each step, run its check and read the result before starting the next. When reality differs from the plan — a file is not what was assumed, a step fails twice — stop and say what changed and what I propose instead. A plan is not permission to push through a surprise.
+
+On work long enough to outlive the context (many steps, several sessions), keep a short progress file beside the plan: each finished step with its commit, each place the work left the plan and why, what is next. A run that loses its context picks up from that file, not from memory, and the departures stay visible to whoever reviews it.
 
 Steps that share no files or state run side by side, one helper each (low effort); mark them in the plan, add a fresh-reviewer step for every change of more than a few lines, and see `references/agents.md` for the briefs.
 

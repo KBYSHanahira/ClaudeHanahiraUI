@@ -19,6 +19,8 @@ export const SERIF = "'Anthropic Serif',anthropicSerif,Georgia,'Times New Roman'
 /** Figures keep a fixed width, so a changing number does not shift its neighbours. */
 export const FACE = `font-family="${SANS}" style="font-variant-numeric:tabular-nums lining-nums"`
 export const SERIF_FACE = `font-family="${SERIF}" style="font-variant-numeric:tabular-nums lining-nums"`
+/** The band's mono, for the small print: versions, the level switch, the skills. */
+export const MONO = "ui-monospace,'SF Mono',Menlo,Consolas,'Noto Sans Mono',monospace"
 
 /** The paper-white of the burst on its clay tile, the same in both themes (not an INK colour, so the light swap leaves it). */
 const CREAM = '#fffdf8'
@@ -26,15 +28,14 @@ const CREAM = '#fffdf8'
 /**
  * The Claude bot: the pixel mascot (a clay body with two arms, four legs and two black eyes) drawn on a
  * 12 x 8 grid, in a mood, each a loop in a picture that holds no figure (so it never restarts):
- * - `cast`, while Claude works: the wizard. A pointed hat on, a wand raised in the right hand, its
- *   orb pulsing and sparks flying off it to the right, the arm thrusting in time, and a blink;
- * - `think`, while a tool runs long: hat on, it stands and looks about, eyes to one side, then the other;
+ * - `cast`, while Claude works: the conductor. A baton in the right hand beating a four-count from
+ *   the shoulder, the left hand keeping time, and a blink;
  * - `sleep`, idle a while: eyes shut, a slow breath, and a small z rising from beside its head;
  * - `rest`: still.
  * As a turn ends (`end`, the one-shot's age and how it ended) it cheers, arms up twice, when it went
  * well, and winces, eyes squeezed, when it failed. Every motion stays inside its 28 px.
  */
-export type Mood = 'rest' | 'cast' | 'think' | 'sleep'
+export type Mood = 'rest' | 'cast' | 'sleep'
 export const MARK = { size: 28 }
 const BOT = { u: 3.5, cols: 12, rows: 8 }
 export const markSvg = (mood: Mood = 'rest', end: { age: number | null; as: 'done' | 'error' | 'stopped' } | null = null) => {
@@ -47,57 +48,36 @@ export const markSvg = (mood: Mood = 'rest', end: { age: number | null; as: 'don
   const blinkCss =
     `@keyframes blink{0%,44%,50%,100%{transform:scale(1,1)}47%{transform:scale(1,.15)}}` +
     `.blink{transform-box:fill-box;transform-origin:center;animation:blink ${MOTION.blinkMs}ms linear infinite}`
-  // The wizard's hat, in half pixels so it can come to a point in three rows: a plum cone leaning
-  // right, widening a half pixel each row, a sand band round its foot and a brim wider than the body.
-  const h = u / 2
-  const half = (c0: number, c1: number, row: number, fill: string) => `<rect x="${c0 * h}" y="${row * h}" width="${(c1 - c0) * h}" height="${h}" fill="${fill}"/>`
-  const hat =
-    half(15, 17, 0, HUE.plum) + half(13, 17, 1, HUE.plum) + half(11, 18, 2, HUE.plum) + half(9, 19, 3, HUE.sand) + half(2, 22, 4, HUE.plum) + half(3, 21, 5, HUE.plum)
-  // Under the hat the body is three rows: the eyes in the middle one, the legs below.
-  const wizard = (eyes: string, rightArm: string) =>
-    hat + r(2, 3, 8, 3, HUE.clay) + r(0, 4, 2, 2, HUE.clay) + rightArm + eyes + [2, 4, 7, 9].map(c => r(c, 6, 1, 2, HUE.clay)).join('')
+  // The bot as it is, with the eyes given: body, both arms out, four legs.
+  const plain = (eyes: string, right = r(10, 2, 2, 2, HUE.clay), left = r(0, 2, 2, 2, HUE.clay)) =>
+    r(2, 0, 8, 6, HUE.clay) + left + right + eyes + [2, 4, 7, 9].map(c => r(c, 6, 1, 2, HUE.clay)).join('')
 
   if (mood === 'cast') {
-    // The right arm raised with the wand, its orb at the top right corner.
-    const ox = 11.5 * u
-    const oy = 0.6 * u
-    const sparks = [0, 1, 2]
-      .map(i => `<rect class="spark s${i}" x="${ox - 1}" y="${oy - 1}" width="2" height="2" fill="${HUE.sand}" opacity="0"/>`)
-      .join('')
-    const arm =
-      `<g class="thrust">${r(10, 3, 2, 1, HUE.clay)}${r(11, 1, 1, 2, HUE.sand)}` +
-      `<circle class="halo" cx="${ox}" cy="${oy}" r="4.5" fill="${CREAM}" fill-opacity=".28"/>` +
-      `<circle class="orb" cx="${ox}" cy="${oy}" r="2" fill="${CREAM}"/></g>`
-    const body = wizard(r(3, 4, 1, 1, HUE.night, 'blink') + r(8, 4, 1, 1, HUE.night, 'blink'), arm) + sparks
-    const beat = MOTION.castMs
+    // While Claude works it conducts: the baton in the right hand beats a four-count, swinging from
+    // the shoulder, and the left hand keeps time; it blinks now and then.
+    const sx = 10 * u
+    const sy = 3 * u
+    const baton =
+      `<g class="baton">${r(10, 2, 2, 2, HUE.clay)}` +
+      `<path d="M${11 * u} ${2 * u}L${11.2 * u} ${0.4 * u}" stroke="${CREAM}" stroke-width="1.3" stroke-linecap="round"/>` +
+      `<circle cx="${11.2 * u}" cy="${0.4 * u}" r="0.9" fill="${HUE.sand}"/></g>`
+    const keep = `<g class="keep">${r(0, 2, 2, 2, HUE.clay)}</g>`
+    const beat = MOTION.conductMs
     const css =
       blinkCss +
-      `@keyframes thrust{0%,60%,100%{transform:translateY(0)}20%{transform:translateY(-1px)}}.thrust{animation:thrust ${beat}ms ${EASE.out} infinite}` +
-      `@keyframes halo{0%,100%{transform:scale(.7);opacity:.5}30%{transform:scale(1.25);opacity:1}}.halo{transform-box:fill-box;transform-origin:center;animation:halo ${beat}ms ${EASE.out} infinite}` +
-      `@keyframes orb{0%,100%{transform:scale(.85)}30%{transform:scale(1.2)}}.orb{transform-box:fill-box;transform-origin:center;animation:orb ${beat}ms ${EASE.out} infinite}` +
-      // Sparks fly off the orb, right and a little up or down, fading out.
-      ([[6, -3], [7, 2], [5, 5]] as const)
-        .map(([dx, dy], i) =>
-          `@keyframes s${i}{0%{opacity:0;transform:translate(0,0)}15%{opacity:1}100%{opacity:0;transform:translate(${dx}px,${dy}px)}}` +
-          `.s${i}{animation:s${i} ${beat}ms ${EASE.out} ${-Math.round((beat / 3) * i)}ms infinite}`,
-        )
-        .join('')
-    return wrap(body, css)
+      // Down, left, right, up: the four-beat pattern, each beat landing with a small rebound.
+      `@keyframes baton{0%{transform:rotate(-14deg)}22%{transform:rotate(16deg)}30%{transform:rotate(12deg)}` +
+      `47%{transform:rotate(-4deg)}72%{transform:rotate(10deg)}100%{transform:rotate(-14deg)}}` +
+      `.baton{transform-origin:${sx}px ${sy}px;animation:baton ${beat}ms ${EASE.inOut} infinite}` +
+      `@keyframes keep{0%,100%{transform:translateY(0)}22%,72%{transform:translateY(1px)}47%{transform:translateY(-1px)}}` +
+      `.keep{animation:keep ${beat}ms ${EASE.inOut} infinite}`
+    return wrap(plain(r(3, 1, 1, 1, HUE.night, 'blink') + r(8, 1, 1, 1, HUE.night, 'blink'), baton, keep), css)
   }
 
-  const think = mood === 'think'
   const sleep = mood === 'sleep'
   const delay = mood !== 'rest' || !end ? null : oneShot(end.age, MOTION.endMs)
   const cheer = delay !== null && end?.as === 'done'
   const wince = delay !== null && end?.as === 'error'
-  if (think) {
-    // Still in the hat while a tool runs: the wand down, the eyes looking about.
-    const look = `<g class="look">${r(3, 4, 1, 1, HUE.night)}${r(8, 4, 1, 1, HUE.night)}</g>`
-    const css =
-      `@keyframes look{0%,20%{transform:translateX(0)}25%,45%{transform:translateX(${u / 2}px)}50%,70%{transform:translateX(0)}75%,95%{transform:translateX(-${u / 2}px)}100%{transform:translateX(0)}}` +
-      `.look{animation:look ${MOTION.thinkMs}ms steps(1,end) infinite}`
-    return wrap(wizard(look, r(10, 4, 2, 2, HUE.clay)), css)
-  }
   // Asleep, the eyes are shut: a thin line low in the eye's square.
   const eye = (c: number) =>
     sleep
@@ -130,86 +110,122 @@ export const markSvg = (mood: Mood = 'rest', end: { age: number | null; as: 'don
 }
 
 /**
- * Context beams through the header's open middle while Claude works: streams of Japanese characters
- * fired to the right in three lanes, each a bright head with a fading trail and a thin light under
- * it, like the conversation's context being sent on. One very wide picture, cropped at the right
- * (`slice`), so the beams cross however wide the pane is. A loop with no figure in it: the
- * characters are fixed, the same on every redraw, so it never restarts; each beam rests left of
- * the picture (out of sight) and is seen only while it flies. Every place in a beam holds two
- * characters that take turns, in three groups that flip at their own pace, so the words keep
- * changing as they fly.
+ * The coding crew in the header's open middle while Claude works: Claude's bots facing out, typing
+ * on a laptop with the code mark on its lid, a bit of code popping up off each screen now and then. How many sit down follows the level (OFF one,
+ * Lite two, Full four, Ultra six), and who they are follows the skills loaded: each part wears its
+ * own hat; the core is the programmer, bare-headed as the mascot is, and so are the helpers in the
+ * seats the loaded parts do not fill.
+ * A loop with no figure in it: the same picture on every redraw while the crew holds, so it never
+ * restarts. Cropped at the right (`slice`) on a narrow pane.
  */
-export const BEAMS = { wide: 2400, height: 28, lanes: [10, 17, 24], perLane: 12, fs: 7, step: 7.6 }
-const BEAM_HEAD = '#f4a37f'
-const KANA = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン文字雨光流送記憶会話'
-export const beamsSvg = () => {
-  const { wide, height, lanes, perLane, fs, step } = BEAMS
-  const font = `font-family="'Yu Gothic','Meiryo','Hiragino Sans','Noto Sans CJK JP','Noto Sans JP',monospace" font-size="${fs}" font-weight="600"`
-  let css = ''
-  const beams = lanes
-    .map((y, l) =>
-      Array.from({ length: perLane }, (_, b) => {
-        const n = 9 + ((l * 5 + b * 7) % 8) // characters in the beam
-        const len = n * step
-        const dur = MOTION.beamMs + l * 430 + ((b * 290) % 700)
-        // Even spacing along the lane, offset per lane, so a beam is always somewhere in sight.
-        const lag = Math.round(((b / perLane) + l * 0.17) * dur) % dur
-        // Each place: one character, and the one that takes its turn; split into three flip groups.
-        const groups = [0, 1, 2].map(() => ({ a: '', b: '' }))
-        for (let i = 0; i < n; i++) {
-          const pick = (k: number) => KANA.charAt((Math.imul(l * 97 + b * 31 + i * 7 + k * 13 + 1, 2654435761) >>> 0) % KANA.length)
-          const head = i === n - 1
-          // The trail fades toward its tail; the head is the brightest, in a light clay that reads on both themes.
-          const op = head ? 1 : (0.12 + (0.68 * (i + 1)) / n).toFixed(2)
-          const glyph = (ch: string) => `<text x="${(i * step).toFixed(1)}" y="${y}" fill="${head ? BEAM_HEAD : HUE.clay}" fill-opacity="${op}">${ch}</text>`
-          const g = groups[(i * 7 + b) % 3]!
-          g.a += glyph(pick(0))
-          g.b += glyph(pick(1))
-        }
-        const chars = groups
-          .map((g, k) => (g.a ? `<g class="fa f${k}">${g.a}</g><g class="fb f${k}" opacity="0">${g.b}</g>` : ''))
-          .join('')
-        // A soft streak behind the characters, brightening to a glow at the head.
-        const light =
-          `<rect x="0" y="${y - fs + 1}" width="${len + 2}" height="${fs}" rx="${fs / 2}" fill="url(#beam)"/>` +
-          `<circle cx="${len - step / 2}" cy="${y - fs / 2 + 1}" r="${fs * 0.75}" fill="url(#glow)"/>`
-        const id = `b${l}${b}`
-        css += `.${id}{animation:fire ${dur}ms linear -${lag}ms infinite}`
-        // The place at rest is an attribute on the outer group; the flight is CSS on the inner one.
-        return `<g transform="translate(${-len - 10} 0)"><g class="${id}" ${font}>${light}${chars}</g></g>`
-      }).join(''),
-    )
+export const CREW = { height: 28, seat: 36, pad: 4 }
+export const CREW_SIZE = { off: 1, lite: 2, full: 4, ultra: 6 } as const
+type Hat = 'cap' | 'beret' | 'helmet' | 'antenna' | 'phones' | 'band'
+/** Each part's hat and its colour; a part not named here gets one picked from its name. */
+const HATS: Record<string, readonly [Hat, string]> = {
+  design: ['beret', HUE.brick],
+  frontend: ['cap', HUE.sky],
+  backend: ['helmet', HUE.sand],
+  api: ['antenna', HUE.moss],
+  mcp: ['antenna', HUE.sky],
+  data: ['helmet', HUE.sky],
+  security: ['band', HUE.brick],
+  'debug-test': ['cap', HUE.brick],
+  perf: ['band', HUE.sand],
+  devops: ['helmet', HUE.moss],
+  remote: ['phones', HUE.sky],
+  network: ['antenna', HUE.sand],
+  windows: ['cap', HUE.sky],
+  automation: ['phones', HUE.moss],
+  ai: ['antenna', HUE.plum],
+  mobile: ['cap', HUE.moss],
+  browser: ['cap', HUE.sand],
+  'claude-remote': ['phones', HUE.plum],
+}
+/** The colour of a part's hat, as its square in the skills row shows it; clay for the core. */
+export const hatTint = (part: string) => (part === 'core' ? HUE.clay : hatOf(part)[1] || HUE.clay)
+const hatOf = (part: string): readonly [Hat, string] | readonly [null, string] => {
+  if (part === 'core') return [null, '']
+  const known = HATS[part]
+  if (known) return known
+  let n = 0
+  for (const ch of part) n = (n * 31 + ch.charCodeAt(0)) >>> 0
+  const kinds: Hat[] = ['cap', 'beret', 'helmet', 'antenna', 'phones', 'band']
+  const hues = [HUE.sky, HUE.moss, HUE.sand, HUE.brick, HUE.plum]
+  return [kinds[n % kinds.length]!, hues[n % hues.length]!]
+}
+/**
+ * Who sits down: as many seats as the level gives, the core first when it is loaded, then the parts
+ * loaded most recently; `null` is a bare-headed helper.
+ */
+export const crewMembers = (level: keyof typeof CREW_SIZE, loaded: readonly string[]): (string | null)[] => {
+  const seats = CREW_SIZE[level]
+  const parts = level === 'off' ? [] : [...new Set(loaded.length ? loaded : ['core'])]
+  const core = parts.includes('core') ? ['core'] : []
+  const rest = parts.filter(p => p !== 'core')
+  const picked = [...core, ...rest.slice(Math.max(0, rest.length - (seats - core.length)))].slice(0, seats)
+  return [...picked, ...Array<null>(seats - picked.length).fill(null)]
+}
+export const crewSvg = (members: readonly (string | null)[]) => {
+  const { height, seat, pad } = CREW
+  const width = pad * 2 + members.length * seat
+  const r = (x: number, y: number, w: number, h: number, fill: string, cls = '') =>
+    `<rect${cls ? ` class="${cls}"` : ''} x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`
+  // A hat, drawn for a body 16 wide whose top is at y 6; the seat moves it onto the bot.
+  const hat = (kind: Hat, c: string) => {
+    switch (kind) {
+      case 'cap':
+        return r(4, 3, 16, 3, c) + r(16, 5, 8, 1.5, c)
+      case 'beret':
+        return `<ellipse cx="11" cy="5" rx="9" ry="2.6" fill="${c}"/>` + r(10.5, 1.4, 2, 1.6, c)
+      case 'helmet':
+        return `<rect x="5" y="1.5" width="14" height="5" rx="3" fill="${c}"/>` + r(2, 5, 20, 1.5, c) + r(11, 1.5, 2, 4, CREAM)
+      case 'antenna':
+        return r(11.5, 3.5, 1, 2.5, INK.label) + `<circle cx="12" cy="3.8" r="1.8" fill="${c}"/>`
+      case 'phones':
+        return `<path d="M4 9V6Q12 -2 20 6V9" fill="none" stroke="${c}" stroke-width="1.6"/>` + r(2, 8, 3, 4, c) + r(19, 8, 3, 4, c)
+      case 'band':
+        return r(4, 6, 16, 1.5, c) + r(20, 6.5, 3, 1, c) + r(21, 8, 3, 1, c)
+    }
+  }
+  let css =
+    `@keyframes crewTap{0%,49.9%{transform:translateY(0)}50%,100%{transform:translateY(1px)}}` +
+    `@keyframes crewPop{0%{opacity:0;transform:translateY(2px)}20%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}` +
+    `@keyframes crewBlink{0%,44%,50%,100%{transform:scale(1,1)}47%{transform:scale(1,.15)}}` +
+    `.crewBlink{transform-box:fill-box;transform-origin:center;animation:crewBlink ${MOTION.blinkMs}ms linear infinite}`
+  const body = members
+    .map((m, i) => {
+      const x = pad + i * seat
+      const lag = Math.round(((i * 37) % 100) * (MOTION.tapMs / 100))
+      css +=
+        `.crewHl${i}{animation:crewTap ${MOTION.tapMs}ms linear -${lag}ms infinite}` +
+        `.crewHr${i}{animation:crewTap ${MOTION.tapMs}ms linear -${lag + MOTION.tapMs / 2}ms infinite}` +
+        `.crewPp${i}{animation:crewPop ${MOTION.codeMs}ms ${EASE.out} -${Math.round(((i * 0.37) % 1) * MOTION.codeMs)}ms infinite}`
+      const [kind, color] = m === null ? ([null, ''] as const) : hatOf(m)
+      // The bot facing out, at a 2 px unit, eyes down on its work, both hands on the keys.
+      const bot =
+        r(8, 4, 16, 12, HUE.clay) +
+        r(11, 7, 2, 2, HUE.night, 'crewBlink') +
+        r(19, 7, 2, 2, HUE.night, 'crewBlink') +
+        (kind ? `<g transform="translate(4 -2)">${hat(kind, color)}</g>` : '') +
+        `<g class="crewHl${i}">${r(3, 15, 5, 3, HUE.clay)}</g><g class="crewHr${i}">${r(24, 15, 5, 3, HUE.clay)}</g>`
+      // The laptop on the desk in front of it, its lid toward us with the code mark on it, and a bit
+      // of code popping up off the screen now and then.
+      const laptop =
+        r(9, 13, 14, 10, INK.line) +
+        // The code mark drawn in strokes, not type: a picture sees only the fonts on the machine.
+        `<path class="crewMark" d="M13.2 16.2L11.8 18L13.2 19.8M16.8 15.6L15.2 20.4M18.8 16.2L20.2 18L18.8 19.8" fill="none" stroke="${HUE.clay}" stroke-width="1.1" shape-rendering="geometricPrecision"/>` +
+        r(4, 23, 24, 1.5, INK.label) +
+        r(0, 24.5, seat - 4, 1.5, INK.track)
+      // A bit of code: two short lines in the syntax colours, indented like code.
+      const [c1, c2] = i % 2 ? [HUE.sky, HUE.sand] : [HUE.sand, HUE.plum]
+      const pop = `<g class="crewPp${i}" opacity="0">${r(26, 6, 5, 1.2, c1)}${r(27.5, 8.2, 4, 1.2, c2)}</g>`
+      return `<g transform="translate(${x} 0)">${bot}${laptop}${pop}</g>`
+    })
     .join('')
-  // The portal the beams come out of: a magic circle at the left, two rune rings turning opposite
-  // ways round a pulsing core. It is drawn over the beams, and the beams are cut off left of its
-  // centre, so each one comes out of the middle of the portal; the lanes lie within its ring.
-  const cx = 14
-  const cy = height / 2
-  const circle =
-    `<circle class="core" cx="${cx}" cy="${cy}" r="6" fill="url(#glow)"/>` +
-    `<circle class="rune" cx="${cx}" cy="${cy}" r="11.5" fill="none" stroke="${HUE.clay}" stroke-opacity=".8" stroke-width="1.2" stroke-dasharray="1.5 3 6 3"/>` +
-    `<circle class="rune2" cx="${cx}" cy="${cy}" r="7.5" fill="none" stroke="${BEAM_HEAD}" stroke-opacity=".7" stroke-width="1" stroke-dasharray="4 2.5"/>` +
-    `<path class="rune" d="M${cx} ${cy - 11.5}L${cx + 10} ${cy + 5.75}L${cx - 10} ${cy + 5.75}Z" fill="none" stroke="${HUE.clay}" stroke-opacity=".45" stroke-width=".8"/>`
-  const body =
-    `<defs><linearGradient id="beam" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="${HUE.clay}" stop-opacity="0"/><stop offset="1" stop-color="${HUE.clay}" stop-opacity=".22"/></linearGradient>` +
-    `<radialGradient id="glow"><stop offset="0" stop-color="${BEAM_HEAD}" stop-opacity=".55"/><stop offset="1" stop-color="${HUE.clay}" stop-opacity="0"/></radialGradient></defs>` +
-    `<clipPath id="out"><rect x="${cx}" y="0" width="${wide - cx}" height="${height}"/></clipPath>` +
-    `<g clip-path="url(#out)">${beams}</g>` +
-    circle
-  // A beam flies from out of sight at the left to past the right edge, at an even speed.
-  // The flips: one of each pair shows at a time, swapped in whole steps, each group at its own pace.
-  const flips =
-    `@keyframes fa{0%,49.9%{opacity:1}50%,100%{opacity:0}}@keyframes fb{0%,49.9%{opacity:0}50%,100%{opacity:1}}` +
-    MOTION.flipMs.map((ms, k) => `.fa.f${k}{animation:fa ${ms}ms steps(1,end) infinite}.fb.f${k}{animation:fb ${ms}ms steps(1,end) infinite}`).join('')
-  const spin =
-    `@keyframes spin{to{transform:rotate(360deg)}}@keyframes spin2{to{transform:rotate(-360deg)}}` +
-    `.rune{transform-origin:${cx}px ${cy}px;animation:spin ${MOTION.runeMs}ms linear infinite}` +
-    `.rune2{transform-origin:${cx}px ${cy}px;animation:spin2 ${Math.round(MOTION.runeMs * 0.6)}ms linear infinite}` +
-    `@keyframes core{0%,100%{transform:scale(.8);opacity:.7}40%{transform:scale(1.35);opacity:1}}.core{transform-origin:${cx}px ${cy}px;animation:core ${MOTION.castMs}ms ${EASE.out} infinite}`
-  const motion = spin + `@keyframes fire{from{transform:translateX(0)}to{transform:translateX(${wide + 300}px)}}` + css + flips
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${height}" viewBox="0 0 ${wide} ${height}" preserveAspectRatio="xMinYMid slice">${body}${motionStyle(motion)}${themeStyle(body)}</svg>`,
-    width: wide,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMinYMid slice" shape-rendering="crispEdges">${body}${motionStyle(css)}${themeStyle(body)}</svg>`,
+    width,
     height,
   }
 }
@@ -254,63 +270,102 @@ export const headSvg = (title: string, branch: string | null) => {
 }
 
 /**
- * The stat strips: two full-width rounded cards, each a row of equal cells parted by hairlines.
- * A cell is drawn in two kinds of picture so it can stretch with the pane: `cellSvg`, very wide
- * (CELL.wide) and left aligned, cropped by its box at the right (`slice`), carries the cell's
- * frame and every word; `capSvg` is the right end of the last cell. A cell holds a caption beside
- * a small icon, the figure large, and one dim line; a gauge cell (`bars`) also has a thin rounded
- * meter under the figure (a model's own week a thinner one under it) and is taller.
+ * The instrument strip: one full-width rounded card, a row of equal cells parted by hairlines, a
+ * clay mark down the left end. A cell is drawn in two kinds of picture so it can stretch with the
+ * pane: `cellSvg`, very wide (CELL.wide) and left aligned, cropped by its box at the right
+ * (`slice`), carries the cell's frame and every word; `capSvg` is the right end of the last cell.
+ * A cell holds a small spaced caption in capitals, the figure large in the serif, and one dim
+ * line; a gauge also has a segmented meter under the figure. A model's own week (`more`) is a
+ * second meter under the week's, each row named at its left, so the two read apart.
  */
-export const CELL = { bars: 72, flat: 62, pad: 14, radius: 12, capW: 13, inset: 12, wide: 2400, capFs: 11.5, fs: 19, subFs: 10.5, meterW: 100, iconSize: 12 }
-const cellH = (bars: boolean) => (bars ? CELL.bars : CELL.flat)
+export const CELL = { bars: 78, flat: 78, pad: 11, radius: 12, capW: 13, inset: 14, wide: 2400, capFs: 9.5, fs: 23, subFs: 10, meterW: 84, ticks: 12 }
+const cellH = (_bars: boolean) => CELL.bars
+/** How wide a cell wants to be to show its caption, figure, line and meter uncut: the strip shares the
+ *  pane's width in proportion to these, so a long figure ("Opus 5.5") or line gets the room it needs. */
+export const cellNeed = (label: string, value: string, opts: { sub?: string; bars?: boolean; first?: boolean } = {}) =>
+  Math.ceil(
+    Math.max(
+      labelWidth(label.toUpperCase(), CELL.capFs, true) + label.length * 1.5,
+      labelWidth(value, CELL.fs) * 0.98,
+      labelWidth(opts.sub ?? '', CELL.subFs),
+      opts.bars ? CELL.meterW : 0,
+    ) + CELL.pad * 2 + (opts.first ? 4 : 0),
+  )
+
 export const cellSvg = (
   label: string,
   value: string,
-  opts: { icon?: IconName; sub?: string; percent?: number | null; color?: string; more?: { percent: number | null; color: string }[]; first?: boolean; bars?: boolean; gap?: number; alert?: number | null } = {},
+  opts: { icon?: IconName; sub?: string; percent?: number | null; color?: string; more?: { percent: number | null; color: string; name?: string }[]; first?: boolean; mark?: boolean; bars?: boolean; gap?: number; alert?: number | null } = {},
 ) => {
   const C = CELL
   const H = cellH(opts.bars === true)
   const r = C.radius
   const sub = opts.sub ?? ''
   const color = opts.color ?? HUE.clay
-  const bar = (y: number, h: number, pct: number, fill: string) =>
-    `<rect x="${C.pad}" y="${y}" width="${C.meterW}" height="${h}" rx="${h / 2}" fill="${INK.track}"/>` +
-    (pct > 0 ? `<rect x="${C.pad}" y="${y}" width="${Math.max(h, +((C.meterW * Math.min(100, pct)) / 100).toFixed(1))}" height="${h}" rx="${h / 2}" fill="${fill}"/>` : '')
-  const meter = opts.bars && typeof opts.percent === 'number' && Number.isFinite(opts.percent) ? bar(46, 3, Math.max(0, opts.percent), color) : ''
+  const known = (p: number | null | undefined): p is number => typeof p === 'number' && Number.isFinite(p)
+  const more = opts.bars && known(opts.percent) ? (opts.more ?? []).slice(0, 1) : []
+  // A row named at its left when there are two (ALL, then the model), so each meter says whose it is.
+  const nameW = more.length ? Math.ceil(labelWidth(more[0]!.name?.toUpperCase() ?? 'ALL', 7, true) + 6) : 0
+  // Segments: the share filled, rounded to a segment, a sliver of use still showing one.
+  const ticks = (y: number, h: number, pct: number, fill: string) => {
+    const w = C.meterW - nameW
+    const step = w / C.ticks
+    const lit = pct > 0 ? Math.max(1, Math.round((Math.min(100, pct) * C.ticks) / 100)) : 0
+    return Array.from({ length: C.ticks }, (_, k) =>
+      `<rect x="${(C.pad + nameW + k * step).toFixed(2)}" y="${y}" width="${(step - 2).toFixed(2)}" height="${h}" rx="1" fill="${k < lit ? fill : INK.track}"/>`,
+    ).join('')
+  }
+  const tag = (y: number, t: string) => (nameW ? `<text x="${C.pad}" y="${y + 4.6}" font-family="${MONO}" font-size="7" font-weight="700" letter-spacing=".6" fill="${INK.detail}">${esc(t)}</text>` : '')
+  const meter = opts.bars && known(opts.percent) ? (more.length ? tag(43, 'ALL') + ticks(43, 4, Math.max(0, opts.percent), color) : ticks(45, 6, Math.max(0, opts.percent), color)) : ''
+  const second = more.map(m => tag(50, (m.name ?? '').toUpperCase()) + ticks(50, 4, known(m.percent) ? Math.max(0, m.percent) : 0, m.color)).join('')
   // A meter just crossed into warning or danger (`alert`, the one-shot's age): a glow behind it pulses three times.
   const alertDelay = meter ? oneShot(opts.alert, MOTION.alertMs) : null
-  const glow = alertDelay
-    ? `<rect class="alert" x="${C.pad - 4}" y="42.5" width="${C.meterW + 8}" height="10" rx="5" fill="${color}" opacity="0"/>`
-    : ''
-  const more = opts.bars
-    ? (opts.more ?? [])
-        .slice(0, 1)
-        .map(m => bar(51, 2, typeof m.percent === 'number' && Number.isFinite(m.percent) ? Math.max(0, m.percent) : 0, m.color))
-        .join('')
-    : ''
-  // The frame: the first cell opens the card with its rounded left end; the others start at a hairline.
+  const glow = alertDelay ? `<rect class="alert" x="${C.pad - 4}" y="${more.length ? 40 : 41}" width="${C.meterW + 8}" height="${more.length ? 15 : 12}" rx="5" fill="${color}" opacity="0"/>` : ''
+  // The frame: the first cell opens the card with its rounded left end and the clay mark; the others start at a hairline.
   const frame = opts.first
     ? `<path d="M${C.wide} 0H${r}A${r} ${r} 0 0 0 0 ${r}V${H - r}A${r} ${r} 0 0 0 ${r} ${H}H${C.wide}Z" fill="${HUE.card}"/>` +
-      `<path d="M${C.wide} .5H${r}A${r - 0.5} ${r - 0.5} 0 0 0 .5 ${r}V${H - r}A${r - 0.5} ${r - 0.5} 0 0 0 ${r} ${H - 0.5}H${C.wide}" fill="none" stroke="${INK.line}"/>`
+      `<path d="M${C.wide} .5H${r}A${r - 0.5} ${r - 0.5} 0 0 0 .5 ${r}V${H - r}A${r - 0.5} ${r - 0.5} 0 0 0 ${r} ${H - 0.5}H${C.wide}" fill="none" stroke="${INK.line}"/>` +
+      (opts.mark === false ? '' : `<rect x="0" y="${C.inset}" width="3" height="${H - C.inset * 2}" rx="1.5" fill="${HUE.clay}"/>`)
     : `<rect width="${C.wide}" height="${H}" fill="${HUE.card}"/>` +
       `<path d="M${C.wide} .5H0M${C.wide} ${H - 0.5}H0" fill="none" stroke="${INK.line}"/>` +
       `<path d="M.5 ${C.inset}V${H - C.inset}" stroke="${INK.line}"/>`
-  const capX = opts.icon ? C.pad + C.iconSize + 6 : C.pad
-  const body =
-    frame +
-    (opts.icon ? iconGroup(opts.icon, INK.detail, C.pad, 5.5, C.iconSize, 2.2, 0) : '') +
-    `<text x="${capX}" y="15.5" font-family="${SANS}" font-size="${C.capFs}" fill="${INK.label}">${esc(label)}</text>` +
-    `<text x="${C.pad}" y="38" ${FACE} font-size="${C.fs}" font-weight="600" fill="${opts.color ?? INK.value}">${esc(value)}</text>` +
-    glow +
-    meter +
-    more +
-    (sub ? `<text x="${C.pad}" y="${opts.bars ? 65 : 54}" font-family="${SANS}" font-size="${C.subFs}" fill="${INK.label}">${esc(sub)}</text>` : '')
+  const x0 = opts.first ? C.pad + 4 : C.pad
+  const shift = (s: string) => (x0 === C.pad ? s : `<g transform="translate(4 0)">${s}</g>`)
+  const content =
+    shift(
+      `<text x="${C.pad}" y="17" font-family="${SANS}" font-size="${C.capFs}" font-weight="600" letter-spacing="1.5" fill="${INK.detail}">${esc(label.toUpperCase())}</text>` +
+        `<text x="${C.pad}" y="${meter ? 38 : 45}" ${SERIF_FACE} font-size="${C.fs}" font-weight="500" fill="${opts.color ?? INK.value}">${esc(value)}</text>` +
+        glow +
+        meter +
+        second +
+        (sub ? `<text x="${C.pad}" y="${H - 9}" font-family="${SANS}" font-size="${C.subFs}" fill="${INK.label}">${esc(sub)}</text>` : ''),
+    )
+  const body = frame + content
   const style = alertDelay
     ? motionStyle(`@keyframes alert{0%,33%,66%,100%{opacity:0}16%,50%,83%{opacity:.38}}.alert{animation:alert ${MOTION.alertMs}ms ${EASE.inOut} ${alertDelay} both}`)
     : ''
-  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${C.wide}" height="${H + (opts.gap ?? 0)}" viewBox="0 0 ${C.wide} ${H + (opts.gap ?? 0)}" preserveAspectRatio="xMinYMid slice">${body}${style}${themeStyle(body)}</svg>`, width: C.wide, height: H + (opts.gap ?? 0) }
+  const HG = H + (opts.gap ?? 0)
+  // Split for a band that sizes itself: the frame (card, edges, hairline, clay mark) very wide and cropped,
+  // so it always fills the cell; the content as wide as it needs and shrunk whole, never cut, when the
+  // cell is narrower (`meet`: the app fits a picture wider than its box to the box).
+  const need = cellNeed(label, value, { sub, bars: opts.bars === true && opts.percent !== undefined, first: opts.first })
+  return {
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${C.wide}" height="${HG}" viewBox="0 0 ${C.wide} ${HG}" preserveAspectRatio="xMinYMid slice">${body}${style}${themeStyle(body)}</svg>`,
+    width: C.wide,
+    height: HG,
+    frame: { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${C.wide}" height="${HG}" viewBox="0 0 ${C.wide} ${HG}" preserveAspectRatio="xMinYMid slice">${frame}${themeStyle(frame)}</svg>`, width: C.wide, height: HG },
+    content: { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${need}" height="${HG}" viewBox="0 0 ${need} ${HG}" preserveAspectRatio="xMinYMid meet">${content}${style}${themeStyle(content)}</svg>`, width: need, height: HG },
+  }
 }
 /** The right end of a strip: the last cell's rounded corners, `bars` as tall as its cells. */
+/** The card's body with no content: it stretches a cell past what its content needs (very wide, cropped). */
+export const fillSvg = (bars: boolean, gap = 0) => {
+  const C = CELL
+  const H = cellH(bars)
+  const body = `<rect width="${C.wide}" height="${H}" fill="${HUE.card}"/><path d="M${C.wide} .5H0M${C.wide} ${H - 0.5}H0" fill="none" stroke="${INK.line}"/>`
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${C.wide}" height="${H + gap}" viewBox="0 0 ${C.wide} ${H + gap}" preserveAspectRatio="xMinYMid slice">${body}${themeStyle(body)}</svg>`, width: C.wide, height: H + gap }
+}
+
 export const capSvg = (bars: boolean, gap = 0) => {
   const C = CELL
   const H = cellH(bars)
@@ -320,16 +375,6 @@ export const capSvg = (bars: boolean, gap = 0) => {
     `<path d="M0 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V${H - r}A${r} ${r} 0 0 1 ${w - r} ${H}H0Z" fill="${HUE.card}"/>` +
     `<path d="M0 .5H${w - r}A${r - 0.5} ${r - 0.5} 0 0 1 ${w - 0.5} ${r}V${H - r}A${r - 0.5} ${r - 0.5} 0 0 1 ${w - r} ${H - 0.5}H0" fill="none" stroke="${INK.line}"/>`
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${H + gap}" viewBox="0 0 ${w} ${H + gap}">${body}${themeStyle(body)}</svg>`, width: w, height: H + gap }
-}
-
-/** The track of the level switch and the state bar: one rounded capsule cut into pictures, its ends on the first and last. */
-const trackRect = (w: number, pos: 'first' | 'mid' | 'last' | 'only') => {
-  const h = CTRL.height
-  const left = pos === 'first' || pos === 'only'
-  const right = pos === 'last' || pos === 'only'
-  // A rounded rect wider than the picture: the end that is not an end of the track runs off its edge.
-  const x = left ? 0.5 : -20
-  return `<rect x="${x}" y="0.5" width="${w - 0.5 - x + (right ? 0 : 20)}" height="${h - 1}" rx="${(h - 1) / 2}" fill="${HUE.card}" stroke="${INK.line}"/>`
 }
 
 /**
@@ -351,7 +396,7 @@ export const statusBarSvgs = (word: string, color: string, version: string, skil
   // Capitals set with a little tracking: a text's width is its characters plus the tracking.
   const est = (t: string, bold = false) => labelWidth(t, fs, bold) + Math.ceil(t.length * SPACING)
   const part = (t: string, fill: string, weight = 400, dx = 0) => `<tspan${dx ? ` dx="${dx}"` : ''} font-weight="${weight}" fill="${fill}">${esc(t)}</tspan>`
-  const mid = (w: number, ...tspans: string[]) => `<text x="${w / 2}" y="${h / 2 + 4}" text-anchor="middle" ${FACE} font-size="${fs}" letter-spacing="${SPACING}">${tspans.join('')}</text>`
+  const mid = (w: number, ...tspans: string[]) => `<text x="${w / 2 + 2}" y="${h / 2 + 4}" text-anchor="middle" font-family="${MONO}" font-size="${fs - 0.5}">${tspans.join('')}</text>`
   type Cell = { alt: string; width: number; draw: (w: number) => string; loop?: boolean }
   // The turn's end, once: the dot pops with a burst when it went well, the state shakes when it
   // failed, the dot fades in when it was stopped.
@@ -360,31 +405,31 @@ export const statusBarSvgs = (word: string, color: string, version: string, skil
   const shake = endDelay !== null && end?.as === 'error'
   const fade = endDelay !== null && end?.as === 'stopped'
   const dotAt = `transform-box:fill-box;transform-origin:center`
-  // PROCESS | VERSION : 1.18.3 | SKILL V36 [ FULL ] | SSH
+  // PROCESS | VERSION : 1.19.0 | SKILL V37 [ FULL ] | SSH
   const cells: Cell[] = [
     {
       alt: word,
-      width: pad + 14 + est(W, true) + pad,
+      width: 4 + 14 + est(W, true) + W.length * 1.2 + pad,
       draw: () =>
         (shake ? '<g class="shake">' : '') +
         // The ping: a ring that leaves the dot and fades, at rest unseen (opacity 0).
-        (motion || pop ? `<circle cx="${pad + 3.5}" cy="${h / 2}" r="3.5" fill="none" stroke="${color}" stroke-width="1.2" opacity="0" class="${motion ? 'ping' : 'burst'}"/>` : '') +
-        `<circle cx="${pad + 3.5}" cy="${h / 2}" r="3.5" fill="${color}"${motion ? ' class="dot"' : pop ? ' class="pop"' : fade ? ' class="fade"' : ''}/>` +
-        `<text x="${pad + 14}" y="${h / 2 + 4}" ${FACE} font-size="${fs}" font-weight="600" letter-spacing="${SPACING}" fill="${INK.value}">${esc(W)}</text>` +
+        (motion || pop ? `<circle cx="${4 + 3.5}" cy="${h / 2}" r="3.5" fill="none" stroke="${color}" stroke-width="1.2" opacity="0" class="${motion ? 'ping' : 'burst'}"/>` : '') +
+        `<circle cx="${4 + 3.5}" cy="${h / 2}" r="3.5" fill="${color}"${motion ? ' class="dot"' : pop ? ' class="pop"' : fade ? ' class="fade"' : ''}/>` +
+        `<text x="${4 + 14}" y="${h / 2 + 4}" ${FACE} font-size="${fs - 0.5}" font-weight="700" letter-spacing="1.8" fill="${color}">${esc(W)}</text>` +
         (shake ? '</g>' : ''),
       loop: motion,
     },
     {
       alt: `version ${version}`,
-      width: est('VERSION') + 4 + est(':') + 4 + est(version, true) + pad * 2,
-      draw: w => mid(w, part('VERSION', INK.detail, 500), part(':', INK.detail, 400, 4), part(version, INK.value, 600, 4)),
+      width: Math.ceil((1 + version.length) * 6.8) + 18,
+      draw: w => mid(w, part('v', INK.detail, 400), part(version, INK.value, 600)),
     },
     {
       alt: `skill ${skills}${level ? `, ${LV}` : ''}`,
-      width: est('SKILL') + 5 + est(skills, true) + (LV ? 4 + est('[') + 4 + est(LV, true) + 4 + est(']') : 0) + pad * 2,
-      draw: w => mid(w, part('SKILL', INK.detail, 500), part(skills, INK.value, 600, 5), ...(LV ? [part('[', INK.detail, 400, 4), part(LV, HUE.clay, 700, 4), part(']', INK.detail, 400, 4)] : [])),
+      width: Math.ceil(('skills '.length + skills.length + (LV ? LV.length + 3 : 0)) * 6.8) + 18,
+      draw: w => mid(w, part('skills ', INK.detail, 400), part(skills, INK.value, 600), ...(LV ? [part(' [', INK.detail, 400), part(LV, HUE.clay, 700), part(']', INK.detail, 400)] : [])),
     },
-    { alt: from, width: est(from.toUpperCase(), true) + pad * 2, draw: w => mid(w, part(from.toUpperCase(), INK.label, 600)) },
+    { alt: from, width: Math.ceil(from.length * 6.8) + 18, draw: w => mid(w, part(from.toLowerCase(), INK.label, 500)) },
   ]
   const style = motion
     ? motionStyle(
@@ -402,25 +447,24 @@ export const statusBarSvgs = (word: string, color: string, version: string, skil
           ? motionStyle(`@keyframes fade{from{opacity:.15}}.fade{animation:fade ${MOTION.endMs}ms ${EASE.out} ${endDelay} both}`)
           : ''
   return cells.map((c, i) => {
-    const pos = i === 0 ? 'first' : i === cells.length - 1 ? 'last' : 'mid'
-    const body = trackRect(c.width, pos) + (i > 0 ? `<path d="M.5 7V${h - 7}" stroke="${INK.line}"/>` : '') + c.draw(c.width)
+    // No track: the state reads as print on the band, a middle dot before each part after the first.
+    const body = (i > 0 ? `<circle cx="2" cy="${h / 2}" r="1.2" fill="${INK.detail}"/>` : '') + c.draw(c.width)
     return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${c.width}" height="${h}" viewBox="0 0 ${c.width} ${h}">${body}${i === 0 ? style : ''}${themeStyle(body)}</svg>`, width: c.width, height: h, alt: c.alt, loop: c.loop === true }
   })
 }
 
 /**
- * One loaded skill as a small chip for the band's foot: a clay dot and its name on a quiet track.
- * The band wraps them.
+ * One loaded skill for the band's foot, as print: its name in the mono after a small square in
+ * the colour of its bot's hat (clay for the core). The band wraps them.
  */
 export const SKILL_CHIP = { height: 20, fs: 11, pad: 9 }
 export const skillChipSvg = (name: string, loaded?: number | null) => {
   const P = SKILL_CHIP
-  const w = Math.ceil(P.pad + 12 + labelWidth(name, P.fs) + P.pad)
+  const w = Math.ceil(10 + name.length * 6.6 + 8)
   const h = P.height
   const body =
-    `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="${(h - 1) / 2}" fill="${HUE.card}" stroke="${INK.line}"/>` +
-    `<circle cx="${P.pad + 2.5}" cy="${h / 2}" r="2.5" fill="${HUE.clay}"/>` +
-    `<text x="${P.pad + 12}" y="${h / 2 + 4}" font-family="${SANS}" font-size="${P.fs}" fill="${INK.label}">${esc(name)}</text>`
+    `<rect x="1" y="${h / 2 - 2.5}" width="5" height="5" rx="1" fill="${hatTint(name)}"/>` +
+    `<text x="10" y="${h / 2 + 4}" font-family="${MONO}" font-size="${P.fs}" fill="${INK.label}">${esc(name)}</text>`
   // A skill just loaded (`loaded`, the one-shot's age): the chip springs in from its middle.
   const pop = oneShot(loaded, MOTION.chipMs)
   const style = pop
@@ -430,7 +474,7 @@ export const skillChipSvg = (name: string, loaded?: number | null) => {
 }
 
 /** The height every control on the band shares, and its type. */
-export const CTRL = { height: 26, fs: 12.5 }
+export const CTRL = { height: 26, fs: 12.5, key: 22, keyR: 7, edge: 1.5 }
 
 /**
  * One segment of the level switch, a picture of its own so the segments lie edge to edge as one
@@ -438,28 +482,46 @@ export const CTRL = { height: 26, fs: 12.5 }
  * inset in its segment (clay, or `litColor`), dark ink on it. `pos` says which end it is.
  */
 export const segmentSvg = (label: string, opts: { lit?: boolean; litColor?: string; pos: 'first' | 'mid' | 'last' | 'only'; picked?: number | null }) => {
-  const h = CTRL.height
-  const w = Math.max(46, Math.ceil(labelWidth(label, CTRL.fs, true) + 24))
-  const track = trackRect(w, opts.pos)
-  // Just picked (`picked`, the one-shot's age): the pill springs in from its middle.
+  // The picture is exactly the key: the app draws its hover box on the picture's bounds, so the lit
+  // block fills them with the same rounding and hover and lit line up.
+  const h = CTRL.key
+  const L = label.toUpperCase()
+  const w = Math.ceil(L.length * 7.2 + 16)
+  // Just picked (`picked`, the one-shot's age): the block springs in from its middle.
   const pick = opts.lit ? oneShot(opts.picked, MOTION.pickMs) : null
-  const pill = opts.lit ? `<rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="${(h - 6) / 2}" fill="${opts.litColor ?? HUE.clay}"${pick ? ' class="pick"' : ''}/>` : ''
-  const text = `<text x="${w / 2}" y="${h / 2 + 4.6}" text-anchor="middle" font-family="${SANS}" font-size="${CTRL.fs}" font-weight="${opts.lit ? 600 : 500}" fill="${opts.lit ? HUE.night : INK.label}">${esc(label)}</text>`
-  const body = track + pill + text
+  // The switch is framed in clay: every key carries the frame's top and bottom edge, and the lit key
+  // fills its whole picture (the frame's colour), the very shape the app's hover box takes.
+  const edge = `<rect width="${w}" height="${CTRL.edge}" fill="${HUE.clay}"/><rect y="${h - CTRL.edge}" width="${w}" height="${CTRL.edge}" fill="${HUE.clay}"/>`
+  const block = (opts.lit ? `<rect width="${w}" height="${h}" fill="${opts.litColor ?? HUE.clay}"${pick ? ' class="pick"' : ''}/>` : '') + edge
+  const text = `<text x="${w / 2}" y="${h / 2 + 4}" text-anchor="middle" font-family="${MONO}" font-size="11" font-weight="600" letter-spacing=".4" fill="${opts.lit ? HUE.night : INK.detail}">${esc(L)}</text>`
+  const body = block + text
   const style = pick
     ? motionStyle(`@keyframes pick{from{opacity:0;transform:scale(.55,.7)}}.pick{transform-box:fill-box;transform-origin:center;animation:pick ${MOTION.pickMs}ms ${EASE.spring} ${pick} both}`)
     : ''
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}${style}${themeStyle(body)}</svg>`, width: w, height: h }
 }
 
-/** The Save control: an outlined pill to press, or a quiet "Saved" once the level is the default. */
+/** An end of the level switch's clay frame, rounded; filled when the key beside it is lit, so the lit
+ *  end key reads as one rounded block with it. Not a button: the app's hover never reaches it. */
+export const switchEndSvg = (side: 'left' | 'right', filled = false, fill: string = HUE.clay) => {
+  const h = CTRL.key
+  const r = CTRL.keyR
+  const e = CTRL.edge
+  const m = e / 2
+  // The outline runs on the edge's middle line, so its straight parts meet the keys' edges exactly.
+  const path = side === 'left'
+    ? `M${r} ${m}A${r - m} ${r - m} 0 0 0 ${m} ${r}V${h - r}A${r - m} ${r - m} 0 0 0 ${r} ${h - m}`
+    : `M0 ${m}A${r - m} ${r - m} 0 0 1 ${r - m} ${r}V${h - r}A${r - m} ${r - m} 0 0 1 0 ${h - m}`
+  // Filled: the colour inside the outline (closed, unstroked), then the outline itself, open at the keys' side.
+  const body = (filled ? `<path d="${path}Z" fill="${fill}"/>` : '') + `<path d="${path}" fill="none" stroke="${HUE.clay}" stroke-width="${e}"/>`
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${r}" height="${h}" viewBox="0 0 ${r} ${h}">${body}${themeStyle(body)}</svg>`, width: r, height: h }
+}
+
+/** The Save control: clay mono print to press, or a quiet "saved" once the level is the default. */
 export const saveSvg = (saved: boolean) => {
-  const h = CTRL.height
-  const label = saved ? '✓ Saved' : 'Save as default'
-  const w = Math.ceil(labelWidth(label, CTRL.fs, true) + 24)
-  const body = saved
-    ? `<text x="${w / 2}" y="${h / 2 + 4.6}" text-anchor="middle" font-family="${SANS}" font-size="${CTRL.fs}" fill="${INK.detail}">${label}</text>`
-    : `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="${(h - 1) / 2}" fill="none" stroke="${HUE.clay}" stroke-opacity="0.7"/>` +
-      `<text x="${w / 2}" y="${h / 2 + 4.6}" text-anchor="middle" font-family="${SANS}" font-size="${CTRL.fs}" font-weight="600" fill="${HUE.clay}">${label}</text>`
+  const h = CTRL.key
+  const label = saved ? '✓ SAVED' : '⤓ SAVE'
+  const w = Math.ceil(label.length * 7.2 + 18)
+  const body = `<text x="${w / 2}" y="${h / 2 + 4}" text-anchor="middle" font-family="${MONO}" font-size="11" font-weight="600" letter-spacing=".4" fill="${saved ? INK.detail : HUE.clay}">${label}</text>`
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}${themeStyle(body)}</svg>`, width: w, height: h }
 }

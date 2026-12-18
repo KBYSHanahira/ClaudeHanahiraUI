@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 
 import { base, fmtReset, liveSpeed, steadySpeed, fmtClock, fmtCost, fmtElapsed, fmtTokens, fmtSpeed, tokensPerSec, MOTION, oneShot, HUE } from './chat'
-import { beamsSvg, BEAMS, cellSvg, markSvg, seamSvg, segmentSvg, skillChipSvg, statusBarSvgs, SEAM } from './hud'
+import { CREW, crewMembers, crewSvg, cellSvg, markSvg, seamSvg, segmentSvg, skillChipSvg, statusBarSvgs, SEAM } from './hud'
 import { agentChipParts } from './agents'
 
 /** Rounded to cents: the engine's test kit has no toBeCloseTo. */
@@ -229,41 +229,46 @@ describe('motion', () => {
     expect(segmentSvg('Lite', { pos: 'mid', picked: 10 }).svg).not.toContain('@keyframes')
     // While Claude works the loops play, never an end's one-shot beside them.
     const working = markSvg('cast', { age: 10, as: 'done' }).svg
-    expect(working).toContain('class="orb"')
+    expect(working).toContain('class="blink"')
     expect(working).not.toContain('cheer')
+  })
+
+  test('the crew: as many bots as the level, the core first, then the latest parts, helpers in the rest', () => {
+    expect(crewMembers('off', ['core', 'design'])).toEqual([null])
+    expect(crewMembers('lite', ['core', 'design', 'mcp'])).toEqual(['core', 'mcp'])
+    expect(crewMembers('full', ['design', 'core'])).toEqual(['core', 'design', null, null])
+    expect(crewMembers('ultra', [])).toEqual(['core', null, null, null, null, null])
+    expect(crewMembers('full', ['mcp', 'design', 'data', 'perf', 'core'])).toEqual(['core', 'design', 'data', 'perf'])
+    const six = crewSvg(crewMembers('ultra', ['core', 'design', 'mcp', 'data', 'security', 'some-new-part']))
+    expect(six.width).toBe(CREW.pad * 2 + 6 * CREW.seat)
+    expect(six.svg.match(/class="crewBlink"/g)!.length).toBe(12)
+    // Each hat is its part's: the design beret, the mcp antenna; the core, the programmer, wears none.
+    expect(six.svg).toContain('<ellipse')
+    expect(six.svg).toContain('<circle')
+    expect(crewSvg(['core']).svg).toBe(crewSvg([null]).svg)
+    expect(crewSvg(['core']).svg).not.toContain('<ellipse')
+    expect(crewSvg(['core']).svg).not.toContain('<circle')
+    // Each laptop wears the code mark, and its bit of code rests hidden: only its pop shows it.
+    expect(six.svg.match(/class="crewMark"/g)!.length).toBe(6)
+    expect(six.svg).not.toContain('<text')
+    expect(six.svg.match(/<g class="crewPp\d" opacity="0">/g)!.length).toBe(6)
   })
 
   test('the loops are one picture on every redraw, and their rest shows nothing that moves', () => {
     // A loop's picture must not change while it plays, or the surface starts it over.
-    expect(beamsSvg().svg).toBe(beamsSvg().svg)
+    expect(crewSvg(['core', null]).svg).toBe(crewSvg(['core', null]).svg)
     expect(seamSvg({ working: true }).svg).toBe(seamSvg({ working: true }).svg)
-    for (const mood of ['cast', 'think', 'sleep'] as const) expect(markSvg(mood).svg).toBe(markSvg(mood).svg)
-    // Every beam rests left of the picture (out of sight): only its flight shows it.
-    const beams = beamsSvg().svg
-    const rests = [...beams.matchAll(/<g transform="translate\((-?[\d.]+) 0\)"><g class="b\d+" /g)].map(m => Number(m[1]))
-    expect(rests.length).toBe(BEAMS.lanes.length * BEAMS.perLane)
-    for (const x of rests) expect(x).toBeLessThan(-60)
-    expect(beams.match(/<text /g)!.length).toBeGreaterThan(80)
-    // Every place holds two characters that take turns: the second of each pair is hidden at rest.
-    expect(beams.match(/<g class="fa f\d">/g)!.length).toBe(beams.match(/<g class="fb f\d" opacity="0">/g)!.length)
-    expect(beams).toContain('steps(1,end) infinite')
-    expect(beams).toContain('preserveAspectRatio="xMinYMid slice"')
+    for (const mood of ['cast', 'sleep'] as const) expect(markSvg(mood).svg).toBe(markSvg(mood).svg)
     // The seam's light rests left of the picture: nothing shows when it does not run.
     const seam = seamSvg({ working: true }).svg
     expect(seam).toContain(`x="${-SEAM.light}"`)
     expect(seam).toContain(`width="${SEAM.light}"`)
     expect(seamSvg().svg).not.toContain('<rect')
-    // Thinking keeps the wizard's hat on and only moves the eyes: still, it is the hatted bot.
-    expect(markSvg('think').svg).toContain('<g class="look">')
-    // The thinking wizard wears the casting one's hat on the same body: only the wand and the eyes differ.
-    const hatAndBody = (svg: string) => svg.slice(svg.indexOf('<rect'), svg.indexOf('<rect', svg.indexOf('height="10.5"')))
-    expect(hatAndBody(markSvg('think').svg)).toContain(`fill="${HUE.plum}"`)
-    expect(hatAndBody(markSvg('think').svg)).toBe(hatAndBody(markSvg('cast').svg))
     // Asleep: eyes shut, the z unseen at rest.
     const sleep = markSvg('sleep').svg
     expect(sleep).toContain('class="zee"')
     expect(sleep).toMatch(/class="zee"[^>]*opacity="0"/)
-    for (const svg of [beams, seam, sleep, markSvg('think').svg]) expect(svg).toContain('prefers-reduced-motion: reduce')
+    for (const svg of [crewSvg(['core']).svg, seam, sleep, markSvg('cast').svg]) expect(svg).toContain('prefers-reduced-motion: reduce')
   })
 
   test('a meter alert, a skill chip and the end of a turn on the seam each play once', () => {

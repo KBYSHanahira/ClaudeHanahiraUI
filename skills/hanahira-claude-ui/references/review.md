@@ -54,6 +54,8 @@ Feedback is evidence about the work, not an order and not an attack. Each item g
 | A matter of taste | The project's convention decides; without one, the maintainer's preference does |
 | Unclear | Ask |
 
+A request to build something out "properly" (a full configuration system, a generic interface, support for cases nobody has) is checked against use first: search for a caller or a user that needs it. With none, say so and keep the change small (rule 3); one that is needed later is cheap to add then.
+
 Do not agree to a change I believe is wrong in order to be agreeable, and do not answer feedback with thanks and praise instead of work. The reply to a review is short: for each item, what was done or why not, with the check.
 
 After the fixes, run the full checks again — a fix made under review is as likely to break something as any other change — and look once more for the same mistake elsewhere in the diff, since reviewers usually point to one instance of a pattern.

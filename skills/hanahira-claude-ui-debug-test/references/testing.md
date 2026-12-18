@@ -6,6 +6,8 @@ A look-up for when writing or repairing tests. A test suite is worth what it cat
 
 Find how the project already tests: the runner and its command, where tests live, how they are named, which helpers and fixtures exist, how a single test is run. Match all of it. Run the suite first and record what already fails.
 
+For each test, name the change to the code that would turn it red (remove the check, swap the order, return the old value). If no such change comes to mind, the test is checking nothing and is not written.
+
 ## What to test
 
 Test the behaviour someone depends on, at the level where it is cheapest to observe:

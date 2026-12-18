@@ -49,6 +49,19 @@ git worktree remove ../<repo>-<topic>              remove when merged
 
 Each worktree needs its own dependency install and its own environment files. A branch can be checked out in only one worktree at a time.
 
+Before making one: check I am not already in one (`git rev-parse --show-toplevel` against `git worktree list`), and when the new folder sits inside the project, make sure it is in `.gitignore` first, so its files never show up as changes. After making it: install the dependencies, run the tests once, and note what already fails, so a later red test can be told apart from one I caused.
+
+## Finishing a piece of work
+
+When the work on a branch is done, run the tests, then put the ways to finish to the user as one short choice, with what each does:
+
+- **Merge it here**: merge into the base branch locally, run the tests again on the merged result, then remove the branch and its worktree.
+- **Open a pull request**: push the branch and open the PR; the worktree stays until it is merged.
+- **Keep it**: leave the branch and worktree as they are, for later.
+- **Throw it away**: only on an explicit yes after naming what is lost (the commits not merged anywhere, by count and title); then delete the branch and the worktree.
+
+Pushing, merging and deleting still follow "What needs a yes" above.
+
 ## Finding things
 
 `git log -S'<text>'` finds the commits that added or removed a string. `git log --follow -p -- <file>` shows a file's history across renames. `git blame -w -C` ignores whitespace and follows moved code. `git bisect` finds the commit that broke something: mark one good and one bad commit, test each one it offers, and it narrows to the cause in a handful of steps; with a test command, `git bisect run <cmd>` does it unattended.

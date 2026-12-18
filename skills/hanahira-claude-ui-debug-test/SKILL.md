@@ -19,7 +19,8 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 - **Working against failing.** Find one case that works and one that fails, and narrow the difference between them. With a known-good commit, `git bisect` finds the change mechanically; start from a clean working tree and end with `git bisect reset`.
 - **Make it fail on demand** with the smallest input. That reproduction is the instrument that proves the fix; without one, say the fix is unverified.
 - **Trace back from the symptom** to the first place the state is wrong. Where an error is raised is rarely where it was caused. Print or log the actual value at the boundary instead of reasoning about what it must be.
-- **One hypothesis, one cheap test of it.** Change one thing at a time. Two failed fixes means the model of the bug is wrong: go back to observing.
+- **A bug that crosses parts** (a request through a queue to a worker to the database): before guessing, log what goes into and comes out of each part in one run of the failing case. The first part whose output is wrong for a right input is where to look; the rest are only carrying the damage.
+- **One hypothesis, one cheap test of it.** Change one thing at a time. Two failed fixes means the model of the bug is wrong: go back to observing. A third failure means the design itself may be the bug (a shared state that cannot be made safe, a layer doing two jobs): stop patching, say so to the user with what the three attempts showed, and agree the next move.
 
 ## Causes worth checking early
 

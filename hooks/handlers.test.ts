@@ -2,7 +2,7 @@
 // here: whatever the engine or a tool hands over, the user's action goes through and its result
 // comes back unchanged (the band's own failure is the band's alone).
 import { describe, expect, test } from 'claude-code/testing'
-import { noteMode, pressLevel, register, runJob, saveDefault } from './register'
+import { noteMode, pressLevel, register, runJob, saveDefault, savedLevel } from './register'
 import { accentFor, prettyModel } from './agents'
 
 type Handler = (...a: any[]) => any
@@ -254,12 +254,23 @@ describe('handlers against kept state', () => {
     done()
   })
 
+  test('a level saved before projects had their own becomes the level of the first project it is read in, once', async () => {
+    const store = new Map<string, unknown>([['defaultLevel', 'ultra']])
+    let root = '/work/app'
+    const make = () => engine({ ...live(), session: { ...live().session, root: async () => root }, store: { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => void store.delete(k) } })
+    expect(await savedLevel(make() as never)).toBe('ultra')
+    expect(store.get('defaultLevels')).toEqual({ '/work/app': 'ultra' })
+    expect(store.has('defaultLevel')).toBe(false)
+    root = '/work/other'
+    expect(await savedLevel(make() as never)).toBe('off')
+  })
+
   test('the saved level waits past another command for the first real prompt', async () => {
     state.clear()
-    const store = new Map<string, unknown>([['defaultLevel', 'lite']])
+    const store = new Map<string, unknown>([['defaultLevels', { '/work/app': 'lite' }]])
     const make = () => {
       const $ = live()
-      return engine({ ...$, store: { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => void store.set(k, v) }, ui: { log() {}, toast() {} } })
+      return engine({ ...$, session: { ...$.session, root: async () => '/work/app' }, store: { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => void store.set(k, v) }, ui: { log() {}, toast() {} } })
     }
     await one('session.start')(make(), {}, async () => 's')
     let seen: { context?: string[] } = {}
@@ -323,10 +334,10 @@ describe('handlers against kept state', () => {
       expect(svgOf(await draw(), 'Ultra, in use')).toContain('class="pick"')
       // The clock moves on (500 ms a reading here): the pick has played and is not sent again.
       expect(svgOf(await draw(), 'Ultra, in use')).not.toContain('class="pick"')
-      // While Claude works the bot walks, in a picture of its own that loops.
+      // While Claude works the bot blinks, in a picture of its own that loops.
       await one('turn.start')(live(), {}, async () => 't')
       const working = await draw(true)
-      expect(svgOf(working, 'Hanahira Claude UI')).toContain('class="orb"')
+      expect(svgOf(working, 'Hanahira Claude UI')).toContain('class="blink"')
       expect(working.find(p => p.alt === 'Hanahira Claude UI')?.isInteractive).toBe(true)
       // The turn ends well: the bot cheers and the dot pops, once, in plain pictures.
       state.set('outcome', 'done')
@@ -342,20 +353,23 @@ describe('handlers against kept state', () => {
       await one('turn.complete')(live(), { durationMs: 10, isAborted: false }, async () => 'ok')
       expect(svgOf(await draw(), 'Hanahira Claude UI')).toContain('class="cheer"')
 
-      // A new turn: beams of characters fire through the header and a light runs along the seam, both looping.
+      // A new turn: the coding crew types in the header and a light runs along the seam, both looping.
       await one('turn.start')(live(), {}, async () => 't')
       const busy = await draw(true)
-      expect(busy.find(p => p.alt === 'context beams')?.isInteractive).toBe(true)
+      const crew = busy.find(p => String(p.alt).startsWith('Coding crew:'))
+      expect(crew?.isInteractive).toBe(true)
+      // Idle, its seats stay as wide, empty: the controls never take the crew's room.
+      expect(ended.find(p => p.alt === 'Crew seats')?.width).toBe(crew?.width)
       expect(busy.find(p => p.alt === 'seam')?.isInteractive).toBe(true)
-      // A tool that runs long sets the bot thinking; once it returns, the bot walks again.
-      let thinking = ''
+      // A tool that runs long: the bot keeps conducting through it, and after it.
+      let during = ''
       await one('tool.call')(live(), { tool: 'Bash', command: 'make test', tool_use_id: 't1' }, async () => {
         for (let i = 0; i < 4; i++) await draw(true)
-        thinking = svgOf(await draw(true), 'Hanahira Claude UI')
+        during = svgOf(await draw(true), 'Hanahira Claude UI')
         return { result: null }
       })
-      expect(thinking).toContain('class="look"')
-      expect(svgOf(await draw(true), 'Hanahira Claude UI')).toContain('class="orb"')
+      expect(during).toContain('<g class="baton">')
+      expect(svgOf(await draw(true), 'Hanahira Claude UI')).toContain('<g class="baton">')
       // A skill loading pops its chip in, once.
       state.set('skill', { on: true, loaded: ['core', 'data'], level: 'ultra' })
       expect(svgOf(await draw(true), 'skill data')).toContain('class="chip"')
@@ -386,11 +400,12 @@ describe('handlers against kept state', () => {
     const store = new Map<string, unknown>()
     const sent: unknown[] = []
     const toasts: string[] = []
+    let root = '/work/app'
     const make = (rows: unknown[] = []) => {
       const $ = live()
       return engine({
         ...$,
-        session: { ...$.session, messages: async () => rows },
+        session: { ...$.session, messages: async () => rows, root: async () => root },
         store: { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => void store.set(k, v) },
         command: { run: async (a: unknown) => void sent.push(a) },
         ui: { log() {}, toast: (t: string) => void toasts.push(t) },
@@ -406,8 +421,17 @@ describe('handlers against kept state', () => {
     expect(state.get('skill')).toEqual({ on: true, loaded: ['data'], level: 'full' })
     await pressLevel(make() as never, 'ultra')
     await saveDefault(make() as never)
-    expect(store.get('defaultLevel')).toBe('ultra')
+    // Saved for this project alone: another project keeps its own, and one never saved starts OFF.
+    expect(store.get('defaultLevels')).toEqual({ '/work/app': 'ultra' })
     expect(toasts.at(-1)).toContain('ULTRA')
+    expect(toasts.at(-1)).toContain('in app')
+    root = '/work/site'
+    expect(await savedLevel(make() as never)).toBe('off')
+    await pressLevel(make() as never, 'lite')
+    await saveDefault(make() as never)
+    expect(store.get('defaultLevels')).toEqual({ '/work/app': 'ultra', '/work/site': 'lite' })
+    root = '/work/app'
+    await pressLevel(make() as never, 'ultra')
     // The pressed command is read back from the transcript: nothing is held any more.
     await one('turn.complete')(make([{ role: 'user', text: '<command-name>/band:hanahira-claude-ui</command-name>\n<command-args>ultra</command-args>', toolUses: [] }]), {}, async () => 'ok')
     // A new chat (no rows) starts at the saved level; its first prompt tells Claude, once.

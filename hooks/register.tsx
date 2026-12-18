@@ -20,7 +20,7 @@ import {
   tokensPerSec,
 } from './chat'
 export { clip }
-import { capSvg, cellSvg, headSvg, markSvg, beamsSvg, type Mood, saveSvg, seamSvg, segmentSvg, skillChipSvg, statusBarSvgs } from './hud'
+import { capSvg, cellNeed, cellSvg, fillSvg, switchEndSvg, headSvg, markSvg, crewMembers, crewSvg, type Mood, saveSvg, seamSvg, segmentSvg, skillChipSvg, statusBarSvgs } from './hud'
 import type { IconName } from './icons'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from './version'
 
@@ -709,8 +709,30 @@ const reconcileMode = async ($: EngineInterface, turnEnded = false) => {
   })
 }
 
-// The level the person saved for new chats (the band's Save), in the plugin's own store.
-const DEFAULT_KEY = 'defaultLevel'
+// The level the person saved for new chats (the band's Save), one per project: the plugin's own
+// store maps each project root to its level, so each project opens the way it was saved.
+const DEFAULTS_KEY = 'defaultLevels'
+const projectRoot = async ($: EngineInterface): Promise<string> => {
+  try {
+    return String(await $.session.root())
+  } catch {
+    return ''
+  }
+}
+const savedLevels = async ($: EngineInterface): Promise<Record<string, unknown>> => {
+  const raw = await $.store.get(DEFAULTS_KEY).catch(() => undefined)
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, unknown>
+  // Saved before levels were kept per project (one level for every chat): it becomes the level of
+  // the project it is first read in, once.
+  const old = asLevel(await $.store.get('defaultLevel').catch(() => undefined))
+  if (!old) return {}
+  const moved = { [await projectRoot($)]: old }
+  await $.store.set(DEFAULTS_KEY, moved).catch(() => undefined)
+  await $.store.delete('defaultLevel').catch(() => undefined)
+  return moved
+}
+/** The level saved for this project, `off` when none was. */
+export const savedLevel = async ($: EngineInterface): Promise<Level | 'off'> => asLevel((await savedLevels($))[await projectRoot($)]) ?? 'off'
 // This chat began ON from the saved default: the transcript holds no switch, so the mode kept
 // so far is where a reading starts. `pendingDefault`: the level the model is still to be told.
 let startedByDefault = false
@@ -739,8 +761,8 @@ export const turnNote = (s: Skill): string =>
 const applyDefault = async ($: EngineInterface) => {
   const rows = await $.session.messages().catch(() => null)
   if (!Array.isArray(rows) || rows.length > 0) return
-  const level = asLevel(await $.store.get(DEFAULT_KEY).catch(() => undefined))
-  if (!level) return
+  const level = await savedLevel($)
+  if (level === 'off') return
   // Set again after a reload too: until the first prompt, the model has not been told.
   startedByDefault = true
   pendingDefault = level
@@ -787,8 +809,10 @@ export const pressLevel = async ($: EngineInterface, to: Level | 'off') => {
 export const saveDefault = async ($: EngineInterface) => {
   const s = asSkill(await read($, skill))
   const value: Level | 'off' = s.on ? (s.level ?? 'full') : 'off'
-  await $.store.set(DEFAULT_KEY, value)
-  $.ui.toast(value === 'off' ? 'Hanahira Claude UI: new chats start OFF' : `Hanahira Claude UI: new chats start at ${LEVEL_LABEL[value]}`)
+  const root = await projectRoot($)
+  await $.store.set(DEFAULTS_KEY, { ...(await savedLevels($)), [root]: value })
+  const where = root ? ` in ${root.split(/[\\/]/).filter(Boolean).pop() ?? root}` : ''
+  $.ui.toast(value === 'off' ? `Hanahira Claude UI: new chats${where} start OFF` : `Hanahira Claude UI: new chats${where} start at ${LEVEL_LABEL[value]}`)
   await update($, tick, n => (n ?? 0) + 1)
 }
 // Every control on the band is a real Button, so the pointer, the focus and the press need no
@@ -1018,13 +1042,9 @@ const firstAge = (seen: Map<string, number>, key: string, now: number) => {
   if (!seen.has(key)) seen.set(key, bandDrawn ? now : -Infinity)
   return now - seen.get(key)!
 }
-// The bot's mood: it thinks while one of the main loop's tools has run this long, and sleeps once
-// the session has sat idle this long (`idleSince`: when the last turn ended, or the band loaded).
-const THINK_AFTER_MS = 1500
+// The bot's mood: it sleeps once the session has sat idle this long (`idleSince`: when the last
+// turn ended, or the band loaded).
 const SLEEP_AFTER_MS = 90_000
-// Each by its own call id: a tool left over from an aborted turn cannot close a new turn's.
-const toolsOpen = new Set<string>()
-let toolSince = 0
 let idleSince = 0
 /** The age of what `key` shows, first drawn now unless already seen. */
 const seenAge = (key: string, now: number) => {
@@ -1311,18 +1331,7 @@ export const register: Register = on => {
       }))
     })
     const t0 = await $.clock.now().catch(() => 0)
-    // The main loop's tools in flight: one that runs long sets the bot thinking.
-    const callId = String(e.tool_use_id ?? t0)
-    if (!agentId) {
-      if (toolsOpen.size === 0) toolSince = t0
-      toolsOpen.add(callId)
-    }
-    let result: Awaited<ReturnType<typeof next>>
-    try {
-      result = await next(e)
-    } finally {
-      if (!agentId) toolsOpen.delete(callId)
-    }
+    const result = await next(e)
     const t1 = await $.clock.now().catch(() => t0)
     await quiet(async () => {
 
@@ -1539,7 +1548,6 @@ export const register: Register = on => {
     }
     const reason = (e as unknown as { reason?: string }).reason
     turnsEnded += 1
-    toolsOpen.clear()
     await quiet(async () => {
       idleSince = await $.clock.now()
       // Nothing redraws an idle band: a redraw is asked for when the bot is due to fall asleep.
@@ -1611,8 +1619,7 @@ export const register: Register = on => {
       levelSeen = bandDrawn && levelShown !== null ? nowMs : -Infinity
       levelShown = levelNow
     }
-    const savedRaw = await $.store.get(DEFAULT_KEY).catch(() => undefined)
-    const levelSaved: Level | 'off' = asLevel(savedRaw) ?? 'off'
+    const levelSaved: Level | 'off' = await savedLevel($)
     const live = (e.props.isWorking || trailing) && startedAt > 0
     const liveMs = live ? beatSecs * 1000 : 0
     // Time spent running: the finished turns, and the running one as it goes.
@@ -1675,6 +1682,7 @@ export const register: Register = on => {
       // Held whole on its line: the header wraps before this gives way.
       <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={1} flexShrink={0}>
         <Box flexDirection="row" flexWrap="nowrap" flexShrink={0}>
+          {(() => { const lit = levelNow === LEVELS[0]; const c = switchEndSvg('left', lit, lit ? INK.detail : undefined); return <Svg key="switch-l" source={c.svg} alt="level switch" width={c.width} height={c.height} /> })()}
           {LEVELS.map((l, i) =>
             pictureButton(kit, {
               key: `level-${l}`,
@@ -1684,17 +1692,18 @@ export const register: Register = on => {
               onPress: press(l),
             }),
           )}
+          {(() => { const lit = levelNow === LEVELS[LEVELS.length - 1]; const c = switchEndSvg('right', lit); return <Svg key="switch-r" source={c.svg} alt="level switch end" width={c.width} height={c.height} /> })()}
         </Box>
         {saved ? (
-          <Svg source={saveSvg(true).svg} alt={`Saved: ${LEVEL_LABEL[levelNow]} is the default for new chats`} width={saveSvg(true).width} height={saveSvg(true).height} />
+          <Svg source={saveSvg(true).svg} alt={`Saved: ${LEVEL_LABEL[levelNow]} is the default for new chats in this project`} width={saveSvg(true).width} height={saveSvg(true).height} />
         ) : (
-          pictureButton(kit, { key: 'level-save', title: `Save ${LEVEL_LABEL[levelNow]} for new chats (now ${LEVEL_LABEL[levelSaved]})`, alt: 'Save as default', art: saveSvg(false), onPress: doSave })
+          pictureButton(kit, { key: 'level-save', title: `Save ${LEVEL_LABEL[levelNow]} for new chats in this project (this project now ${LEVEL_LABEL[levelSaved]})`, alt: 'Save as default', art: saveSvg(false), onPress: doSave })
         )}
       </Box>
     ) : (
       <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={1} flexShrink={0}>
         {LEVELS.map(l => plateButton(kit, { key: `level-${l}`, label: LEVEL_WORD[l], title: `Hanahira Claude UI ${LEVEL_LABEL[l]}`, tone: INK.detail, lit: levelNow === l, litColor: l === 'off' ? INK.detail : undefined, onPress: press(l) }))}
-        {saved ? <Text color={INK.detail}>{' ✓ saved'}</Text> : plateButton(kit, { key: 'level-save', label: '⤓ Save', title: `Save ${LEVEL_LABEL[levelNow]} for new chats (now ${LEVEL_LABEL[levelSaved]})`, tone: HUE.clay, onPress: doSave })}
+        {saved ? <Text color={INK.detail}>{' ✓ saved'}</Text> : plateButton(kit, { key: 'level-save', label: '⤓ Save', title: `Save ${LEVEL_LABEL[levelNow]} for new chats in this project (this project now ${LEVEL_LABEL[levelSaved]})`, tone: HUE.clay, onPress: doSave })}
       </Box>
     )
     const crewEl = crewCards.length > 0 ? (
@@ -1732,29 +1741,28 @@ export const register: Register = on => {
         icon: (l.kind === 'five_hour' ? 'timer' : 'calendar') as IconName,
         label: shortLimitLabel(l.kind),
         value: pctText(l.shown),
-        sub: [fmtReset(l.resetsAt, nowMs)?.replace(/^resets in /, 'resets '), ...l.models.map(m => `${weeklyModel(m.kind)} ${pctText(m.percentUsed)}`)].filter(Boolean).join(' · '),
+        sub: [fmtReset(l.resetsAt, nowMs)?.replace(/^resets in /, l.models.length ? '' : 'resets '), ...l.models.map(m => `${weeklyModel(m.kind)} ${pctText(m.percentUsed)}`)].filter(Boolean).join(' · '),
         percent: l.percentUsed,
         color: ringColor(l.percentUsed),
-        more: l.models.map(m => ({ percent: m.percentUsed, color: m.percentUsed >= 60 ? ringColor(m.percentUsed) : HUE.sky })),
+        more: l.models.map(m => ({ percent: m.percentUsed, color: m.percentUsed >= 60 ? ringColor(m.percentUsed) : HUE.sky, name: weeklyModel(m.kind) ?? undefined })),
       })),
+      { key: 'speed', icon: 'bolt', label: 'Speed', value: sp.tps === null ? '—' : `${fmtSpeed(sp.tps)}`, sub: sp.peak > 0 ? `tok/s · peak ${fmtSpeed(sp.peak)}` : 'tok/s', percent: sp.tps !== null && sp.peak > 0 ? Math.min(100, (sp.tps / sp.peak) * 100) : null },
       { key: 'cost', icon: 'coin', label: 'Cost', value: use.usd === null ? '—' : fmtCost(use.usd), sub: 'this session' },
       { key: 'tokens', icon: 'hash', label: 'Tokens', value: fmtTokens(allTokens), sub: `${fmtTokens(tk.output ?? 0)} out · ${fmtTokens(tk.cacheRead ?? 0)} cached` },
       { key: 'time', icon: 'clock', label: 'Run time', value: fmtClock(Math.floor(runShown / 1000) * 1000), sub: `${shownSecs === null ? 'no turn yet' : `turn ${fmtElapsed(shownSecs)}`} · ${shownTools} ${toolWord}` },
-      { key: 'speed', icon: 'bolt', label: 'Speed', value: sp.tps === null ? '—' : `${fmtSpeed(sp.tps)}`, sub: sp.peak > 0 ? `tok/s · peak ${fmtSpeed(sp.peak)}` : 'tok/s', percent: sp.tps !== null && sp.peak > 0 ? Math.min(100, (sp.tps / sp.peak) * 100) : null },
       { key: 'model', icon: 'sparkles', label: 'Model', value: mdl ? prettyModel(mdl) : '—' },
     ]
-    // Two strips of equal cells: the gauges (context, limits, speed), each with its meter, over the
-    // figures (cost, tokens, run time, model). A shorter strip leaves its last places empty, so the
-    // columns line up whatever the account reports.
+    // One instrument strip in two halves: the gauges (context, limits, speed), each with its segmented
+    // meter, then the figures (cost, tokens, run time, model). The halves touch, one strip, when the
+    // pane holds both; the figures go under the gauges when it does not, and a half too wide wraps its cells. Every
+    // cell keeps the width its content needs, so nothing is cut or shrunk unreadably small.
     const GAUGE = new Set(['context', 'speed', ...limitTiles.map(l => l.kind)])
     const strips = [cols.filter(c => GAUGE.has(c.key)), cols.filter(c => !GAUGE.has(c.key))].filter(r => r.length > 0)
-    const per = Math.max(...strips.map(r => r.length))
+    const needOf = (c: (typeof cols)[number], j: number) => cellNeed(c.label, c.value, { sub: c.sub, bars: c.percent !== undefined, first: j === 0 })
     const working = status === 'working'
-    // The bot's mood: casting as the wizard while Claude works, thinking while a tool runs long, asleep once idle a while.
+    // The bot's mood: conducting the whole time Claude works, until the turn ends or is stopped; asleep once idle a while.
     const mood: Mood = working
-      ? toolsOpen.size > 0 && nowMs - toolSince >= THINK_AFTER_MS
-        ? 'think'
-        : 'cast'
+      ? 'cast'
       : !trailing && idleSince > 0 && nowMs - idleSince >= SLEEP_AFTER_MS
         ? 'sleep'
         : 'rest'
@@ -1787,13 +1795,21 @@ export const register: Register = on => {
                 {Svg ? (() => { const c = headSvg(title, branch); return <Svg source={c.svg} alt={branch ? `${title}, branch ${branch}` : title} width={c.width} height={c.height} /> })() : <Text bold color={INK.value}>{branch ? `${title} // ${branch}` : title}</Text>}
               </Box>
             </Box>
-            {/* The open middle: beams of Japanese characters fire through it while Claude works. */}
-            <Box flexGrow={1} flexShrink={1} width={0} minWidth={0} overflow="hidden">
-              {Svg && working ? (() => { const p = beamsSvg(); return <Svg source={p.svg} alt="context beams" width={p.width} height={p.height} isInteractive /> })() : null}
+            {/* The open middle: Claude's crew codes in it while Claude works, as many as the level, hatted by the skills loaded. */}
+            {/* Its seats are kept while idle (an empty picture as wide), so the crew always has its room and the
+                controls wrap below rather than squeeze it out, and the line does not jump as a turn starts. */}
+            <Box flexGrow={1} flexShrink={0} overflow="hidden">
+              {Svg ? (() => {
+                const who = crewMembers(levelNow, sk.loaded)
+                const p = crewSvg(who)
+                return working
+                  ? <Svg source={p.svg} alt={`Coding crew: ${who.map(m => m ?? 'helper').join(', ')}`} width={p.width} height={p.height} isInteractive />
+                  : <Svg source={`<svg xmlns="http://www.w3.org/2000/svg" width="${p.width}" height="${p.height}" viewBox="0 0 ${p.width} ${p.height}"/>`} alt="Crew seats" width={p.width} height={p.height} />
+              })() : null}
             </Box>
             {/* The controls, grouped at the right: how the turn stands (the state bar: the versions, the level in use,
                 the skills' copy) and the level switch. */}
-            <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={0} flexShrink={0}>
+            <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={0} flexShrink={1} minWidth={0}>
               {Svg ? (
                 <Box flexDirection="row" flexWrap="nowrap" flexShrink={0}>
                 {statusBarSvgs(statusWord, STATUS_INK[status], VERSION, `V${SKILLS_VERSION}`, SKILLS_FROM, working, levelNow === 'off' ? '' : LEVEL_LABEL[levelNow], ended).map((c, i) => (
@@ -1820,22 +1836,26 @@ export const register: Register = on => {
             </Box>
           ) : null}
           {Svg ? (
-            <Box flexDirection="column">
+            <Box flexDirection="row" flexWrap="wrap">
               {strips.map((row, r) => {
-                const bars = r === 0 && row.some(c => c.percent !== undefined)
+                const bars = true
                 return (
-                  <Box key={`strip-${r}`} flexDirection="row" flexWrap="nowrap">
-                    {Array.from({ length: per }, (_, j) => {
-                      const c = row[j]
-                      // An empty place as wide as a cell, so the strips' columns match.
-                      if (!c) return <Box key={`gap-${r}-${j}`} flexGrow={1} flexShrink={1} width={0} minWidth={0} />
+                  <Box key={`strip-${r}`} flexDirection="row" flexWrap="wrap" flexGrow={row.reduce((n, c, j) => n + needOf(c, j), 0)} flexShrink={1} minWidth={0}>
+                    {row.map((c, j) => {
                       const alert = bars && c.key !== 'speed' ? alertAge(c.key, c.percent) : null
-                      const art = cellSvg(c.label, c.value, { icon: c.icon, sub: c.sub, percent: c.percent, color: c.percent === undefined ? undefined : c.color, more: c.more, first: j === 0, bars, gap: 6, alert })
-                      const cap = j === row.length - 1 ? capSvg(bars, 6) : null
+                      const art = cellSvg(c.label, c.value, { icon: c.icon, sub: c.sub, percent: c.percent, color: c.percent === undefined ? undefined : c.color, more: c.more, first: r === 0 && j === 0, bars, gap: 6, alert })
+                      const need = needOf(c, j)
+                      const cap = r === strips.length - 1 && j === row.length - 1 ? capSvg(bars, 6) : null
+                      const fill = fillSvg(bars, 6)
                       return (
-                        <Box key={`cell-${c.key}`} flexDirection="row" flexWrap="nowrap" flexGrow={1} flexShrink={1} width={0} minWidth={0}>
+                        // The cell: its picture cropped to the width it needs, then the card's empty body
+                        // taking its share of what is left (by need); never narrower than its content.
+                        <Box key={`cell-${c.key}`} flexDirection="row" flexWrap="nowrap" flexGrow={need} flexShrink={0}>
+                          <Box flexShrink={0}>
+                            <Svg source={art.svg} alt={`${c.label} ${c.value}${c.sub ? `, ${c.sub}` : ''}`} width={need} height={art.height} />
+                          </Box>
                           <Box flexGrow={1} flexShrink={1} width={0} minWidth={0} overflow="hidden">
-                            <Svg source={art.svg} alt={`${c.label} ${c.value}${c.sub ? `, ${c.sub}` : ''}`} width={art.width} height={art.height} />
+                            <Svg source={fill.svg} alt="strip" width={fill.width} height={fill.height} />
                           </Box>
                           {cap ? (
                             <Box flexShrink={0}>
@@ -1863,7 +1883,7 @@ export const register: Register = on => {
           {/* The skills in use, at the band's foot: one row of small chips that wraps when the pane is narrow. */}
           {sk.on ? (
             <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} rowGap={0}>
-              <Text color={INK.detail}>{'Skills '}</Text>
+              <Text color={HUE.clay}>{'skills '}</Text>
               {chips.map(name =>
                 Svg ? (
                   <Box key={`skill-${name}`} flexShrink={0}>{(() => { const c = skillChipSvg(name, firstAge(chipSeen, name, nowMs)); return <Svg source={c.svg} alt={`skill ${name}`} width={c.width} height={c.height} /> })()}</Box>

@@ -8,13 +8,13 @@
 [![Language: English](https://img.shields.io/badge/lang-English-9b8cf7?style=for-the-badge)](README.en.md)
 
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-9b8cf7?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.18.3-d97757?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.19.0-d97757?style=flat-square)
 ![Skills](https://img.shields.io/badge/skills-Version_36-e8825f?style=flat-square)
 ![Interface mod](https://img.shields.io/badge/type-interface_mod-4aa3f0?style=flat-square)
 
 [🇯🇵 日本語](README.md) ｜ **🇬🇧 English (this page)**
 
-<img src="docs/preview.png" alt="Hanahira Claude UI status band: agent cards, the level switch, the context meter, two lines of stats" width="900">
+<img src="docs/preview.png" alt="Hanahira Claude UI status band: agent cards, the level switch, the context meter, two instrument cards" width="900">
 
 </div>
 
@@ -46,9 +46,9 @@ Other ways to install, SSH hosts included: [📦 Installation](#-installation).
 | | Part | What it shows |
 | :-: | :-- | :-- |
 | 📊 | **Header** | The Claude mark (its burst turns while Claude works), the project in a serif with its git branch under it, and at the right the level switch (`Off` `Lite` `Full` `Ultra`; the one in use is a clay pill, ✓ saved once it is the saved default). Under it one state line: the turn's state (`Working` in clay, `Success` in moss, `Error` in brick), the version, the skills' version with the level in use, and which copy of the skills is in use. |
-| ▮▮▮ | **Context** | A tile with the context used as one big serif figure over a thin rounded meter, what is left and the window size. The meter turns sand at 60% and brick past 85%. |
-| ▬ | **Gauge tiles** | 5-hour limit, 7-day limit and model speed (tok/s), each a tile with a rounded meter under its figure. The limits say when they reset (`resets 3h 20m`) and appear only when the account reports rate limits. When the account also reports a week counted for one model (`seven_day_fable`), the 7-day cell shows it as a second, thinner meter. |
-| 💰 | **Totals** | Tiles for cost (`≈`, as the engine reports it), tokens, time spent working, model. The tiles sit in one row that wraps on a narrow pane. |
+| ▮▮▮ | **Context** | The context used as one big serif figure over a 12-segment meter, what is left and the window size. The meter turns sand at 60% and brick past 85%. |
+| ▬ | **Gauge tiles** | 5-hour limit, 7-day limit and model speed (tok/s), each with a 12-segment meter under its figure. The limits say when they reset (`resets 3h 20m`) and appear only when the account reports rate limits. When the account also reports a week counted for one model (`seven_day_fable`), the 7-day cell shows it as a second meter, each row named (`ALL`, `FABLE`). |
+| 💰 | **Totals** | Tiles for cost (`≈`, as the engine reports it), tokens, time spent working, model. The gauges (context, limits, speed) and the totals (cost, tokens, time, model) sit in one instrument strip in two halves, joined when the pane holds both; every cell keeps the width its content needs, and on a narrow pane cards and cells wrap onto the next line rather than being cut or shrunk. |
 | ✦ | **Skills** | The skills in use at the foot, one chip each. |
 | 🤖 | **Agent cards** | Background subagents and commands as a row of two-line cards: its sprite, name and what it is (`Agent` or `Bg app`) on the first line, model, effort and speed on the second; a ring turns on a running card. Tools, tokens and estimated cost ride on its alt text. A finished card shows its check for about three seconds, then leaves. |
 
@@ -61,7 +61,7 @@ The band is drawn from Claude's own look: one clay orange (`#d97757`, a darker `
 
 ### Motion
 
-Calm, and only to say something happened. While Claude works the pixel bot turns wizard, hat on and wand raised, its orb pulsing and throwing sparks, and blinks; the state dot breathes and sends out a soft ping, and each running agent card turns its ring while its sprite hops; out of a turning magic circle dense beams of Japanese characters fire to the right through the header, their characters changing as they fly, like the context being sent on, and a light runs along the seam under it. A tool that runs long sets the bot looking about, and left idle a while it falls asleep with a rising z. When a turn ends the bot cheers (or winces on an error) and the dot pops, shakes or fades in by how it went; a level you pick springs into place; an agent card slides in as it arrives and draws its check once when it finishes; a skill chip pops in as its skill loads; a Context or limit meter crossing 80% pulses three times; the end's colour runs once along the seam. Figures never move: they change at once. All of it is CSS inside each picture, played at the screen's frame rate; a redraw mid-motion carries on from where it is, nothing replays after a reload, and it all stops when the system asks for reduced motion.
+Calm, and only to say something happened. While Claude works the pixel bot, as it is, conducts: a baton in its right hand beats a four-count while its left hand keeps time, and it blinks; the state dot breathes and sends out a soft ping, and each running agent card turns its ring while its sprite hops; in the header Claude's bots face you typing on laptops with a </> mark on the lid, bits of code popping up now and then, and a light runs along the seam under them. How many sit down follows the level (one at OFF, two at Lite, four at Full, six at Ultra), and who comes follows the skills loaded: each skill has its own hat, and the core, the programmer, is the plain mascot. It conducts until the turn ends or is stopped, and left idle a while it falls asleep with a rising z. When a turn ends the bot cheers (or winces on an error) and the dot pops, shakes or fades in by how it went; a level you pick springs into place; an agent card slides in as it arrives and draws its check once when it finishes; a skill chip pops in as its skill loads; a Context or limit meter crossing 80% pulses three times; the end's colour runs once along the seam. Figures never move: they change at once. All of it is CSS inside each picture, played at the screen's frame rate; a redraw mid-motion carries on from where it is, nothing replays after a reload, and it all stops when the system asks for reduced motion.
 
 ### Safety guard
 
@@ -78,7 +78,7 @@ The mode is **opt-in**: it never switches itself on because of the task, a file,
 | `/Hanahira Claude UI on` | Switch on, standard level. "Turn on Hanahira Claude UI" in any language works too, as does the skill's own slash command (`/hanahira-claude-ui`). |
 | `/Hanahira Claude UI ultra` | Switch on at ultra level: answers cut down to the payload, never below what you need to act. |
 | `/Hanahira Claude UI lite` | Switch on at lite level: the safety rules stay whole; the lean-code list becomes advice, and helpers and companions are used sparingly. |
-| Band buttons **OFF · Lite · Full · Ultra · Save** | Pick the level with one press (it is sent as the command in your name). **Save** makes the level showing the one every new chat starts at; save it at OFF to go back to switching on by hand. |
+| Band buttons **OFF · Lite · Full · Ultra · Save** | Pick the level with one press (it is sent as the command in your name). **Save** makes the level showing the one every new chat in **this project** starts at (each project keeps its own); save it at OFF to go back to switching on by hand. |
 | `/Hanahira Claude UI status` | Show whether it is on, and at which level. |
 | `/Hanahira Claude UI off` | Switch off. |
 | `/Hanahira Claude UI review` | Switch on and review the current change (or the branch, pull request or files you name): reads the code around the diff, numbers each finding with what it is, what goes wrong, the fix and the cost of skipping it, and ends with a verdict. Changes nothing until you pick. |
@@ -142,7 +142,7 @@ scripts/install-ssh.sh
 Then open a **new session** in Desktop.
 
 - **Skills come from this clone** (named `hanahira-claude-ui-ssh:`), so SSH sessions run the version you are developing. The script switches off the account's synced copy (`hanahira-claude-ui@inline`) on this host only, so every skill is listed once; sessions on your local machine keep the account's copy.
-- **You can tell which copy is in use** — the band shows `V1.18.3` with `SSH` on its version line, and the skill's banner reads `V36 · SSH`.
+- **You can tell which copy is in use** — the band shows `V1.19.0` with `SSH` on its version line, and the skill's banner reads `V37 · SSH`.
 - **`HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh`** goes back to hooks only here, with the skills from your account.
 
 On your local machine none of this is needed; Option 1 works as is.
