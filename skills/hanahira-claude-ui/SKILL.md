@@ -82,6 +82,7 @@ The `references/` files are opened when the work is in that area and I am about 
 | Web app code: React, Vue, Svelte, Angular, Next; state, routing, SSR, forms, bundlers | `hanahira-claude-ui-frontend` |
 | Designing an API; calling a third-party API, SDK or webhook | `hanahira-claude-ui-api` |
 | Building an MCP server; connecting one to Claude Code or another client; one that fails or shows no tools | `hanahira-claude-ui-mcp` |
+| Code in TypeScript/JavaScript, Python, Java/Kotlin, C#/.NET or Rust: the toolchain, idioms, pitfalls, packages and tests of that language | `hanahira-claude-ui-lang` |
 | CI/CD, Docker, Kubernetes, Terraform, cloud CLIs and IAM; deploys, rollbacks, alerts | `hanahira-claude-ui-devops` |
 | Work on other machines over SSH: long jobs, file sync, tunnels, jump hosts, many hosts | `hanahira-claude-ui-remote` |
 | DNS, routing, NAT, proxies, load balancers, VPNs; a host or port that cannot be reached once the service is seen listening | `hanahira-claude-ui-network` |

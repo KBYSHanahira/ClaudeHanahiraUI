@@ -1,6 +1,6 @@
 ---
 name: "hanahira-claude-ui-mobile"
-description: Hanahira Claude UI companion for mobile apps — React Native, Expo, Flutter, iOS, Android, builds, signing, push, store releases. Load only while Hanahira Claude UI mode is ON, never for the topic alone.
+description: Hanahira Claude UI companion for mobile apps — React Native, Expo, Flutter, iOS, Android, builds, signing, push, store releases. Only while Hanahira Claude UI mode is ON.
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 

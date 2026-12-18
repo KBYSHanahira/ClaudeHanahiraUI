@@ -116,6 +116,7 @@ The mode is **opt-in**: it never switches itself on because of the task, a file,
 | **Mobile** | React Native and Expo, Flutter, iOS and Android, builds and signing, push, deep links, store releases |
 | **Browser** | Claude in Chrome and the built-in browser: reading pages, forms, checking a web app, console and network, approvals, a browser on another machine |
 | **Claude Remote** | Remote Control, cloud sessions and teleport, Desktop SSH sessions, Claude Code in tmux, headless `claude -p`, permissions and sandbox |
+| **Languages** | TypeScript and JavaScript, Python, Java and Kotlin, C# and .NET, Rust: the project's pinned toolchain, idioms, common pitfalls, packages and lock files, builds and tests |
 
 ---
 
@@ -230,7 +231,7 @@ skills/
   hanahira-claude-ui-remote/   …-network/  …-windows/
   hanahira-claude-ui-automation/  …-ai/  …-mobile/
   hanahira-claude-ui-browser/  …-claude-remote/  …-frontend/
-  hanahira-claude-ui-backend/  …-mcp/
+  hanahira-claude-ui-backend/  …-mcp/  …-lang/
 scripts/
   install-ssh.sh    install on an SSH host
   update.sh         one-command update

@@ -1,6 +1,6 @@
 ---
 name: "hanahira-claude-ui-debug-test"
-description: Hanahira Claude UI companion for debugging and tests — bugs with no plain cause, stack traces, flaky or failing suites, regression tests. Load only while Hanahira Claude UI mode is ON, never for the topic alone.
+description: Hanahira Claude UI companion for debugging and tests — bugs with no plain cause, stack traces, flaky or failing suites, regression tests. Only while Hanahira Claude UI mode is ON.
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: "hanahira-claude-ui-api"
-description: Hanahira Claude UI companion for APIs — designing REST and GraphQL, calling third-party APIs, SDKs and webhooks, retries, rate limits, OpenAPI. Load only while Hanahira Claude UI mode is ON, never for the topic alone.
+description: Hanahira Claude UI companion for APIs — designing REST and GraphQL, calling third-party APIs, SDKs and webhooks, retries, rate limits, OpenAPI. Only while Hanahira Claude UI mode is ON.
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 

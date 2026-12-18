@@ -1,6 +1,6 @@
 ---
 name: "hanahira-claude-ui-network"
-description: Hanahira Claude UI companion for networking — DNS, routing, NAT, proxies, load balancers, VPNs, a host or port that cannot be reached. Load only while Hanahira Claude UI mode is ON, never for the topic alone.
+description: Hanahira Claude UI companion for networking — DNS, routing, NAT, proxies, load balancers, VPNs, a host or port that cannot be reached. Only while Hanahira Claude UI mode is ON.
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 

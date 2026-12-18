@@ -1,6 +1,6 @@
 ---
 name: "hanahira-claude-ui-ai"
-description: Hanahira Claude UI companion for building with LLMs — the Claude API and other model APIs, prompts, tool use, agents, RAG, evals, caching, cost. Load only while Hanahira Claude UI mode is ON, never for the topic alone.
+description: Hanahira Claude UI companion for building with LLMs — the Claude API and other model APIs, prompts, tool use, agents, RAG, evals, caching, cost. Only while Hanahira Claude UI mode is ON.
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 

@@ -116,6 +116,7 @@ Compose のボリュームを削除する Bash コマンド（`docker compose do
 | **Mobile** | React Native と Expo、Flutter、iOS と Android、ビルドと署名、プッシュ通知、ディープリンク、ストア公開 |
 | **Browser** | Claude in Chrome と内蔵ブラウザ：ページの読み取り、フォーム、Web アプリの確認、コンソールとネットワーク、承認、別のマシンのブラウザ |
 | **Claude Remote** | Remote Control、クラウドセッションと teleport、Desktop の SSH セッション、tmux での Claude Code、`claude -p`、権限とサンドボックス |
+| **Languages** | TypeScript / JavaScript、Python、Java / Kotlin、C# / .NET、Rust：プロジェクトが固定したツールチェーン、慣用句、よくある落とし穴、パッケージとロックファイル、ビルドとテスト |
 
 ---
 
@@ -230,7 +231,7 @@ skills/
   hanahira-claude-ui-remote/   …-network/  …-windows/
   hanahira-claude-ui-automation/  …-ai/  …-mobile/
   hanahira-claude-ui-browser/  …-claude-remote/  …-frontend/
-  hanahira-claude-ui-backend/  …-mcp/
+  hanahira-claude-ui-backend/  …-mcp/  …-lang/
 scripts/
   install-ssh.sh    SSH 接続先へのインストール
   update.sh         1 コマンドでアップデート

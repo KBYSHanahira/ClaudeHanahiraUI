@@ -1,6 +1,6 @@
 ---
 name: "hanahira-claude-ui-automation"
-description: Hanahira Claude UI companion for unattended scripts and jobs — cron, systemd timers, Task Scheduler, locking, backups, cleanup. Load only while Hanahira Claude UI mode is ON, never for the topic alone.
+description: Hanahira Claude UI companion for unattended scripts and jobs — cron, systemd timers, Task Scheduler, locking, backups, cleanup. Only while Hanahira Claude UI mode is ON.
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 

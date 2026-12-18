@@ -1,6 +1,6 @@
 ---
 name: "hanahira-claude-ui-browser"
-description: Hanahira Claude UI companion for driving a browser — Claude in Chrome and the desktop browser pane, forms, checking a web app, console, network. Load only while Hanahira Claude UI mode is ON, never for the topic alone.
+description: Hanahira Claude UI companion for driving a browser — Claude in Chrome and the desktop browser pane, forms, checking a web app, console, network. Only while Hanahira Claude UI mode is ON.
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 

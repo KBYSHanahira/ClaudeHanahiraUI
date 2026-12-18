@@ -1,6 +1,6 @@
 ---
 name: "hanahira-claude-ui-design"
-description: Hanahira Claude UI companion for UI and visual design — layout, palette, CSS, Thai typography, responsive UI, accessibility, i18n. Load only while Hanahira Claude UI mode is ON, never for the topic alone.
+description: Hanahira Claude UI companion for UI and visual design — layout, palette, CSS, Thai typography, responsive UI, accessibility, i18n. Only while Hanahira Claude UI mode is ON.
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 

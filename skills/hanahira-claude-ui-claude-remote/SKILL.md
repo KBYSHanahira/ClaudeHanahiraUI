@@ -1,6 +1,6 @@
 ---
 name: "hanahira-claude-ui-claude-remote"
-description: Hanahira Claude UI companion for Claude Code run remotely — Remote Control, cloud sessions, Desktop SSH sessions, a server in tmux, claude -p. Load only while Hanahira Claude UI mode is ON, never for the topic alone.
+description: Hanahira Claude UI companion for Claude Code run remotely — Remote Control, cloud sessions, Desktop SSH sessions, a server in tmux, claude -p. Only while Hanahira Claude UI mode is ON.
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 

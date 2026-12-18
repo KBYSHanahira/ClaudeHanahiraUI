@@ -1,6 +1,6 @@
 ---
 name: "hanahira-claude-ui-backend"
-description: Hanahira Claude UI companion for server-side code — services, background jobs, queues, concurrency, caching, WebSockets, bots, config, shutdown. Load only while Hanahira Claude UI mode is ON, never for the topic alone.
+description: Hanahira Claude UI companion for server-side code — services, background jobs, queues, concurrency, caching, WebSockets, bots, config, shutdown. Only while Hanahira Claude UI mode is ON.
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 

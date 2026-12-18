@@ -137,6 +137,7 @@ const HATS: Record<string, readonly [Hat, string]> = {
   network: ['antenna', HUE.sand],
   windows: ['cap', HUE.sky],
   automation: ['phones', HUE.moss],
+  lang: ['band', HUE.sky],
   ai: ['antenna', HUE.plum],
   mobile: ['cap', HUE.moss],
   browser: ['cap', HUE.sand],

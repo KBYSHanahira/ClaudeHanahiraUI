@@ -1,6 +1,6 @@
 ---
 name: "hanahira-claude-ui-devops"
-description: Hanahira Claude UI companion for delivery and infrastructure — CI/CD, Docker, Kubernetes, Terraform, cloud CLIs and IAM, deploys, rollbacks, alerts. Load only while Hanahira Claude UI mode is ON, never for the topic alone.
+description: Hanahira Claude UI companion for delivery and infrastructure — CI/CD, Docker, Kubernetes, Terraform, cloud CLIs and IAM, deploys, rollbacks, alerts. Only while Hanahira Claude UI mode is ON.
 license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No modified or rebranded copies. See LICENSE.txt"
 ---
 
