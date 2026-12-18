@@ -10,7 +10,7 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## The one discipline
 
-**An LLM feature is judged by an eval set, not by one good-looking reply.** Write 10–30 real cases with expected outcomes before tuning the prompt, and rerun them after every change. Model ids, prices, context sizes and rate limits come from the provider's current docs, never from memory: they change.
+**An LLM feature is judged by an eval set, not by one good-looking reply.** Write 10–30 real cases with expected outcomes before tuning the prompt, and rerun them after every change. Model ids, prices, context sizes and rate limits come from the provider's current docs, never from memory: they change. The same holds for SDK calls: method names and parameters remembered from training may be out of date, so read the installed SDK's docs or source, and where neither can be reached, let the compiler's or the API's errors correct the call. Before adding code for a provider, check which one the project already uses; use the provider's own SDK unless asked for raw HTTP, and never both in one project. Long input or output streams; hard calls get the model's own extended reasoning where it offers it.
 
 ## What saves the most time
 

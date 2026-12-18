@@ -14,6 +14,8 @@ Useful prompts:
 - What should it definitely *not* feel like?
 - Is there an existing thing — a logo, a product photo, a mascot, a place — whose colours and shapes can be extended rather than invented?
 
+No subject given ("make me a nice landing page")? Propose one in three lines — what it is, who it is for, the one job of the page — and confirm it before designing. A look the user names ("brutalist", "like a terminal", "cream and serif") is followed as named, even when it is on the list of tired looks below: their brief beats my taste.
+
 ## Pick a position on a few axes
 
 A direction is easier to hold when stated as choices. Pick one side of each, and lean into it; the middle of every axis is where generic lives.
@@ -73,6 +75,10 @@ Shape      4px radius, hairline borders, no shadows
 One thing  oversized tabular numerals on every figure that matters
 ```
 
+Before building, hold the plan against the brief: imagine a neighbouring request (another product, the same kind of page). Every choice that would come out the same there is a habit, not a decision; change it, and say in a line what changed.
+
+The looks that now read as generated, beyond the usual purple gradient and floating cards: cream ground with a serif and one clay accent; near-black with a single neon; newspaper rules and square corners everywhere; a tiny all-caps label over every heading; meta text joined by dots; an arrow on every button; monospace for every small label. Any of them can be right on purpose; none of them as a default.
+
 Then show it: one real screen with real content, at phone and desktop width, before building the rest. It is far cheaper to change direction on one screen than on twenty.
 
 ## Testing the direction
@@ -82,3 +88,4 @@ Then show it: one real screen with real content, at phone and desktop width, bef
 - Does it still work in grey, with no colour at all? If not, hierarchy is leaning on colour.
 - Does it hold with real, awkward content — long names, empty states, a table with forty rows?
 - Can every decision answer "why this, for this product?"
+- Is any value set twice so one quietly cancels the other (section spacing on both the section and its parent, a colour in a token and again in the component)?

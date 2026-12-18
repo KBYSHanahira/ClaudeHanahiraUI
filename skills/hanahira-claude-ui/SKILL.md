@@ -73,6 +73,7 @@ The `references/` files are opened when the work is in that area and I am about 
 | Documents, emails, reports · numbers, research, comparisons, notebooks and dataframes | `references/writing.md` · `references/analysis.md` |
 | Splitting work across helper agents; briefing and checking them | `references/agents.md` |
 | MCP servers and connectors; a tool that is missing or failing; several skills on one job | `references/tools.md` |
+| Writing or improving a skill: its description, body and tests | `references/skills.md` |
 | Databases: SQL and MongoDB queries, schemas, indexes, migrations, backups, bulk updates | `hanahira-claude-ui-data` |
 | How a screen looks: layout, visual design, CSS, typography, accessibility, i18n | `hanahira-claude-ui-design` |
 | TLS, firewall, SSH hardening, auth and sessions, secrets; a connection that is made but then drops or slows | `hanahira-claude-ui-security` |

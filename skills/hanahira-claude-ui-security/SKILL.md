@@ -33,7 +33,7 @@ Find the layer before changing anything: name resolution, route, port, TLS hands
 
 ## Reporting a finding
 
-What it is, where (`file:line`, host, port), what an attacker or an outage could do with it, how sure I am, and the smallest fix. No alarm without evidence, and no "secure" as a claim: say what was checked.
+What it is, where (`file:line`, host, port), who could use it from where (which less-trusted party, past which control), what an attacker or an outage could do with it, how sure I am, and the smallest fix. No alarm without evidence, and no "secure" as a claim: say what was checked.
 
 ## Working with tools and other skills
 
@@ -42,4 +42,4 @@ What it is, where (`file:line`, host, port), what an attacker or an outage could
 - A change to auth, sessions, firewall rules or secrets handling gets a fresh reviewer before I call it done or it goes out (the core's `../hanahira-claude-ui/references/agents.md`); a helper is never handed the change that could lock the user out.
 - Pair up: `hanahira-claude-ui-network` for DNS, routes and a port that cannot be reached; `hanahira-claude-ui-remote` for making the change over SSH; `hanahira-claude-ui-windows` for Windows Firewall and accounts; `hanahira-claude-ui-data` for stored credentials and personal data; `hanahira-claude-ui-backend` for the service code that checks them; `hanahira-claude-ui-debug-test` for a failure that only shows under load or in production.
 
-Auth, sessions and tokens: `references/auth.md`. TLS, DNS, proxies and stability: `references/connections.md`. Hosts, SSH, firewalls, headers: `references/hardening.md`. Open only the one the task needs.
+Auth, sessions and tokens: `references/auth.md`. TLS, DNS, proxies and stability: `references/connections.md`. Hosts, SSH, firewalls, headers: `references/hardening.md`. A security audit of a codebase (threat model, attack areas, proving and verifying findings, coverage): `references/audit.md`. Open only the one the task needs.

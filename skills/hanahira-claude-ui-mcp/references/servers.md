@@ -46,6 +46,9 @@ A look-up for writing a server. Every API name below is a starting point to find
 2. Run the Inspector (`npx @modelcontextprotocol/inspector <command>` for stdio, or point it at the URL) and call every tool with good and bad input.
 3. Use the SDK's in-memory client/transport, where it has one, for tests that go through the protocol.
 4. Connect it to the real client and ask for a task that needs each tool; read which tool the model picks and with what arguments. A tool picked wrongly is a description problem.
+5. Write about ten questions that a model can answer only by chaining several read-only calls, each with one stable answer checkable as exact text (an id, a count, a name). Answer each myself through the tools first, then let a fresh model answer them with nothing but the server; every miss points at a tool, a description or a result shape to fix.
+
+Before any of this, read the API the server wraps: its main resources, how it authenticates, the shape of its records and errors. Start with the few operations people need most, and put examples and limits in each input field's description (`"ISO date, e.g. 2026-03-01; at most 90 days back"`). Where the SDK has two major versions, new servers use the current one; an existing server stays on its own until it is moved on purpose.
 
 ## 7. Packaging
 

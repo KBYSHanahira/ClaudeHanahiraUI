@@ -183,10 +183,21 @@ describe('small agent card', () => {
     expect(mark).toContain('prefers-reduced-motion: reduce')
   })
 
-  test('the frame is a rounded card spanning both pictures', () => {
-    const { W, H, R } = AGENT_CHIP
+  test('the frame is one scroll spanning every picture: paper between a rod at each end', () => {
+    const { W, H, rod } = AGENT_CHIP
     const p = agentChipParts(mk())
-    for (const svg of [p.body.svg, p.mark.svg]) expect(svg).toContain(`<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="${R}"`)
+    for (const svg of [p.lead.svg, p.body.svg, p.mark.svg]) {
+      expect(svg).toContain(`<rect x="${rod / 2}" y="2.5" width="${W - rod}" height="${H - 5}"`)
+      expect(svg).toContain(`<rect x="0.5" y="0.5" width="${rod}" height="${H - 1}"`)
+      expect(svg).toContain(`<rect x="${W - rod - 0.5}" y="0.5" width="${rod}" height="${H - 1}"`)
+    }
+  })
+
+  test('a running card turns a throwing star; a finished one is stamped with a seal', () => {
+    expect(agentChipParts(mk(), { motion: true }).mark.svg).toMatch(/<path d="M[^"]+Z" fill="[^"]+" class="spin"/)
+    const done = agentChipParts(mk({ status: 'done', endedAt: 5 }), { finished: 0 }).mark.svg
+    expect(done).toContain('rotate(-4')
+    expect(done).toContain(`fill="${HUE.moss}" fill-opacity="0.9"`)
   })
 
   test('every colour it draws in follows the light theme', () => {

@@ -88,5 +88,6 @@ Walk each of these and try to break it:
 6. Which endpoints are unthrottled?
 7. What do error messages reveal?
 8. Where do secrets and signing keys live, and who can read them?
+9. Follow one grant (a session, an API key, an invite or reset code, a cached permission) through revoke, rotate, role change, delete and account merge: is it dead everywhere it was copied?
 
 Report by what an attacker could do with each finding, most serious first.

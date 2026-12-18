@@ -8,6 +8,7 @@ A look-up for a health check of an entire repository, or the folder or package t
 - Decide what traffic it must survive, from those same files: a tool one operator runs, or a service many people and workers hit at the same time. State that assumption in the report.
 - Follow the important flows from input to storage to output and read them completely, giving most time to outside input, payments, login and permissions, writes to stored data, background work and shared state.
 - Depth goes where failure is expensive; breadth is not the goal. Whatever stayed unread is listed in the report.
+- When security is a large part of the ask, load `hanahira-claude-ui-security` and follow its `../hanahira-claude-ui-security/references/audit.md` for that part: a threat model first, findings proven as a party crossing a boundary, each verified by a fresh reviewer.
 
 ## 2. What to look for
 
@@ -24,6 +25,7 @@ Everything a review checks (`references/review.md`, step 4, from correctness dow
 - No concrete triggering case, no entry.
 - "Unused" is claimed only after a search of the whole tree, tests, fixtures, config and dynamically built names included.
 - `deferred:` comments are accepted trade-offs unless current usage has already passed their limit.
+- After a serious entry, search for its variants (the same mistake elsewhere, by words and by shape of code) before moving on; reviewers and audits usually find one instance of a pattern.
 - Each suggested fix is the narrowest one that works, deletions preferred.
 
 ## 4. The report

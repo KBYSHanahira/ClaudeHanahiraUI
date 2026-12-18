@@ -12,6 +12,8 @@ Know three things; infer a missing one, write the draft with a visible placehold
 
 Then be able to state the point in two sentences. If that is not possible yet, the problem is the thinking, not the wording; sort that out first.
 
+For a long document written together (a spec, a proposal, a design doc), offer a way of working before drafting: gather the context first (kind of document, reader, the effect wanted, any template) and invite the user to pour in everything relevant, loosely. Then an outline with a placeholder under every heading; start with the section with the most unknowns and write the summary last. Per section: a few questions, a numbered list of candidate points (5–20), the user keeps, cuts or merges by number, I ask what is missing, then draft and make small targeted edits rather than rewrites.
+
 ## Writing it
 
 - **Point first.** The conclusion, the request or the decision opens the piece; background follows for those who want it.
@@ -48,5 +50,7 @@ Write in the language the reader reads, which may differ from the chat's. Match 
 Change what was asked. "Fix the grammar" is not "rewrite it". Keep the author's voice and structure, show what changed if the text is long, and mention — once, briefly — a real problem outside the brief, such as a wrong date or a missing ask.
 
 ## Before delivering
+
+- A picture, chart or screenshot with no text saying what it shows is invisible to a model that reads the document later, and to a screen reader: give each one a line of description.
 
 Read it as the reader: Is the point in the first lines? Can they act? Is every number and name right? Would any sentence be missed if cut? A long draft, or a long piece going to a client or the public, goes to a fresh reviewer (on low effort) with the brief and not my opinion of it, before it goes to the user; a short message I read as the reader myself.

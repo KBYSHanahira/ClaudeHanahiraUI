@@ -160,8 +160,8 @@ export const agentStats = (a: Agent) => {
   return `${clip(`${Number.isFinite(a.tools) ? a.tools : 0} tools · ${tokens} · ${costText}`, 40 - tail.length)}${tail}`
 }
 
-/** The card the strip draws: two lines in a rounded card (its corners are `R`). */
-export const AGENT_CHIP = { W: 410, shellW: 300, H: 28, markW: 30, R: 9 }
+/** The card the strip draws: an open scroll, paper between two wooden rods (`rod` wide). */
+export const AGENT_CHIP = { W: 410, shellW: 300, H: 28, markW: 30, R: 9, rod: 6 }
 
 /**
  * What a subagent runs on, as the chip says it: the model as the API reported it and the effort
@@ -251,13 +251,26 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
   const check = a.status === 'done' ? oneShot(opts.finished, MOTION.checkMs) : null
   const face = `font-family="${SANS}" style="font-variant-numeric:tabular-nums lining-nums"`
   const cy = H / 2
-  // The frame: a rounded card on the tile ground, its edge and a faint wash the accent while it runs.
+  // The frame: an open scroll. Paper between two wooden rods, a brocade band along its top and
+  // bottom (the accent while it runs, a quiet line once it has finished), lacquer caps on each rod.
+  const rod = AGENT_CHIP.rod
+  const band = running ? accent : INK.line
+  const rodAt = (x: number) =>
+    `<rect x="${x}" y="0.5" width="${rod}" height="${H - 1}" rx="2" fill="${HUE.sand}" fill-opacity="0.85"/>` +
+    `<path d="M${x + 1.5} 6V${H - 6}M${x + rod - 1.5} 6V${H - 6}" stroke="${HUE.night}" stroke-opacity="0.35"/>` +
+    `<rect x="${x - 0.5}" y="0" width="${rod + 1}" height="3.5" rx="1.2" fill="${HUE.brick}"/>` +
+    `<rect x="${x - 0.5}" y="${H - 3.5}" width="${rod + 1}" height="3.5" rx="1.2" fill="${HUE.brick}"/>`
   const frame =
-    `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="${R}" fill="${HUE.card}" stroke="${running ? accent : INK.line}" stroke-opacity="${running ? 0.75 : 1}"/>` +
-    (running ? `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${R - 0.5}" fill="${accent}" fill-opacity="0.07"/>` : '')
+    `<rect x="${rod / 2}" y="2.5" width="${W - rod}" height="${H - 5}" fill="${HUE.card}" stroke="${INK.line}"/>` +
+    (running ? `<rect x="${rod / 2}" y="2.5" width="${W - rod}" height="${H - 5}" fill="${accent}" fill-opacity="0.06"/>` : '') +
+    `<rect x="${rod / 2}" y="3" width="${W - rod}" height="2" fill="${band}" fill-opacity="${running ? 0.8 : 1}"/>` +
+    `<rect x="${rod / 2}" y="${H - 5}" width="${W - rod}" height="2" fill="${band}" fill-opacity="${running ? 0.8 : 1}"/>` +
+    `<path d="M${rod / 2} 6.5H${W - rod / 2}M${rod / 2} ${H - 6.5}H${W - rod / 2}" stroke="${band}" stroke-opacity="0.35" stroke-dasharray="1 3"/>` +
+    rodAt(0.5) +
+    rodAt(W - rod - 0.5)
   // A subagent wears its pixel creature; a background command, a terminal, on a tinted square.
   const T = 20
-  const tx = 5
+  const tx = AGENT_CHIP.rod + 4
   const ty = cy - T / 2
   const S = 12
   const sx = tx + (T - S) / 2
@@ -267,7 +280,7 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
   const creature =
     a.kind === 'shell'
       ? iconGroup('terminal', accent, sx, sy, S, 2)
-      : `<svg x="${sx}" y="${sy}" width="${S}" height="${S}" viewBox="-1 -1 9 9" shape-rendering="crispEdges">${spriteInner(a.id, accent)}</svg>`
+      : `<svg x="${sx}" y="${sy}" width="${S}" height="${S}" viewBox="-1 -1 9 9" shape-rendering="crispEdges">${spriteInner(a.id, accent)}<path d="M0 1h7v1H0zM7 1h1v-1h1v1h-1v1h-1z" fill="${HUE.brick}"/></svg>`
   const sprite =
     `<rect x="${tx}" y="${ty}" width="${T}" height="${T}" rx="6" fill="${accent}" fill-opacity="0.16"${leadLoop ? ' class="glow"' : ''}/>` +
     (leadLoop ? `<g class="hop">${creature}</g>` : creature) +
@@ -284,7 +297,7 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
   const tagX = bodyW - 7 - tagW
   const tagY = (H - tagH) / 2
   const tag =
-    `<rect x="${tagX}" y="${tagY}" width="${tagW}" height="${tagH}" rx="${tagH / 2}" fill="${accent}"${running ? '' : ' fill-opacity="0.18"'}/>` +
+    `<rect x="${tagX}" y="${tagY}" width="${tagW}" height="${tagH}" rx="2" fill="${accent}"${running ? '' : ' fill-opacity="0.18"'}/>` +
     `<text x="${tagX + tagW / 2}" y="${tagY + 10.2}" text-anchor="middle" ${face} font-size="9.5" font-weight="600" fill="${running ? HUE.night : accent}">${esc(kind)}</text>`
   // One line: the name, then what it runs on (the model dim, the effort in the accent, the speed in ink; a
   // background command says what it is), then the tag at the end. The name is cut to what the rest leaves it.
@@ -312,21 +325,26 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
     `</text>`
   const rail = ''
   // The mark, past a hairline divider.
-  const cx = bodyW + markW / 2
+  const cx = bodyW + (markW - AGENT_CHIP.rod) / 2
   const divider = `<path d="M${bodyW + 0.5} 7V${H - 7}" stroke="${running ? accent : INK.line}" stroke-opacity="${running ? 0.4 : 1}"/>`
-  // Running: a faint ring, a short arc turning round it, a pulsing core.
-  const RING = 5.5
+  // Running: a throwing star turning, a faint ring round it and a pulsing core.
+  const RING = 6
+  const star = `M${cx} ${cy - 6.5}L${cx + 1.6} ${cy - 1.6}L${cx + 6.5} ${cy}L${cx + 1.6} ${cy + 1.6}L${cx} ${cy + 6.5}L${cx - 1.6} ${cy + 1.6}L${cx - 6.5} ${cy}L${cx - 1.6} ${cy - 1.6}Z`
   const turning =
-    `<circle cx="${cx}" cy="${cy}" r="${RING}" fill="none" stroke="${accent}" stroke-opacity="0.25" stroke-width="1.6"/>` +
-    `<circle cx="${cx}" cy="${cy}" r="${RING}" fill="none" stroke="${accent}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="8 27"${motion ? ' class="spin"' : ''}/>` +
-    `<circle cx="${cx}" cy="${cy}" r="1.8" fill="${accent}"${motion ? ' class="pulse"' : ''}/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${RING}" fill="none" stroke="${accent}" stroke-opacity="0.2" stroke-width="1.2"/>` +
+    `<path d="${star}" fill="${accent}"${motion ? ' class="spin"' : ''}/>` +
+    `<circle cx="${cx}" cy="${cy}" r="1.4" fill="${HUE.card}"${motion ? ' class="pulse"' : ''}/>` +
     (motion
       ? motionStyle(
           `@keyframes spin{to{transform:rotate(360deg)}}.spin{transform-origin:${cx}px ${cy}px;animation:spin ${MOTION.spinMs}ms linear infinite}` +
             `@keyframes pulse{50%{opacity:.3;transform:scale(.55)}}.pulse{transform-origin:${cx}px ${cy}px;animation:pulse ${MOTION.spinMs}ms ${EASE.inOut} infinite}`,
         )
       : '')
-  const icon = (n: 'check' | 'cross' | 'ban', color: string) => iconGroup(n, color, cx - 6, cy - 6, 12, n === 'ban' ? 2.2 : 2.6)
+  // Finished: a seal stamped on the paper, the mark inside it in the paper's own colour.
+  const seal = (color: string) =>
+    `<rect x="${cx - 8}" y="${cy - 8}" width="16" height="16" rx="3" fill="${color}" fill-opacity="0.9" transform="rotate(-4 ${cx} ${cy})"/>` +
+    `<rect x="${cx - 6.5}" y="${cy - 6.5}" width="13" height="13" rx="2" fill="none" stroke="${HUE.card}" stroke-opacity="0.55" transform="rotate(-4 ${cx} ${cy})"/>`
+  const icon = (n: 'check' | 'cross' | 'ban', color: string) => seal(color) + iconGroup(n, HUE.card, cx - 4.5, cy - 4.5, 9, n === 'ban' ? 2.2 : 2.6)
   const mark =
     divider +
     (running
@@ -334,7 +352,7 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
       : a.status === 'done'
         ? check
           ? `<g class="tick">${icon('check', HUE.moss)}</g>` +
-            motionStyle(`@keyframes tick{from{stroke-dashoffset:24}}.tick path{stroke-dasharray:24;animation:tick ${MOTION.checkMs}ms ${EASE.out} ${check} both}`)
+            motionStyle(`@keyframes tick{from{stroke-dashoffset:24}}.tick path{stroke-dasharray:24;animation:tick ${MOTION.checkMs}ms ${EASE.out} ${check} both}@keyframes stamp{from{opacity:0;transform:scale(1.6)}}.tick{transform-origin:${cx}px ${cy}px;animation:stamp ${MOTION.checkMs}ms ${EASE.out} ${check} both}`)
           : icon('check', HUE.moss)
         : a.status === 'error'
           ? icon('cross', HUE.brick)

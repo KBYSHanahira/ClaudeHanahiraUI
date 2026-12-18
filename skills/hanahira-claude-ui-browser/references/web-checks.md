@@ -6,10 +6,12 @@ A look-up for checking a web app through Claude in Chrome or the built-in browse
 
 1. Name what done looks like before opening the page: the element, the text, the state after the action.
 2. Open the real entry point (the URL a user would use), not a deep link that skips the step that broke.
-3. Read the page as text first; take a screenshot only to check layout, colour or position.
+3. Read the page as text first; take a screenshot only to check layout, colour or position. On an app that renders after load, wait until its requests settle before reading, and take every selector or target from what the page really shows, never from what the source suggests it should.
 4. Do the action, then read the page again and look for the proof: the new row, the toast, the changed URL, the cleared error.
 5. Check one neighbour that could have broken: the list the item appears in, the page before it, the signed-out view.
 6. Report what was seen, with the URL and the exact text that proves it.
+
+A static HTML file can be opened and read straight from disk; anything with a build step or data needs its dev server running. A scripted check starts the server(s) it needs itself, waits until each answers, and stops them when it ends, pass or fail.
 
 ## Forms
 
