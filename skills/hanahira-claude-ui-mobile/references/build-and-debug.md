@@ -11,6 +11,7 @@ A look-up for when a mobile build fails or a bug resists the plain method. Read 
 ## CocoaPods (iOS)
 
 - "Unable to find a specification" or version conflicts: run `pod repo update`, then `pod install` from `ios/`.
+- The CocoaPods registry was announced to turn read-only in December 2026: a newer version of a pod may exist only through Swift Package Manager or the vendor's own spec repository.
 - A stale `Podfile.lock` after a JS dependency change: run `pod install` again; commit the lock file.
 - Apple silicon architecture errors: check the Ruby and CocoaPods install, not the app code.
 - Build fails after a module rename or removal: if a plain `pod install` does not fix it, delete `ios/Pods` and run it again; keep `Podfile.lock` (deleting it re-resolves every pod version).
@@ -28,7 +29,7 @@ A look-up for when a mobile build fails or a bug resists the plain method. Read 
 
 - "Unable to resolve module": check the import path, then restart with `npx react-native start --reset-cache` or `npx expo start -c`.
 - Native module "null" or not found: the native build is stale; rebuild the app, not just reload JS.
-- Expo with config plugins: run `npx expo prebuild --clean` after changing native config; do not hand-edit generated folders that prebuild owns.
+- Expo with config plugins: run `npx expo prebuild --clean` after changing native config. It deletes `ios/` and `android/` and writes them anew, so look first (`git status`, `git log -- ios android`) for changes made there by hand, and move those into a config plugin.
 - Run `npx expo-doctor` or `npx react-native doctor` to catch version mismatches.
 
 ## Flutter
@@ -51,7 +52,7 @@ After each step, rebuild and check whether the error changed. Stop at the step t
 
 ## Device logs
 
-- Android: `adb logcat`, filtered with `adb logcat --pid=$(adb shell pidof -s <package>)` or by tag. Native crashes show `FATAL EXCEPTION` or a tombstone.
+- Android: `adb logcat`, filtered with `adb logcat --pid=$(adb shell pidof -s <package>)` or by tag. Java and Kotlin crashes show `FATAL EXCEPTION`; native (NDK) crashes show `Fatal signal` and a tombstone.
 - iOS simulator: `xcrun simctl spawn booted log stream --predicate 'process == "<App>"'`.
 - iOS device: the Xcode console or Console.app with the device selected.
 - Crash on launch with no JS error almost always means a native error; the device log has it.

@@ -6,11 +6,11 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — AI
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
-**An LLM feature is judged by an eval set, not by one good-looking reply.** Write 10–30 real cases with expected outcomes before tuning the prompt, and rerun them after every change. Model ids, prices, context sizes and rate limits come from the provider's current docs, never from memory: they change. The same holds for SDK calls: method names and parameters remembered from training may be out of date, so read the installed SDK's docs or source, and where neither can be reached, let the compiler's or the API's errors correct the call. Before adding code for a provider, check which one the project already uses; use the provider's own SDK unless asked for raw HTTP, and never both in one project. Long input or output streams; hard calls get the model's own extended reasoning where it offers it.
+**An LLM feature is judged by an eval set, not by one good-looking reply.** Write 10–30 real cases with expected outcomes before tuning the prompt, and rerun them after every change. Model ids, prices, context sizes and rate limits come from the provider's current docs, never from memory: they change. SDK calls too: read the installed package's types or source before writing against it. Stay with the provider and the client library the project already uses.
 
 ## What saves the most time
 
@@ -55,6 +55,6 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 ## Working with tools and other skills
 
 - For current model ids, parameters, prices and limits, use the session's Claude API skill or the provider's docs. The Messages API (`POST /v1/messages`, `client.messages.create`) is the stable base.
-- Pair up: `hanahira-claude-ui-api` for the HTTP integration, `hanahira-claude-ui-security` for keys and prompt injection, `hanahira-claude-ui-perf` for latency and cost, `hanahira-claude-ui-frontend` for a chat or streaming UI, `hanahira-claude-ui-backend` for the service, queue or bot that calls the model, `hanahira-claude-ui-data` for the vector store or index behind retrieval, `hanahira-claude-ui-debug-test` for an eval or test that fails without a plain cause, `hanahira-claude-ui-mcp` when the agent's tools come from an MCP server. Helpers follow the core's `../hanahira-claude-ui/references/agents.md`.
+- Often needed with this one: `api`, `security`, `perf`, `frontend`, `backend`, `data`, `debug-test`, `mcp`.
 
 Prompt structure, structured output, tools and agent loops: `references/prompts-and-tools.md`. Evals, RAG pipelines, cost, latency and safety in production: `references/evals-and-production.md`.

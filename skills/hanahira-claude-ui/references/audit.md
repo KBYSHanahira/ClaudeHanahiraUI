@@ -1,39 +1,27 @@
 # Audit
 
-A look-up for a health check of an entire repository, or the folder or package the user points at, ending in a ranked list of fixes. Started by `/Hanahira Claude UI audit` or the same request in the user's own words. It edits nothing: fixing starts when the user chooses.
+The health of a whole repository, or of the folder the user names. Started by `/Hanahira Claude UI audit` or the same request in other words. It works backwards from what must never happen, and edits nothing.
 
-## 1. Build the map first
+## 1. What would wake someone at night?
 
-- Start from the project's own description and wiring: README, build and deploy files, the dependency manifest, every way in (servers, routes, workers, CLIs, scheduled jobs) and the test suite. Unless I already read this codebase in this chat, a read-only scout draws this map first, at low effort (rule 6).
-- Decide what traffic it must survive, from those same files: a tool one operator runs, or a service many people and workers hit at the same time. State that assumption in the report.
-- Follow the important flows from input to storage to output and read them completely, giving most time to outside input, payments, login and permissions, writes to stored data, background work and shared state.
-- Depth goes where failure is expensive; breadth is not the goal. Whatever stayed unread is listed in the report.
-- When security is a large part of the ask, load `hanahira-claude-ui-security` and follow its `../hanahira-claude-ui-security/references/audit.md` for that part: a threat model first, findings proven as a party crossing a boundary, each verified by a fresh reviewer.
+A read-only scout maps the repository unless I have read it in this chat: how it is run and deployed, what starts code in it, where data is kept, how it is tested. From that map, write three to five failures in the system's own terms: "a customer is charged twice", "the nightly import stops and nobody hears", "one shop sees another shop's orders". `git log --format= --name-only --since=1.year -- <folder, or nothing> | sort | uniq -c | sort -rn | head -20` shows which files change most, and so where the next one is likely to start; pass over version, generated and picture files.
 
-## 2. What to look for
+## 2. Try to make each one happen
 
-Everything a review checks (`references/review.md`, step 4, from correctness down to lean), plus what only shows across a whole codebase:
+Start at the bad outcome and step back: what must be true just before it? And before that? Each branch ends at one of three places:
 
-- one business rule implemented twice with different results, or call sites that misread a function's return;
-- credentials committed now or in history, and environment config that drifts without a reason;
-- parallel helpers for the same job (keep one and point to it), pass-through wrappers, factories that build one thing;
-- dependencies that replace a few lines or a platform feature;
-- risky flows with no test at all.
+- a **guard**, with the line where I saw it;
+- an **open way**: a finding, shown by a test, a local run or the lines themselves;
+- a **blank**: something this code cannot tell me (a proxy setting, a cron table on another host). Say what would settle it.
 
-## 3. Evidence, then order
+One open way is a search term: look for its twin elsewhere before moving on.
 
-- No concrete triggering case, no entry.
-- "Unused" is claimed only after a search of the whole tree, tests, fixtures, config and dynamically built names included.
-- `deferred:` comments are accepted trade-offs unless current usage has already passed their limit.
-- After a serious entry, search for its variants (the same mistake elsewhere, by words and by shape of code) before moving on; reviewers and audits usually find one instance of a pattern.
-- Each suggested fix is the narrowest one that works, deletions preferred.
+## 3. Compare what the project says with what it does
+
+Follow the README's own steps for setup and tests, in a scratch copy when they write files. Set the documentation, the settings of each environment and the code side by side for the same behaviour. Run the ecosystem's audit command on the dependencies, and look for secrets in the tree and in history. Every place where two of them differ is a row, and so is every secret found (place and kind, never the value) and every vulnerable package this code really uses.
+
+When security is a large part of the request, load `hanahira-claude-ui-security` and follow its `../hanahira-claude-ui-security/references/audit.md` for that part.
 
 ## 4. The report
 
-In the user's language, written for someone new to the code:
-
-- `What this repository does:` — two or three sentences — and the traffic assumed.
-- Entries in the review's three groups (**Must fix**, **Should fix**, **Nice to have**), worst first, numbered straight through, each with title, `file:line` and the same four parts. Keep it to twenty; mention how many minor ones were dropped.
-- Close with `Verdict:` (sound, or where to start), `Lean: -<N> lines, -<M> dependencies possible` if lean entries exist, and `Not checked:` for what went unread or unrun.
-
-A clean repository gets its summary, "Sound — nothing to fix", and a line on the coverage.
+In the user's language. First, the one thing to fix next, with why. Then the failures from step 1, one line each: *can happen* (row numbers), *guarded* (where), or *cannot tell* (what would settle it). Then one table with the columns of `references/review.md`, without its merge verdict; here `stop` means it can do harm today, `soon` that it will as things grow or change, `idea` is optional. Last, the folders I did not open.

@@ -1,3 +1,6 @@
 {
-  "extends": "./.claude-plugin/types/tsconfig.json"
+  // The engine's types, which it writes itself as it loads the plugin from a folder. How JSX
+  // compiles is said here too, so `bun test` runs in a fresh clone, where they are not yet.
+  "extends": "./.claude-plugin/types/tsconfig.json",
+  "compilerOptions": { "jsx": "react", "jsxFactory": "h", "jsxFragmentFactory": "Fragment" }
 }

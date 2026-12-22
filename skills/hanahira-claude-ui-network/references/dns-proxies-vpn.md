@@ -11,7 +11,7 @@ www.example.com.    300 IN CNAME example.com.
 example.com.        300 IN MX 10 mail.example.com.
 example.com.        300 IN TXT   "v=spf1 mx include:_spf.provider.net -all"
 sel1._domainkey     300 IN TXT   "v=DKIM1; k=rsa; p=MIIB..."
-_dmarc.example.com. 300 IN TXT   "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com"
+_dmarc.example.com. 300 IN TXT   "v=DMARC1; p=none; rua=mailto:dmarc@example.com"
 example.com.        300 IN CAA 0 issue "letsencrypt.org"
 ```
 
@@ -38,6 +38,7 @@ location / {
 
 - `$connection_upgrade` needs a `map $http_upgrade $connection_upgrade { default upgrade; '' close; }` in `http {}`.
 - `nginx -t && systemctl reload nginx`; a reload keeps live connections, a restart drops them.
+- nginx resolves a hostname in `proxy_pass` once, at start: when the backend's address changes it answers 502 or 504 until a reload. Use `resolver` with a variable.
 
 ## HAProxy
 

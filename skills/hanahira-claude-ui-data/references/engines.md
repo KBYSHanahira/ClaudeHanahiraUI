@@ -48,7 +48,7 @@ Cancelling or killing a session is a state change: ask first unless the user nam
 - `CREATE INDEX CONCURRENTLY` (not inside a transaction). A failed build leaves an `INVALID` index to drop.
 - Adding a column with a constant default is instant from version 11. A volatile default rewrites the table.
 - Add a constraint as `NOT VALID`, then `VALIDATE CONSTRAINT` separately; a foreign key likewise.
-- `NOT NULL` on a big table: add a `CHECK (col IS NOT NULL) NOT VALID`, validate it, then `SET NOT NULL` (version 12+ uses the check and skips the scan); then drop the CHECK.
+- `NOT NULL` on a big table: add a `CHECK (col IS NOT NULL) NOT VALID`, validate it, then `SET NOT NULL` (version 12+ uses the check and skips the scan); then drop the CHECK. PostgreSQL 18+ does it directly: `ADD CONSTRAINT … NOT NULL col NOT VALID`, then `VALIDATE CONSTRAINT`.
 - Changing a column type usually rewrites the table: use a new column and a backfill instead.
 
 **MySQL (InnoDB)**
@@ -58,7 +58,7 @@ Cancelling or killing a session is a state change: ask first unless the user nam
 - A metadata lock from one long-running transaction can block the `ALTER` and everything queued behind it; check the process list first.
 
 **SQLite**
-- `ALTER TABLE` supports rename table, rename column (3.25+), add column, drop column (3.35+). Anything else is: create the new table, copy, drop, rename — inside one transaction, with foreign keys handled as the SQLite documentation's twelve-step procedure describes.
+- `ALTER TABLE` supports rename table, rename column (3.25+), add column, drop column (3.35+), `ALTER COLUMN c SET NOT NULL` / `DROP NOT NULL`, and adding or removing a CHECK constraint (3.53+; take the latest 3.53.x, the later ones fix problems in 3.53.0). Anything else is: create the new table, copy, drop, rename — inside one transaction, with foreign keys handled as the SQLite documentation's twelve-step procedure describes.
 - A single writer at a time. `PRAGMA journal_mode=WAL;` lets readers continue during writes.
 - Foreign keys are enforced only with `PRAGMA foreign_keys=ON;` on each connection.
 
@@ -74,7 +74,7 @@ Cancelling or killing a session is a state change: ask first unless the user nam
 | Engine | Backup | Restore |
 |---|---|---|
 | PostgreSQL | `pg_dump -Fc -d db -f db.dump` (one database) · `pg_dumpall --globals-only` (roles) | `createdb newdb && pg_restore -d newdb db.dump` (never `--clean`/`-C` against a live database name) |
-| MySQL | `mysqldump --single-transaction --routines --triggers db > db.sql` (InnoDB; consistent without locking). MySQL with GTIDs, restoring into another server: add `--set-gtid-purged=OFF` — MariaDB's `mariadb-dump` has no such option | `mysql newdb < db.sql` |
+| MySQL | `mysqldump --single-transaction --routines --triggers --events db > db.sql` (InnoDB; consistent without locking). MySQL with GTIDs, restoring into another server: add `--set-gtid-purged=OFF` — MariaDB's `mariadb-dump` has no such option | `mysql newdb < db.sql` |
 | SQLite | `sqlite3 app.db ".backup 'copy.db'"` or `VACUUM INTO 'copy.db';` — never a plain file copy of a live database | Stop every writer, remove the old `app.db-wal` and `app.db-shm`, then replace the file |
 | SQL Server | `BACKUP DATABASE db TO DISK='...' WITH COPY_ONLY, CHECKSUM;` | `RESTORE DATABASE newdb FROM DISK='...' WITH MOVE ...;` · check first with `RESTORE VERIFYONLY` |
 | MongoDB | `mongodump --uri=... --db=db --out=dir` · for a consistent point in time on a replica set, a full dump with `--oplog` (it cannot be combined with `--db` or `--collection`) | `mongorestore --nsFrom='db.*' --nsTo='newdb.*' dir` |

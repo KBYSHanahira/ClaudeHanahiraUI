@@ -51,8 +51,8 @@ export const LIGHT: Record<string, string> = {
   [INK.value]: '#141413',
   [INK.label]: '#5e5d59',
   [INK.detail]: '#76746d',
-  [INK.line]: '#e8e6dc',
-  [INK.track]: '#eeece3', // every track: meters, agent marks
+  [INK.line]: '#dedbcf',
+  [INK.track]: '#e2dfd3', // every track: meters, agent marks
   // A tile's ground; its edge, caption and words are INK's.
   [HUE.card]: '#ffffff',
   // The hues darken enough to read on white; night is the ink of a lit plate (cream on dark clay).
@@ -97,16 +97,15 @@ export const themed = (svg: string) => svg.replace(/<\/svg>$/, `${themeStyle(svg
 export const MOTION = {
   haloMs: 2400, // the state dot's breath and its ping, once
   blinkMs: 5400, // the bot's blink, once per round while Claude works
-  castMs: 900, // an agent card's sprite hopping while it runs
   conductMs: 1600, // the bot conducting while Claude works: one bar of four beats
   spinMs: 1100, // a running agent card's ring, once round
   checkMs: 420, // a finished agent card's check, drawn in once
   endMs: 760, // the turn's end: the state dot's pop (or shake), the bot's hop
   pickMs: 380, // a level picked: its pill springs in
   enterMs: 420, // an agent card coming in
-  tapMs: 420, // the crew typing: one key down and up, each hand in turn
-  codeMs: 2400, // a bit of code popping up off a crew bot's laptop, once a round
-  sweepMs: 2600, // the light along the band's seam while Claude works: one pass, then a rest
+  tapMs: 420, // the crew at work: a hand down and up
+  codeMs: 2400, // a crew bot's round, in the header and on an agent's card: its bob, what it holds, the lights, needle and sparks of its tools
+  sweepMs: 2600, // half a round of the light along the band's seam while Claude works: it passes for 70% of the round, then rests
   endSweepMs: 1200, // the turn's end: one pass of its colour along the seam
   sleepMs: 3600, // the bot's breath, and a z rising, while it sleeps
   alertMs: 1800, // a meter crossing into warning or danger: three soft pulses
@@ -221,21 +220,43 @@ const ADV = [
   556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
 ]
 
+// What takes no room of its own: marks drawn over a letter (Thai vowels and tones), joiners, variation
+// selectors, a skin tone on an emoji.
+const NO_WIDTH = /[\p{Mn}\p{Me}\u200B-\u200F\u2060\uFE00-\uFE0F\u{1F3FB}-\u{1F3FF}]/u
+const FLAG = /[\u{1F1E6}-\u{1F1FF}]/u
+const CAPITAL = /\p{Lu}/u
+// Cyrillic and Greek letters as wide as an M or an m.
+const BROAD = /[ЖМФШЩЫЮЉЊΜΦΨΩжмфшщыюљњω]/
+
 /**
  * Width of a label in px at a given font size, from per-character advances (a few percent over,
  * to spare a clip): symbols run wide, other scripts about half an em. A bold text is a little wider.
  */
-export const labelWidth = (text: string, fs: number, bold = false) =>
-  Math.round(
-    [...text].reduce((w, ch) => {
-      const c = ch.charCodeAt(0)
-      if (c >= 32 && c <= 126) return w + fs * (ADV[c - 32]! / 1000)
-      if (ch === '·' || ch === '•') return w + fs * 0.35
-      if (ch === '−') return w + fs * 0.66
-      if (c > 0x2000) return w + fs * 1.0
-      return w + fs * 0.56
-    }, 0) * (bold ? 1.1 : 1.05),
-  )
+export const labelWidth = (text: string, fs: number, bold = false) => {
+  let joined = false
+  const em = [...text].reduce((w, ch) => {
+    // An emoji joined to the one before it is drawn inside that one.
+    if (NO_WIDTH.test(ch)) {
+      joined = ch === '\u200D'
+      return w
+    }
+    // An accented Latin letter is as wide as the letter.
+    const at = ch.codePointAt(0)!
+    if (joined) {
+      joined = false
+      if (at > 0x2000) return w // an emoji; an Indic letter after a joiner keeps its width
+    }
+    const c = (at >= 0xc0 && at < 0x250) || (at >= 0x1e00 && at < 0x1f00) ? ch.normalize('NFD').charCodeAt(0) : at
+    if (c >= 32 && c <= 126) return w + ADV[c - 32]! / 1000
+    if (ch === '·' || ch === '•') return w + 0.35
+    if (ch === '−') return w + 0.66
+    if (FLAG.test(ch)) return w + 0.6 // two of them make one flag
+    if (c > 0x2000) return w + 1
+    if (BROAD.test(ch)) return w + (CAPITAL.test(ch) ? 0.95 : 0.82)
+    return w + (CAPITAL.test(ch) ? 0.74 : 0.56)
+  }, 0)
+  return Math.round(em * fs * (bold ? 1.1 : 1.05))
+}
 
 /**
  * "resets in 3h 20m" from a rate-limit window's reset time (ISO) and now, or null when the

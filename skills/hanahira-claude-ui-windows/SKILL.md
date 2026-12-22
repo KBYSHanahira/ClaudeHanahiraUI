@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Windows
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
@@ -55,6 +55,6 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## Working with tools and other skills
 
-- Pair up: `hanahira-claude-ui-remote` for reaching the machine, `hanahira-claude-ui-security` for firewall policy and accounts, `hanahira-claude-ui-automation` for writing a scheduled job, `hanahira-claude-ui-network` for a port or name that fails, `hanahira-claude-ui-devops` for CI on Windows runners. Helpers follow the core's `../hanahira-claude-ui/references/agents.md`; outward steps (registry, service, firewall, account changes on a live machine) stay with me.
+- Often needed with this one: `remote`, `security`, `automation`, `network`, `devops`.
 
 PowerShell scripts, quoting, remoting and encoding: `references/powershell.md`. Services, tasks, event logs, IIS, registry, updates, features and disks: `references/admin.md`. Open them only when the lines above are not enough.

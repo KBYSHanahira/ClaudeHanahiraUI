@@ -1,9 +1,10 @@
 {
   "name": "hanahira-claude-ui",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "description": "Hanahira UI: a status band above the prompt (context, limits, spend, tokens per second, agents)",
   "author": {
     "name": "Hanahira"
   },
+  "license": "LicenseRef-Hanahira-1.0",
   "types": "./types/index.d.ts"
 }

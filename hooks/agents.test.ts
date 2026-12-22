@@ -2,7 +2,7 @@ import { describe, expect, test } from 'claude-code/testing'
 
 import type { Agent } from '../types'
 import { fmtClock, HUE, INK, LIGHT, labelWidth, MOTION } from './chat'
-import { AGENT_CHIP, agentSpec, SHELL_COLOR, accentFor, agentChipParts, kindLabel, settledStatus, shellFates, taskNotice, agentStats, agentUsd, prettyModel, spriteInner, totalTokens, usd, visibleAgents } from './agents'
+import { AGENT_CHIP, agentSpec, SHELL_COLOR, accentFor, agentChipParts, kindLabel, settledStatus, shellFates, taskNotices, agentStats, agentUsd, prettyModel, totalTokens, usd, visibleAgents } from './agents'
 
 /** Rounded to cents: the engine's test kit has no toBeCloseTo. */
 const cents = (v: number | null) => (v === null ? null : Math.round(v * 100) / 100)
@@ -77,6 +77,12 @@ describe('cost', () => {
     expect(cents(agentUsd('claude-fable-5-1', c))).toBe(60)
     expect(cents(agentUsd('claude-3-5-haiku-20241022', c))).toBe(4.8)
     expect(cents(agentUsd('claude-mythos-5-1', c))).toBe(60)
+  })
+
+  test('Opus 5.6 and Sonnet 5.6 have a price of their own: input, output, cache reads, cache writes', () => {
+    const each = (model: string) => (['input', 'output', 'cacheRead', 'cacheWrite'] as const).map(k => cents(agentUsd(model, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, [k]: 1_000_000 })))
+    expect(each('claude-opus-5-6')).toEqual([4, 20, 0.2, 5])
+    expect(each('claude-sonnet-5-6')).toEqual([2, 10, 0.1, 2.5])
   })
 
   test('a bare alias is the newest version; a version the table lacks is null', () => {
@@ -154,15 +160,13 @@ describe('agent card', () => {
     expect(usd(NaN)).toBe('—')
     expect(usd(Infinity)).toBe('—')
   })
-
-  test('the sprite is the same for the same agent and differs between agents', () => {
-    expect(spriteInner('x', '#fff')).toBe(spriteInner('x', '#fff'))
-    expect(spriteInner('x', '#fff')).not.toBe(spriteInner('y', '#fff'))
-  })
 })
 
-describe('small agent card', () => {
-  test('one line: its three pictures are the chip height and lie edge to edge', () => {
+/** The name as the card shows it. */
+const nameOf = (svg: string) => /y="19"[^>]*>([^<]*)</.exec(svg)![1]!
+
+describe('the card as drawn', () => {
+  test('its three pictures are the chip height and lie edge to edge', () => {
     const p = agentChipParts(mk(), { padBottom: 4 })
     expect(p.lead.width + p.body.width + p.mark.width).toBe(AGENT_CHIP.W)
     expect(p.lead.height).toBe(AGENT_CHIP.H + 4)
@@ -179,25 +183,26 @@ describe('small agent card', () => {
     expect(at(1, 20).mark.svg).toBe(at(9, 140).mark.svg)
     const mark = at(1, 20).mark.svg
     expect(mark).toContain('infinite')
-    expect(mark).toContain('class="pulse"')
+    expect(mark).toContain('class="spin"')
     expect(mark).toContain('prefers-reduced-motion: reduce')
   })
 
-  test('the frame is one scroll spanning every picture: paper between a rod at each end', () => {
-    const { W, H, rod } = AGENT_CHIP
+  test('the frame and the stage are one drawing under every picture, so the cuts never show', () => {
+    const { W, H, stageW } = AGENT_CHIP
     const p = agentChipParts(mk())
-    for (const svg of [p.lead.svg, p.body.svg, p.mark.svg]) {
-      expect(svg).toContain(`<rect x="${rod / 2}" y="2.5" width="${W - rod}" height="${H - 5}"`)
-      expect(svg).toContain(`<rect x="0.5" y="0.5" width="${rod}" height="${H - 1}"`)
-      expect(svg).toContain(`<rect x="${W - rod - 0.5}" y="0.5" width="${rod}" height="${H - 1}"`)
-    }
+    const under = (svg: string) => /<svg[^>]*>(<rect[^>]*>.*?<\/g><path[^>]*>)/.exec(svg)![1]!
+    expect(under(p.lead.svg)).toContain(`width="${W - 1}" height="${H - 1}"`)
+    expect(under(p.body.svg)).toBe(under(p.lead.svg))
+    expect(under(p.mark.svg)).toBe(under(p.lead.svg))
+    expect(p.lead.width).toBe(stageW)
   })
 
-  test('a running card turns a throwing star; a finished one is stamped with a seal', () => {
-    expect(agentChipParts(mk(), { motion: true }).mark.svg).toMatch(/<path d="M[^"]+Z" fill="[^"]+" class="spin"/)
-    const done = agentChipParts(mk({ status: 'done', endedAt: 5 }), { finished: 0 }).mark.svg
-    expect(done).toContain('rotate(-4')
-    expect(done).toContain(`fill="${HUE.moss}" fill-opacity="0.9"`)
+  test('an agent is a helper bot in its effort colour; a background command is a terminal', () => {
+    const lead = (o: Partial<Agent>) => agentChipParts(mk(o)).lead.svg
+    expect(lead({ effort: 'low' })).toContain('class="blink"')
+    expect(lead({ effort: 'low' })).toContain(`<path fill="${HUE.sky}"`)
+    expect(lead({ kind: 'shell', model: '' })).toContain('class="cursor"')
+    expect(lead({ kind: 'shell', model: '' })).not.toContain('class="blink"')
   })
 
   test('every colour it draws in follows the light theme', () => {
@@ -210,18 +215,32 @@ describe('small agent card', () => {
     }
   })
 
-  test('a running card wears its accent on the frame; a finished one goes quiet', () => {
-    const run = agentChipParts(mk({ id: 'agt_k3', effort: 'low' })).body.svg
-    expect(run).toContain(`stroke="${HUE.sky}"`)
-    const done = agentChipParts(mk({ id: 'agt_k3', effort: 'low', status: 'done', endedAt: 5 })).body.svg
-    expect(done).not.toContain(`stroke="${HUE.sky}"`)
-    expect(done).toContain(`stroke="${INK.line}"`)
+  test('the stage is in the accent while the card runs, then in the colour of how it ended', () => {
+    const under = (o: Partial<Agent>) => agentChipParts(mk({ effort: 'low', ...o })).mark.svg
+    expect(under({})).toContain(`fill="${HUE.sky}" fill-opacity="0.13"`)
+    for (const [status, color] of [['done', HUE.moss], ['error', HUE.brick], ['stopped', HUE.sand]] as const) {
+      const svg = under({ status, endedAt: 5 })
+      expect(svg).toContain(`fill="${color}" fill-opacity="0.13"`)
+      expect(svg).not.toContain(HUE.sky)
+    }
   })
-  test('a long name is fitted to its room before the tag, and escaped', () => {
-    const long = agentChipParts(mk({ name: 'Research competitor launches & write up a long report' })).body.svg
-    const shown = />([^<]*)<\/tspan><tspan dx="12"/.exec(long)![1]!
-    expect(shown.length).toBeLessThan('Research competitor launches & write up a long report'.length)
+
+  test('a long name is fitted to its room before the state, and escaped', () => {
+    const name = 'Research competitor launches & write up a long report'
+    const shown = nameOf(agentChipParts(mk({ name })).body.svg)
+    expect(shown.length).toBeLessThan(name.length)
+    expect(shown.endsWith('…')).toBe(true)
     expect(agentChipParts(mk({ name: 'a<b' })).body.svg).toContain('a&lt;b')
+  })
+  test('a stored record with no name, or a status it does not know, still draws a card', () => {
+    for (const o of [{ name: undefined }, { name: null }, { name: 5 }, { status: 'constructor' }, { status: 'weird' }]) {
+      const p = agentChipParts(mk(o as never))
+      for (const svg of [p.lead.svg, p.body.svg, p.mark.svg]) expect(svg).not.toContain('undefined')
+    }
+  })
+  test('Thai marks over and under a letter take no room, so a Thai name is not cut early', () => {
+    const name = 'ตรวจหน้าตั้งค่าที่ปรับใหม่'
+    expect(nameOf(agentChipParts(mk({ name })).body.svg)).toBe(name)
   })
   test('the chip says how fast the agent answers, once that is measured', () => {
     expect(agentChipParts(mk({ tps: 142 })).body.svg).toContain('142 tok/s')
@@ -238,11 +257,12 @@ describe('small agent card', () => {
     expect(bare).not.toContain('>low<')
   })
 
-  test('a long name stops short of the model and effort', () => {
+  test('what it runs on is whole however long the name; a model too long for the line is cut, never the rest', () => {
     const svg = agentChipParts(mk({ name: 'Research competitor launches and write up a very long report', model: 'claude-haiku-5-5', effort: 'medium', tps: 120 })).body.svg
-    expect(svg).toContain('>medium<')
-    expect(svg).toContain('120 tok/s')
-    expect(/>([^<]*)<\/tspan><tspan dx="12"/.exec(svg)![1]!.length).toBeLessThan(60)
+    for (const t of ['>Haiku 5.5<', '>medium<', '>120 tok/s<']) expect(svg).toContain(t)
+    const odd = agentChipParts(mk({ model: 'vendor/some-very-long-model-name-2026', effort: 'medium', tps: 120 })).body.svg
+    expect(odd).toMatch(/>vendor[^<]*…</)
+    for (const t of ['>medium<', '>120 tok/s<']) expect(odd).toContain(t)
   })
 
   test('a running card turns its ring only with motion; a finished one shows a check', () => {
@@ -253,11 +273,11 @@ describe('small agent card', () => {
     expect(done).not.toContain('class="spin"')
   })
 
-  test('a running card\'s sprite hops in a picture of its own, the same whatever the figures do', () => {
+  test('a running card\'s bot works in a picture of its own, the same whatever the figures do', () => {
     const at = (tools: number, tps: number) => agentChipParts(mk({ tools, tps, input: tools * 1000 }), { motion: true })
     expect(at(1, 20).leadLoop).toBe(true)
     expect(at(1, 20).lead.svg).toBe(at(9, 140).lead.svg)
-    expect(at(1, 20).lead.svg).toContain('class="hop"')
+    expect(at(1, 20).lead.svg).toContain('.bob{animation')
     // No loop while it comes in (a one-shot never sits in a looping picture), nor once it has finished.
     expect(agentChipParts(mk(), { motion: true, entered: 10 }).leadLoop).toBe(false)
     expect(agentChipParts(mk({ status: 'done', endedAt: 5 }), { motion: true }).leadLoop).toBe(false)
@@ -275,9 +295,9 @@ describe('small agent card', () => {
     expect(agentChipParts(mk(), { entered: MOTION.enterMs }).body.svg).toBe(agentChipParts(mk()).body.svg)
   })
 
-  test('the model and effort share the one line with the name, after it', () => {
+  test('two lines: the name, and under it the model and the effort', () => {
     const svg = agentChipParts(mk({ name: 'Research', model: 'claude-haiku-5-5', effort: 'medium' })).body.svg
-    expect(svg).toMatch(/Research<\/tspan><tspan dx="12"[^>]*>.*Haiku 5\.5.*medium/)
+    expect(svg).toMatch(/y="19"[^>]*>Research<\/text><text [^>]*y="34"[^>]*>.*Haiku 5\.5.*medium/)
   })
 })
 
@@ -286,17 +306,18 @@ describe('agent or background app', () => {
     expect(kindLabel(mk())).toBe('Agent')
     expect(kindLabel(mk({ kind: 'agent' }))).toBe('Agent')
     expect(kindLabel(mk({ kind: 'shell' }))).toBe('Bg app')
-    expect(agentChipParts(mk()).body.svg).toContain('>Agent<')
-    const shell = agentChipParts(mk({ kind: 'shell', model: '' })).body.svg
+    expect(agentChipParts(mk()).mark.svg).toContain('>Agent<')
+    const shell = agentChipParts(mk({ kind: 'shell', model: '' })).mark.svg
     expect(shell).toContain('>Bg app<')
     expect(shell).toContain(SHELL_COLOR)
   })
 
   test('a task notification gives its id and how it ended; other text gives nothing', () => {
     const text = '<task-notification>\n<task-id>bq7x2</task-id>\n<status>completed</status>\n<summary>done</summary>\n</task-notification>'
-    expect(taskNotice(text)).toEqual({ id: 'bq7x2', status: 'completed' })
-    expect(taskNotice('please show <task-id>x</task-id>')).toBeNull()
-    expect(taskNotice('<task-notification><status>completed</status></task-notification>')).toBeNull()
+    expect(taskNotices(text)).toEqual([{ id: 'bq7x2', status: 'completed' }])
+    expect(taskNotices(`${text}\n${text.replace('bq7x2', 'c1').replace('completed', 'failed')}`)).toEqual([{ id: 'bq7x2', status: 'completed' }, { id: 'c1', status: 'failed' }])
+    expect(taskNotices('please show <task-id>x</task-id>')).toEqual([])
+    expect(taskNotices('<task-notification><status>completed</status></task-notification>')).toEqual([])
   })
 
   test("the notification's word settles a card, or leaves it running", () => {
@@ -309,14 +330,31 @@ describe('agent or background app', () => {
 
 describe('shellFates', () => {
   const dir = '/tmp/claude-0/proj/sid/tasks'
-  test('a file nobody holds is an ended command; a held one is left running', () => {
-    const fates = shellFates(`H ${dir}/aaa.output\nF ${dir}/aaa.output\nF ${dir}/bbb.output\nK ${dir}/ccc.output\nOK\n`)
-    expect(fates.has('aaa')).toBe(false)
-    expect(fates.get('bbb')).toBe('done')
-    expect(fates.get('ccc')).toBe('stopped')
+  test('each file nobody holds ended as its last line says; a held one is left running', () => {
+    const seen = shellFates(`D ${dir}/ok.output\nX ${dir}/bad.output\nK ${dir}/cut.output\nF ${dir}/bare.output\nK ${dir}/held.output\nH ${dir}/held.output\nH ${dir}/gone.output (deleted)\nOK\n`)!
+    expect([...seen.ended]).toEqual([['ok', 'done'], ['bad', 'error'], ['cut', 'stopped']])
+    expect([...seen.held]).toEqual(['held', 'gone'])
+    expect(seen.files.has('bare')).toBe(true)
   })
-  test('a probe that did not finish settles nothing', () => {
-    expect(shellFates(`F ${dir}/bbb.output\n`).size).toBe(0)
-    expect(shellFates('').size).toBe(0)
+  test('a probe that did not finish says nothing', () => {
+    expect(shellFates(`D ${dir}/bbb.output\n`)).toBeNull()
+    expect(shellFates('')).toBeNull()
+    expect(shellFates(undefined as never)).toBeNull()
+  })
+})
+
+describe('model names a gateway or an alias writes', () => {
+  const million = { input: 1e6, output: 1e6, cacheRead: 0, cacheWrite: 0 }
+  test('a version with a dot is that version, and `4-0` is 4: each at its own price', () => {
+    expect(prettyModel('claude-opus-4.5')).toBe('Opus 4.5')
+    expect(prettyModel('anthropic/claude-3.5-haiku')).toBe('Haiku 3.5')
+    expect(agentUsd('claude-opus-4.5', million)).toBe(30)
+    expect(prettyModel('claude-opus-4-0')).toBe('Opus 4')
+    expect(agentUsd('claude-sonnet-4-0', million)).toBe(18)
+    expect(prettyModel('claude-opus-4-20250514')).toBe('Opus 4')
+  })
+  test('one tool is one tool', () => {
+    expect(agentStats(mk({ tools: 1 }))).toContain('1 tool ·')
+    expect(agentStats(mk({ tools: 2 }))).toContain('2 tools ·')
   })
 })

@@ -4,7 +4,7 @@ A look-up for code in C# on .NET: services, desktop apps, libraries and tools.
 
 ## Read first
 
-- **SDK and target**: `global.json` pins the SDK; `<TargetFramework>` in each `.csproj` sets the runtime (`net8.0`, `net9.0`, `netstandard2.0` …). `<LangVersion>`, `<Nullable>` and `<ImplicitUsings>` change what compiles and what warns.
+- **SDK and target**: `global.json` pins the SDK; `<TargetFramework>` in each `.csproj` sets the runtime (`net10.0`, `netstandard2.0` …; .NET 8 and 9 left support in November 2026: say so, do not upgrade unasked). `<LangVersion>`, `<Nullable>` and `<ImplicitUsings>` change what compiles and what warns.
 - **Shared settings**: `Directory.Build.props`, `Directory.Packages.props` (central package versions) and `.editorconfig` apply to every project beneath them; read them before changing a single `.csproj`.
 - **Solution layout**: `dotnet sln list`; build and test the solution or the one project the change is in.
 - **`dotnet --info`** names the SDKs installed; a missing one explains most "framework not found" errors.
@@ -42,10 +42,10 @@ A look-up for code in C# on .NET: services, desktop apps, libraries and tools.
 
 ## Tests
 
-- xUnit, NUnit or MSTest as the project uses; `dotnet test --filter "FullyQualifiedName~Name"` for one test while iterating.
+- xUnit, NUnit or MSTest as the project uses; `dotnet test --filter "FullyQualifiedName~Name"` for one test while iterating. TUnit has its own `--treenode-filter`.
 - The framework's in-memory test host or a container for a real database (the in-memory EF provider differs from a real database in ways that hide bugs).
 - Fake time with `TimeProvider`, never `Thread.Sleep`.
 
 ## Formatting and linting
 
-`dotnet format` with the repository's `.editorconfig`; analyzers configured in the project files. Do not reformat untouched lines.
+`dotnet format` with the repository's `.editorconfig`; analyzers configured in the project files.

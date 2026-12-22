@@ -23,7 +23,7 @@ On a live service: serve pprof only on a localhost or admin port; a heap dump or
 
 ### Node and Bun
 
-- `node --cpu-prof app.js` writes a `.cpuprofile` on exit; open it in Chrome DevTools (Performance or the JavaScript Profiler) or speedscope.
+- `node --cpu-prof app.js` writes a `.cpuprofile` on exit; load it in the Performance panel of Chrome DevTools, or in speedscope.
 - `node --prof app.js` then `node --prof-process isolate-*.log` gives a text summary of ticks.
 - `node --inspect` and `chrome://inspect` attach DevTools for live CPU profiles and heap snapshots.
 - `node --heap-prof` writes sampling heap profiles; `--heapsnapshot-signal=SIGUSR2` takes a snapshot on demand.

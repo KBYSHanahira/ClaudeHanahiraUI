@@ -3,13 +3,30 @@
 // and loads every *.test.ts it finds, so these are named *.spec.ts to stay out of its way).
 import { expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { SKILLS_VERSION, VERSION } from '../hooks/version'
 
 const file = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url))
 
 test('VERSION matches plugin.json', () => {
   expect(VERSION).toBe(JSON.parse(file('.claude-plugin/plugin.json').toString()).version)
+})
+
+// Both READMEs name the version (badge, SSH line), the skills' version and the companions; they
+// had fallen two releases and one companion behind.
+test('the READMEs name this version, every companion, and files that are there', () => {
+  const companions = readdirSync(new URL('../skills', import.meta.url)).filter(n => n !== 'hanahira-claude-ui').map(n => n.replace('hanahira-claude-ui-', '')).sort()
+  const count = { 'README.md': `${companions.length} のコンパニオン`, 'README.en.md': `${['Eighteen', 'Nineteen', 'Twenty', 'Twenty-one'][companions.length - 18]} companions` }
+  for (const [name, said] of Object.entries(count)) {
+    const text = file(name).toString()
+    // Compared by name, not with toContain: a miss would print the whole README.
+    const wanted = [`badge/version-${VERSION}-`, `\`v${VERSION}\``, `badge/skills-Version_${SKILLS_VERSION}-`, `\`V${SKILLS_VERSION} · SSH\``, said]
+    expect([name, wanted.filter(w => !text.includes(w))]).toEqual([name, []])
+    const table = text.slice(text.search(/^\| (Companion|コンパニオン) \|/m)).split('\n\n')[0]!
+    const rows = [...table.matchAll(/^\| \*\*(.+?)\*\* \|/gm)].map(m => m[1]!.toLowerCase().replace(' ', '-').replace('languages', 'lang'))
+    expect([name, rows.sort()]).toEqual([name, companions])
+    for (const m of text.matchAll(/`((?:hooks|scripts)\/[\w./-]+\.\w+)`/g)) expect([m[1], existsSync(new URL(`../${m[1]}`, import.meta.url))]).toEqual([m[1], true])
+  }
 })
 
 // The band's Hanahira tile names the skills' version; it must be the one the core skill says.
@@ -61,7 +78,7 @@ test('every skill folder holds a SKILL.md named after it', () => {
 
 // The claude.ai upload refuses a skill whose description holds an XML tag ("cannot contain XML tags").
 test('no skill description holds an angle bracket', () => {
-  for (const name of readdirSync('skills')) {
+  for (const name of readdirSync(new URL('../skills', import.meta.url))) {
     const d = file(`skills/${name}/SKILL.md`).toString().match(/^description: (.*)$/m)?.[1] ?? ''
     expect(d.length).toBeGreaterThan(0)
     expect(`${name}: ${d}`).not.toMatch(/[<>]/)

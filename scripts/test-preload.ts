@@ -1,6 +1,6 @@
 // Stand-ins for the engine's modules, so `bun test` can run hooks/*.test.ts without the
 // engine: `claude-code/testing` becomes bun:test, and `claude-code` gives atom/read/update
-// over plain values (most tests exercise pure functions; hooks/handlers.test.ts runs the hooks
+// over plain values (most tests exercise pure functions; hooks/handlers.spec.ts runs the hooks
 // against a kept state).
 // `claude plugin test <folder>` runs the same tests against the engine itself where the
 // CLI has it. Loaded by bunfig.toml.
@@ -10,7 +10,12 @@ plugin({
   name: 'claude-code-shim',
   setup(build) {
     build.module('claude-code/testing', () => ({
-      contents: `export { describe, expect, test, mock } from 'bun:test'`,
+      // A test that takes the engine (`async ($, on) => …`) has none here: it is left out.
+      contents: `
+        import { test as run } from 'bun:test'
+        export { describe, expect, mock } from 'bun:test'
+        export const test = (name, body) => (body.length ? run.skip : run)(name, body)
+      `,
       loader: 'ts',
     }))
     build.module('claude-code', () => ({

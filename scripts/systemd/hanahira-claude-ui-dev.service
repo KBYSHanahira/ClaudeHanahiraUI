@@ -1,5 +1,6 @@
 # Keeps scripts/dev.ts (the hot reload copy) running, across reboots too.
-# Installed by hand (the repo does not own /etc):
+# Installed by hand (the repo does not own /etc). The user, the clone's path and bun's below are this
+# host's: set them for yours first.
 #   install -m 644 scripts/systemd/hanahira-claude-ui-dev.service /etc/systemd/system/
 #   systemctl daemon-reload && systemctl enable --now hanahira-claude-ui-dev.service
 # Log: journalctl -u hanahira-claude-ui-dev

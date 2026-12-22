@@ -1,6 +1,6 @@
 # Schema design
 
-A look-up for when designing tables for something new, or judging an existing design. A schema outlives the code written against it, and is the hardest part of a system to change later, so a little care here is the cheapest it will ever be.
+For designing tables, or judging an existing design.
 
 ## Start from the questions
 
@@ -23,7 +23,7 @@ List what the application will ask of the data — the five or ten queries that 
 | Calendar dates (a birthday, a due date) | `DATE` | A timestamp |
 | True/false | `BOOLEAN` | `'Y'`/`'N'`, 0/1 in a text column |
 | A fixed small set | A lookup table with a foreign key, or a `CHECK` constraint | Free text. Native `ENUM` is awkward to change in MySQL and PostgreSQL |
-| Text | PostgreSQL and SQLite: the plain text type, with a `CHECK` on length where a limit is real. MySQL and SQL Server: `VARCHAR(n)` with `n` chosen from the data (indexing `TEXT` there needs a prefix length) | Arbitrary `VARCHAR(255)` |
+| Text | PostgreSQL and SQLite: the plain text type, with a `CHECK` on length where a limit is real. MySQL: `VARCHAR(n)` with `n` chosen from the data (an index on `TEXT` there needs a prefix length). SQL Server: `NVARCHAR(n)`, or `VARCHAR(n)` under a UTF-8 collation: a plain `VARCHAR` turns Thai or Japanese into `?` | Arbitrary `VARCHAR(255)` |
 | Identifiers shown to people (phone, postcode, order number) | Text | Numbers — leading zeros vanish |
 | Flexible attributes | A JSON column, for data that is read and written as a whole | JSON for anything filtered, joined or constrained — that wants real columns |
 
@@ -49,7 +49,7 @@ The application still validates, for good error messages. The database constrain
 ## Patterns that come up
 
 - **Timestamps**: `created_at` and `updated_at` on most tables; they pay for themselves the first time something goes wrong.
-- **Soft delete** (`deleted_at`): only when deleted rows must be recoverable or referenced. It costs a filter on every query and breaks unique constraints unless they are made partial (`UNIQUE ... WHERE deleted_at IS NULL` in PostgreSQL and SQLite, a filtered index in SQL Server; MySQL has no partial indexes and needs a generated column instead).
+- **Soft delete** (`deleted_at`): only when deleted rows must be recoverable or referenced. It costs a filter on every query and breaks unique constraints unless they are made partial (`CREATE UNIQUE INDEX … WHERE deleted_at IS NULL` in PostgreSQL and SQLite, a filtered index in SQL Server; MySQL has no partial indexes and needs a generated column instead).
 - **History and audit**: a separate append-only table of changes, written in the same transaction, rather than overwriting.
 - **Status fields**: store the state, and constrain the allowed values. If transitions matter, record each one as a row.
 - **Multi-tenant**: the tenant key on every table and as the leading column of the indexes and unique constraints, so one tenant can never read or collide with another's rows.

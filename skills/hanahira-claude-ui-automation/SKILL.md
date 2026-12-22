@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Automation
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
@@ -52,8 +52,8 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## Working with tools and other skills
 
-- Pair up when part of the job lies in another field: `hanahira-claude-ui-remote` for running on servers, `hanahira-claude-ui-windows` for Task Scheduler and PowerShell, `hanahira-claude-ui-data` for database backups, `hanahira-claude-ui-devops` for jobs scheduled in CI, `hanahira-claude-ui-backend` for jobs run from a queue inside a service, `hanahira-claude-ui-security` for a credential the job holds (a root-only file or the environment, never the command line or the log), `hanahira-claude-ui-debug-test` for a job that fails only when unattended, `hanahira-claude-ui-claude-remote` for a job that runs `claude -p`.
+- Often needed with this one: `remote`, `windows`, `data`, `devops`, `backend`, `security`, `debug-test`, `claude-remote`.
+- A credential the job holds lives in a root-only file or the environment, never on the command line or in the log.
 - A recurring task for Claude itself (a check every morning, a re-run on a timer) is first the session's own scheduling skill (`schedule` or `loop` where the session lists one); a cron job that starts `claude -p` only when it must run on that machine, by `hanahira-claude-ui-claude-remote`.
-- Helpers checking separate jobs or hosts follow the core's `../hanahira-claude-ui/references/agents.md`.
 
 Script skeletons and pitfalls in bash and Python: `references/scripts.md`. Cron, systemd and Task Scheduler examples, monitoring, log rotation and backup jobs: `references/scheduling-and-ops.md`.

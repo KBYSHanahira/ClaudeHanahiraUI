@@ -19,7 +19,7 @@ A look-up for the client side. Flags and file locations differ between versions 
 - **`.mcp.json` env:** reference secrets as `${VAR}` (with `${VAR:-default}` for a fallback) so the file can be committed without them.
 - **Tool names** reach the model as `mcp__<server>__<tool>`; that is the name for permission rules and hooks.
 - **Plugins** can carry MCP servers too; a server that appears without being added may come from one.
-- **Timeouts and size:** server start-up time is set by `MCP_TIMEOUT`; tool output beyond `MAX_MCP_OUTPUT_TOKENS` is cut. Check the current names in the docs before relying on them.
+- **Timeouts and size:** server start-up time is set by `MCP_TIMEOUT`; a text result beyond `MAX_MCP_OUTPUT_TOKENS` is saved to a file and the model gets its path instead. Check the current names in the docs before relying on them.
 - **Desktop app and remote sessions:** the server runs on the machine where Claude Code runs. An SSH or cloud session cannot start a server that exists only on the user's laptop (`hanahira-claude-ui-claude-remote`).
 
 ## 2. Other clients
@@ -40,7 +40,7 @@ A look-up for the client side. Flags and file locations differ between versions 
 | Works in the Inspector, not in the client | Different env or working directory, a different scope's config, or the client was not restarted |
 | Needs sign-in / 401 | Authenticate through `/mcp` (Claude Code) or the client's connector settings; a token from another app will not do |
 | Times out on start | Slow install on first `npx` run, or a server waiting on network: pre-install, or raise the start timeout |
-| Tool call times out | The tool needs progress reporting or a start/poll split (`servers.md` §3) |
+| Tool call times out | The tool needs progress reporting or a start/poll split (`servers.md` §3); `MCP_TOOL_TIMEOUT` raises the client's limit |
 | Windows: `npx` will not start | Wrap it as `cmd /c npx ...` (`hanahira-claude-ui-windows`) |
 
 ## 4. Before adding a server

@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Frontend
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
@@ -37,18 +37,15 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## Rendering
 
-- A hydration mismatch means the server and the first client render differ. Usual causes: dates and time zones, random ids, `window`, `localStorage` or `navigator` read during render, and markup the browser repairs (invalid nesting).
+- A hydration mismatch means the server and the first client render differ; causes and fixes: `references/frameworks.md`.
 - Browser-only code runs after mount or behind the framework's client-only mechanism, never at module top level in a shared file.
 
 ## Tests
 
-- Component tests query what the user sees — role, label, text — in the testing-library style, and act through user events.
-- Flows that cross pages run end to end with the project's existing tool; Playwright for a new setup.
 - Avoid snapshot sprawl; a large snapshot is approved without being read and protects nothing.
 
 ## Working with tools and other skills
 
-- `hanahira-claude-ui-design` for the look, CSS and accessibility; `hanahira-claude-ui-perf` for bundle size and Web Vitals; `hanahira-claude-ui-api` for the backend contract; `hanahira-claude-ui-backend` for the server code behind it; `hanahira-claude-ui-browser` to check the change in a real browser, with its console and network; `hanahira-claude-ui-debug-test` for a flaky UI test or a bug with no plain cause; `hanahira-claude-ui-security` for login, sessions and token storage; `hanahira-claude-ui-ai` for a chat or streaming UI over a model.
-- Helpers follow the core's `../hanahira-claude-ui/references/agents.md`.
+- Often needed with this one: `design`, `perf`, `api`, `backend`, `browser`, `debug-test`, `security`, `ai`.
 
 Framework traps, meta-framework data loading and hydration fixes: `references/frameworks.md`. Component and end-to-end tests, CI checks, env variables, source maps: `references/testing-and-tooling.md`.

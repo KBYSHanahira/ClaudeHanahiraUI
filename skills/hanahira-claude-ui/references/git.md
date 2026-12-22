@@ -10,7 +10,7 @@ A look-up for work with branches, commits, worktrees and history. Git mistakes a
 | Creating a branch, staging, and committing work the user asked me to commit | Do it |
 | Committing when the user did not ask for a commit | Ask — a commit is the user's record, not mine |
 | `push` or `merge` the user asked for by name ("commit and push", "merge it") | Do it, to the branch they named or the project's usual one, and say which |
-| `push` or `merge` that was my idea; rewriting history that has been pushed, `reset --hard`, `clean -fd`, `branch -D`, `stash drop`, `push --force`, tag deletion, anything that discards work | Ask first, each time, showing the exact command and what it will affect |
+| `push`, `merge`, rewriting pushed history, `reset --hard`, `clean -fd`, `branch -D`, `stash drop`, `push --force`, tag deletion, or anything else that discards work, when it was my idea | Ask first, each time, showing the exact command and what it will affect. Named by the user with its target, it goes ahead once I have looked at what is lost; the one exception is a branch or worktree holding commits that live nowhere else, which is asked |
 
 Before any command that discards — `reset --hard`, `clean`, `checkout -- <file>`, `restore` — look at what would be lost (`git status`, `git stash list`, `git diff`) and say so. Uncommitted work has no reflog.
 
@@ -29,13 +29,13 @@ Before any command that discards — `reset --hard`, `clean`, `checkout -- <file
 ## History
 
 - **Local, unpushed commits that I made in this chat** may be tidied without asking: amend, squash, reorder. Unpushed commits someone else made are theirs; ask.
-- **Pushed history** is not rewritten without the user's explicit yes. If a force push is agreed, use `--force-with-lease`, never bare `--force`, and never on the default branch.
+- **Pushed history** is not rewritten without the user's explicit yes. If a force push is agreed, use `--force-with-lease --force-if-includes` (a background fetch makes the first one alone useless), never bare `--force`, and never on the default branch.
 - **Undoing**: on shared history use `git revert` (a new commit); on local history `git reset`. A lost commit is usually still in `git reflog`.
 - **Merge or rebase** follows the project's practice. Do not rebase a branch other people have pulled.
 
 ## Conflicts
 
-Read both sides and understand what each was trying to do before resolving; a conflict is two intentions, not two texts. Never resolve by taking one side wholesale unless that is certainly right. After resolving, build and run the tests — a clean merge of text can still be a broken merge of meaning. If the conflict is too tangled to resolve with confidence, stop and say so; `git merge --abort` or `git rebase --abort` returns to safety.
+During a rebase the names swap: "ours" is the branch being rebased onto, "theirs" is my own commit. Read both sides and understand what each was trying to do before resolving; a conflict is two intentions, not two texts. Never resolve by taking one side wholesale unless that is certainly right. After resolving, build and run the tests — a clean merge of text can still be a broken merge of meaning. If the conflict is too tangled to resolve with confidence, stop and say so; `git merge --abort` or `git rebase --abort` returns to safety.
 
 ## Worktrees
 
@@ -49,18 +49,11 @@ git worktree remove ../<repo>-<topic>              remove when merged
 
 Each worktree needs its own dependency install and its own environment files. A branch can be checked out in only one worktree at a time.
 
-Before making one: check I am not already in one (`git rev-parse --show-toplevel` against `git worktree list`), and when the new folder sits inside the project, make sure it is in `.gitignore` first, so its files never show up as changes. After making it: install the dependencies, run the tests once, and note what already fails, so a later red test can be told apart from one I caused.
+Put it beside the repository, not inside it, so its files never show up as changes.
 
-## Finishing a piece of work
+## When the work on a branch is done
 
-When the work on a branch is done, run the tests, then put the ways to finish to the user as one short choice, with what each does:
-
-- **Merge it here**: merge into the base branch locally, run the tests again on the merged result, then remove the branch and its worktree.
-- **Open a pull request**: push the branch and open the PR; the worktree stays until it is merged.
-- **Keep it**: leave the branch and worktree as they are, for later.
-- **Throw it away**: only on an explicit yes after naming what is lost (the commits not merged anywhere, by count and title); then delete the branch and the worktree.
-
-Pushing, merging and deleting still follow "What needs a yes" above.
+Give it the ending the user asked for. If they named none, leave the branch where it is and say in a line that it is ready and what is not merged or pushed yet. Before a branch or worktree is removed, `git log --oneline <branch> --not --exclude=<branch> --branches --remotes` shows the commits that live nowhere else: when it lists any, removing them is asked first, with their number.
 
 ## Finding things
 
@@ -68,4 +61,4 @@ Pushing, merging and deleting still follow "What needs a yes" above.
 
 ## Pull requests
 
-The description says what changed, why, how it was tested, and what a reviewer should look at first. Keep it to one purpose. Opening a PR, commenting and merging publish on the user's behalf: do it when the user asked for it; ask first when it was my idea.
+The description opens with what is different for the people using it, then the reason, the check that ran with its result, and the spot that deserves the closest look. Keep it to one purpose. Opening a PR, commenting and merging publish on the user's behalf: do it when the user asked for it; ask first when it was my idea.

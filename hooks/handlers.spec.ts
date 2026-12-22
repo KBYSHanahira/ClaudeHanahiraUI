@@ -1,8 +1,11 @@
-// The handlers themselves, run against a stand-in engine. What they count is tested elsewhere;
-// here: whatever the engine or a tool hands over, the user's action goes through and its result
-// comes back unchanged (the band's own failure is the band's alone).
+// The handlers themselves, run against a stand-in engine (`bun test` alone: it needs the state
+// scripts/test-preload.ts keeps, so it is a *.spec.ts, which `claude plugin test` leaves out; the
+// same handlers run in the engine itself in band.test.tsx). Whatever the engine or a tool hands
+// over, the user's action goes through and its result comes back unchanged (the band's own failure
+// is the band's alone).
 import { describe, expect, test } from 'claude-code/testing'
-import { noteMode, pressLevel, register, runJob, saveDefault, savedLevel } from './register'
+import { noteMode } from './mode'
+import { pressLevel, register, saveDefault, savedLevel } from './register'
 import { accentFor, prettyModel } from './agents'
 
 type Handler = (...a: any[]) => any
@@ -20,8 +23,16 @@ const one = (key: string) => {
   return h
 }
 
+// `$.state` over the state scripts/test-preload.ts keeps, with a version that moves on every write.
+let writes = 0
+const versions = new Map<string, number>()
+const kept = () => (globalThis as { __bandState?: Map<string, unknown> }).__bandState
 const engine = (over: Record<string, unknown> = {}) => ({
   plugin: { name: 'band' },
+  state: {
+    get: async (r: { key: string }) => ({ value: kept()?.get(r.key), version: versions.get(r.key) ?? 0 }),
+    set: async (r: { key: string }, value: unknown) => (kept()?.set(r.key, value), versions.set(r.key, ++writes), { isSet: true, version: writes }),
+  },
   clock: { now: async () => 1_000_000, every: () => ({ cancel() {} }), after: () => ({ cancel() {} }) },
   session: { usage: async () => ({}), messages: async () => [null, { role: 'user', text: 7 }], cwd: async () => '/x', id: async () => 's', authorize: async () => null },
   agent: { list: async () => [] },
@@ -33,6 +44,7 @@ const engine = (over: Record<string, unknown> = {}) => ({
 // An engine whose every call fails: the worst the band can be handed.
 const broken = () =>
   engine({
+    state: { get: async () => { throw new Error('state') }, set: async () => { throw new Error('state') } },
     clock: { now: async () => Promise.reject(new Error('clock')), every: () => { throw new Error('every') }, after: () => { throw new Error('after') } },
     session: { usage: async () => { throw new Error('usage') }, messages: async () => { throw new Error('rows') }, cwd: async () => { throw new Error('cwd') } },
   })
@@ -82,7 +94,7 @@ describe('handlers pass the action through', () => {
     }
   })
   test('every gating hook has a fallback; the Bash guard refuses a risky command it never got to judge', async () => {
-    for (const key of ['prompt.submit', 'tool.call:{"tool":"Skill"}', 'agent.spawn', 'tool.call']) {
+    for (const key of ['prompt.submit', 'session.load', 'tool.call:{"tool":"Skill"}', 'agent.spawn', 'tool.call']) {
       expect(await catches.get(key)!(engine(), {}, Object.assign(async () => 'through', { called: false }))).toBe('through')
     }
     const guard = catches.get('tool.call:{"tool":"Bash"}')!
@@ -205,17 +217,11 @@ describe('handlers against kept state', () => {
     done()
   })
 
-  test('Review, Audit and Debt send the job as the person, and the mode reads ON from it', async () => {
+  test('a job (review, audit, debt) sent as the person reads as the mode ON', async () => {
     state.clear()
-    const sent: unknown[] = []
-    const make = (rows: unknown[] = []) => {
-      const $ = live()
-      return engine({ ...$, session: { ...$.session, messages: async () => rows }, command: { run: async (a: unknown) => void sent.push(a) }, ui: { log() {}, toast() {} } })
-    }
-    for (const job of ['review', 'audit', 'debt'] as const) await runJob(make() as never, job)
-    expect(sent).toEqual(['review', 'audit', 'debt'].map(j => ({ command: 'band:hanahira-claude-ui', args: j })))
-    state.set('skill', { on: false, loaded: [] })
-    await one('turn.complete')(make([{ role: 'user', text: '<command-name>/band:hanahira-claude-ui</command-name>\n<command-args>review</command-args>', toolUses: [] }]), {}, async () => 'ok')
+    const $ = live()
+    const row = { role: 'user', text: '<command-name>/band:hanahira-claude-ui</command-name>\n<command-args>review</command-args>', toolUses: [] }
+    await one('turn.complete')(engine({ ...$, session: { ...$.session, messages: async () => [row] } }), {}, async () => 'ok')
     expect((state.get('skill') as { on: boolean }).on).toBe(true)
   })
 
@@ -354,12 +360,16 @@ describe('handlers against kept state', () => {
       expect(svgOf(await draw(), 'Hanahira Claude UI')).toContain('class="cheer"')
 
       // A new turn: the coding crew types in the header and a light runs along the seam, both looping.
+      // (The end of the turn read the mode again, from rows that hold no switch.)
+      state.set('skill', { on: true, loaded: ['core'], level: 'ultra' })
       await one('turn.start')(live(), {}, async () => 't')
       const busy = await draw(true)
-      const crew = busy.find(p => String(p.alt).startsWith('Coding crew:'))
-      expect(crew?.isInteractive).toBe(true)
-      // Idle, its seats stay as wide, empty: the controls never take the crew's room.
-      expect(ended.find(p => p.alt === 'Crew seats')?.width).toBe(crew?.width)
+      const crewOf = (ps: Record<string, unknown>[]) => ps.filter(p => String(p.alt).startsWith('Coding crew:'))
+      // One bot for the one skill loaded, at Ultra too.
+      expect(crewOf(busy).map(p => [p.alt, p.isInteractive])).toEqual([['Coding crew: core', true]])
+      // Idle, nobody stands there; the struts keep the line as tall, so nothing moves as a turn starts.
+      expect(crewOf(ended)).toEqual([])
+      for (const ps of [busy, ended]) expect(new Set(ps.filter(p => p.alt === 'Header strut').map(p => p.height))).toEqual(new Set([crewOf(busy)[0]!.height]))
       expect(busy.find(p => p.alt === 'seam')?.isInteractive).toBe(true)
       // A tool that runs long: the bot keeps conducting through it, and after it.
       let during = ''
@@ -372,8 +382,16 @@ describe('handlers against kept state', () => {
       expect(svgOf(await draw(true), 'Hanahira Claude UI')).toContain('<g class="baton">')
       // A skill loading pops its chip in, once.
       state.set('skill', { on: true, loaded: ['core', 'data'], level: 'ultra' })
-      expect(svgOf(await draw(true), 'skill data')).toContain('class="chip"')
+      const loading = await draw(true)
+      expect(svgOf(loading, 'skill data')).toContain('class="chip"')
+      // Its bot sits down beside the core's, whose picture stays the same.
+      expect(crewOf(loading).map(p => p.alt)).toEqual(['Coding crew: core', 'Coding crew: data'])
+      expect(crewOf(loading)[0]!.source).toBe(crewOf(busy)[0]!.source)
       expect(svgOf(await draw(true), 'skill data')).not.toContain('class="chip"')
+      // The mode off: one bare bot, whatever was loaded.
+      state.set('skill', { on: false, loaded: ['core', 'data'] })
+      expect(crewOf(await draw(true)).map(p => p.alt)).toEqual(['Coding crew: Claude'])
+      state.set('skill', { on: true, loaded: ['core', 'data'], level: 'ultra' })
       // The context crossing 80% pulses its meter once.
       state.set('usage', { usd: 1, percent: 50, tokens: 100_000, window: 200_000, limits: [] })
       expect(svgOf(await draw(true), 'Context')).not.toContain('class="alert"')
@@ -447,7 +465,8 @@ describe('handlers against kept state', () => {
     expect(seen.context).toHaveLength(1)
     expect(seen.context?.[0]).toContain('source="turn"')
     expect(seen.context?.[0]).toContain('ON at the ultra level')
-    // A chat with rows already (a resume, a reload) is not switched by the default.
+    // A chat with rows already, begun by hand (a resume, a reload), is not switched by the default.
+    state.delete('begun')
     state.set('skill', { on: false, loaded: [] })
     await one('session.start')(make([{ role: 'user', text: 'hi', toolUses: [] }]), {}, async () => 's')
     expect(state.get('skill')).toEqual({ on: false, loaded: [] })
@@ -518,6 +537,357 @@ describe('handlers against kept state', () => {
     await one('prompt.submit')($, { text: '<task-notification><task-id>lost</task-id><status>completed</status></task-notification>' }, async () => 'p')
     expect((state.get('agents') as { id: string; status: string }[]).find(a => a.id === 'lost')?.status).toBe('done')
     done()
+  })
+  const card = (id: string, over: Record<string, unknown> = {}) => ({ id, name: id, type: 'x', status: 'running', startedAt: 1, endedAt: null, tools: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, model: '', effort: null, background: true, ...over })
+  const cards = () => state.get('agents') as { id: string; status: string; tps?: number | null }[]
+  const user = (text: string) => ({ role: 'user', text, toolUses: [] })
+  /** A store as the engine's: every write of a key moves its version, `ifVersion` compares it. */
+  const storeOf = (init: Record<string, unknown> = {}) => {
+    const kept = new Map(Object.entries(init).map(([k, v]) => [k, { value: v, version: 1 }]))
+    return {
+      kept: (k: string) => kept.get(k)?.value,
+      get: async (k: string, o?: { isVersioned?: boolean }) => (o?.isVersioned ? { value: kept.get(k)?.value, version: kept.get(k)?.version ?? 0 } : kept.get(k)?.value),
+      set: async (k: string, value: unknown, o?: { ifVersion?: number }) => {
+        const version = kept.get(k)?.version ?? 0
+        if (o && o.ifVersion !== version) return { isSet: false, version }
+        kept.set(k, { value, version: version + 1 })
+        return { isSet: true, version: version + 1 }
+      },
+      delete: async (k: string) => void kept.delete(k),
+    }
+  }
+
+  test('/clear starts the band afresh: the old chat\'s figures and mode go, the saved level is applied, running cards stay', async () => {
+    state.clear()
+    const store = storeOf({ defaultLevels: { '/work/app': 'lite' } })
+    const make = (rows: unknown[]) => {
+      const $ = live()
+      return engine({ ...$, session: { ...$.session, messages: async () => rows, root: async () => '/work/app' }, store, ui: { log() {}, toast() {} } })
+    }
+    const old = () => {
+      for (const [k, v] of Object.entries({
+        tokens: { input: 9, output: 9, cacheRead: 9, cacheWrite: 9 }, runMs: 60_000, seconds: 12, outcome: 'done', stats: { tools: 4 },
+        speed: { tps: 50, peak: 80 }, model: 'claude-opus-5-6', skill: { on: true, loaded: ['core', 'data'], level: 'ultra' }, agents: [card('a1')],
+      })) state.set(k, v)
+    }
+    old()
+    // The person switched it off just before: an `off` that held belongs to the old chat too.
+    await one('prompt.submit')(make([]), { text: 'Hanahira Claude UI off' }, async () => 'ok')
+    old()
+    expect(await one('session.load')(make([]), { messages: [] }, async () => ({ id: 'new' }))).toEqual({ id: 'new' })
+    expect(state.get('tokens')).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })
+    expect([state.get('runMs'), state.get('seconds'), state.get('outcome'), state.get('model')]).toEqual([0, null, null, null])
+    expect(state.get('speed')).toEqual({ tps: null, peak: 0 })
+    expect(state.get('stats')).toMatchObject({ tools: 0 })
+    expect(state.get('skill')).toEqual({ on: true, loaded: [], level: 'lite' })
+    expect(cards().map(a => a.id)).toEqual(['a1'])
+    // Claude is told of the saved level beside the new chat's first prompt.
+    let seen: { context?: string[] } = {}
+    await one('prompt.submit')(make([]), { text: 'fix the bug' }, async (e: { context?: string[] }) => ((seen = e), 'ok'))
+    expect(seen.context?.[0]).toContain('source="saved-default"')
+    // A resume reads the mode from the chat it opens, not from the one it left.
+    old()
+    await one('session.load')(make([user('hi')]), { id: 's2' }, async () => ({ id: 's2' }))
+    expect(state.get('skill')).toEqual({ on: false, loaded: [] })
+    expect(state.get('runMs')).toBe(0)
+    // A rewind keeps the figures, and the mode is the one the rows left behind say.
+    old()
+    await one('session.load')(make([user('/Hanahira Claude UI on')]), { id: 's2', messages: [{ role: 'user', handle: 'h' }] }, async () => ({ id: 's2' }))
+    expect(state.get('skill')).toMatchObject({ on: true, level: 'full' })
+    expect(state.get('runMs')).toBe(60_000)
+    // Refused: nothing was swapped, so nothing changes.
+    await one('session.load')(make([]), { messages: [] }, async () => ({ skip: 'on hold' }))
+    expect(state.get('runMs')).toBe(60_000)
+    done()
+  })
+
+  test('a rewind behind the person\'s `off` in a chat the saved level started is ON again', async () => {
+    state.clear()
+    const store = storeOf({ defaultLevels: { '/work/app': 'ultra' } })
+    const make = (rows: unknown[]) => {
+      const $ = live()
+      return engine({ ...$, session: { ...$.session, messages: async () => rows, root: async () => '/work/app' }, store, ui: { log() {}, toast() {} } })
+    }
+    await one('session.start')(make([]), {}, async () => 's')
+    await one('prompt.submit')(make([]), { text: 'fix the bug' }, async () => 'ok')
+    await one('prompt.submit')(make([user('fix the bug')]), { text: 'Hanahira Claude UI off' }, async () => 'ok')
+    expect((state.get('skill') as { on: boolean }).on).toBe(false)
+    // The engine puts back what stood there before the prompts taken away.
+    const back = async () => (await make([]).state.set({ key: 'begun' }, 'ultra'), { id: 's' })
+    await one('session.load')(make([user('fix the bug')]), { id: 's', messages: [{ role: 'user', handle: 'h' }] }, back)
+    expect(state.get('skill')).toMatchObject({ on: true, level: 'ultra' })
+    done()
+  })
+
+  test('a chat the saved level started stays ON at that level when it is resumed, though no row tells of it', async () => {
+    const saved = storeOf({ defaultLevels: { '/work/app': 'lite' } })
+    const make = (rows: unknown[]) => {
+      const $ = live()
+      return engine({ ...$, session: { ...$.session, messages: async () => rows, root: async () => '/work/app' }, store: saved, ui: { log() {}, toast() {} } })
+    }
+    const chat = [user('fix the bug'), { role: 'assistant', text: 'done', toolUses: [] }]
+    const BEGUN = { key: 'begun' }
+    const mode = () => state.get('skill') as { on: boolean; level?: string }
+    const told = async (rows: unknown[]) => {
+      let seen: { context?: string[] } = {}
+      await one('prompt.submit')(make(rows), { text: 'go on' }, async (e: { context?: string[] }) => ((seen = e), 'ok'))
+      return seen.context?.[0] ?? ''
+    }
+    // A new process: the engine puts the kept level back ahead of `session.start`.
+    state.clear()
+    await make([]).state.set(BEGUN, 'lite')
+    await one('session.start')(make(chat), {}, async () => 's')
+    expect(mode()).toMatchObject({ on: true, level: 'lite' })
+    expect(await told(chat)).toContain('level="lite" source="turn"')
+    // What the person said since still decides.
+    state.delete('skill')
+    await one('session.start')(make([...chat, user('/Hanahira Claude UI off')]), {}, async () => 's')
+    expect(mode().on).toBe(false)
+    state.delete('skill')
+    await one('session.start')(make([...chat, user('/Hanahira Claude UI ultra')]), {}, async () => 's')
+    expect(mode()).toMatchObject({ on: true, level: 'ultra' })
+    // A summary replaced the rows, an `off` in them too: only the note after it speaks.
+    state.delete('skill')
+    await one('session.start')(make([user('This session is being continued from a previous conversation that ran out.'), user('next')]), {}, async () => 's')
+    expect(mode().on).toBe(false)
+    // Another chat opened in this process: its own level counts, never the one of the chat left.
+    await one('session.load')(make(chat), { id: 's2' }, async () => (await make([]).state.set(BEGUN, 'ultra'), { id: 's2' }))
+    expect(mode()).toMatchObject({ on: true, level: 'ultra' })
+    await one('session.load')(make(chat), { id: 's3' }, async () => ({ id: 's3' }))
+    expect(mode().on).toBe(false)
+    // What stands there is marked as the other chat's where a reload of the band finds it too.
+    expect(state.get('begunLeft')).toBe(versions.get('begun'))
+    // Its turn over, the old level is gone for good, so a reload of the band cannot find it.
+    await one('turn.complete')(make(chat), { durationMs: 10, isAborted: false }, async () => 'ok')
+    expect([mode().on, state.get('begun')]).toEqual([false, null])
+    // Brought back late, after the swap was answered: the next reading finds it.
+    await make([]).state.set(BEGUN, 'full')
+    await one('session.load')(make(chat), { id: 's4' }, async () => ({ id: 's4' }))
+    await make([]).state.set(BEGUN, 'lite')
+    await one('turn.complete')(make(chat), { durationMs: 10, isAborted: false }, async () => 'ok')
+    expect(mode()).toMatchObject({ on: true, level: 'lite' })
+    done()
+  })
+
+  test('OFF stays OFF in a chat the saved level started, though its command never becomes a row', async () => {
+    const saved = storeOf({ defaultLevels: { '/work/app': 'lite' } })
+    const make = (rows: unknown[], run: () => Promise<unknown> = async () => ({})) => {
+      const $ = live()
+      return engine({ ...$, session: { ...$.session, messages: async () => rows, root: async () => '/work/app' }, store: saved, command: { run }, ui: { log() {}, toast() {} } })
+    }
+    const isOn = () => (state.get('skill') as { on: boolean }).on
+    const rows = [user('fix the bug'), { role: 'assistant', text: 'done', toolUses: [] }]
+    const turn = async (text: string) => {
+      let seen: { context?: string[] } = {}
+      await one('prompt.submit')(make(rows), { text }, async (e: { context?: string[] }) => ((seen = e), 'ok'))
+      rows.push(user(text))
+      await one('turn.complete')(make(rows), { durationMs: 10, isAborted: false }, async () => 'ok')
+      return seen.context ?? []
+    }
+    const begin = async () => {
+      state.clear()
+      rows.length = 0
+      await one('session.load')(make(rows), { messages: [] }, async () => ({ id: 's' })) // `/clear`: nothing said before counts
+      await turn('fix the bug')
+      expect(isOn()).toBe(true)
+    }
+    // The command is refused.
+    await begin()
+    await pressLevel(make(rows, async () => { throw new Error('busy') }) as never, 'off').catch(() => undefined)
+    for (const text of ['go on', 'and then', 'last']) expect([text, await turn(text), isOn()]).toEqual([text, [], false])
+    // It waits, and is taken off the queue.
+    await begin()
+    await pressLevel(make(rows) as never, 'off')
+    for (const text of ['go on', 'and then', 'one more', 'last']) expect([text, await turn(text), isOn()]).toEqual([text, [], false])
+    // The band is reloaded before its row is there, or the chat is resumed by another process.
+    await begin()
+    await pressLevel(make(rows) as never, 'off')
+    await one('prompt.submit')(make(rows), { text: 'x' }, async () => 'ok') // ends the hold, as a reload does
+    await one('session.start')(make(rows), {}, async () => 's')
+    expect([isOn(), state.get('begun')]).toEqual([false, null])
+    // Typed, it is as final, with the window of rows long past it.
+    await begin()
+    await turn('/Hanahira Claude UI off')
+    expect(state.get('begun')).toBe(null)
+    await one('session.start')(make(Array.from({ length: 4096 }, () => user('x'))), {}, async () => 's')
+    expect(isOn()).toBe(false)
+    done()
+  })
+
+  test('a chat of thousands of rows, begun at the saved level, is still ON when a new process resumes it', async () => {
+    state.clear()
+    const $ = live()
+    await one('prompt.submit')($, { text: 'hi' }, async () => 'ok') // no `off` of an earlier test holds
+    const long = engine({ ...$, session: { ...$.session, messages: async () => Array.from({ length: 4096 }, () => user('x')) }, store: storeOf() })
+    await long.state.set({ key: 'begun' }, 'lite')
+    await one('session.start')(long, {}, async () => 's')
+    expect(state.get('skill')).toMatchObject({ on: true, level: 'lite' })
+    done()
+  })
+
+  test('the account is asked for its weeks after the event, never while `/clear`, a start or a measure waits', async () => {
+    state.clear()
+    timers.length = 0
+    let asked = 0
+    const $ = live()
+    const limits = { usage: async () => ({ context: { percent: 1, tokens: 1, window: 2 }, rateLimits: [{ kind: 'seven_day', percentUsed: 3 }] }) }
+    const slow = engine({ ...$, session: { ...$.session, ...limits, authorize: () => new Promise(() => void asked++) }, store: storeOf() })
+    expect(await one('session.start')(slow, {}, async () => 's')).toBe('s')
+    expect(await one('session.load')(slow, { messages: [] }, async () => ({ id: 'n' }))).toEqual({ id: 'n' })
+    expect(await one('session.measure')(slow, await limits.usage(), async () => 'm')).toBe('m')
+    expect(asked).toBe(0)
+    done()
+  })
+
+  test('another agent\'s words switch nothing; the band\'s own press does', async () => {
+    state.clear()
+    const make = (rows: unknown[] = []) => engine({ ...live(), session: { ...live().session, messages: async () => rows }, store: storeOf() })
+    const on = { on: true, loaded: ['core'], level: 'ultra' }
+    const off = 'Report: I would turn off Hanahira Claude UI.'
+    for (const origin of [{ kind: 'peer' }, { kind: 'peer-send-message' }, { kind: 'channel', server: 'slack' }, { kind: 'scheduled-trigger' }, { kind: 'coordinator' }, { kind: 'plugin', name: 'other' }]) {
+      state.set('skill', on)
+      await one('prompt.submit')(make(), { text: off, origin }, async () => 'ok')
+      expect([origin.kind, state.get('skill')]).toEqual([origin.kind, on])
+    }
+    for (const origin of [{ kind: 'composer' }, { kind: 'bridge' }, { kind: 'sdk' }, undefined]) {
+      state.set('skill', on)
+      await one('prompt.submit')(make(), { text: 'Hanahira Claude UI off', origin }, async () => 'ok')
+      expect((state.get('skill') as { on: boolean }).on).toBe(false)
+    }
+    await one('prompt.submit')(make(), { text: '/band:hanahira-claude-ui ultra', command: { name: 'band:hanahira-claude-ui', args: 'ultra' }, origin: { kind: 'plugin', name: 'band' } }, async () => 'ok')
+    expect(state.get('skill')).toMatchObject({ on: true, level: 'ultra' })
+    done()
+  })
+
+  test('a task stopped by hand settles its card only when it was stopped', async () => {
+    state.clear()
+    const $ = live()
+    const stop = (result: unknown) => one('tool.call')($, { tool: 'TaskStop', task_id: 'b1', tool_use_id: 't' }, async () => result)
+    state.set('agents', [card('b1', { kind: 'shell' })])
+    for (const failed of [{ deny: 'not now' }, { isError: true, text: 'No task found' }, null, undefined]) {
+      await stop(failed)
+      expect(cards()[0]!.status).toBe('running')
+    }
+    await stop({ result: { task_id: 'b1' } })
+    expect(cards()[0]!.status).toBe('stopped')
+    done()
+  })
+
+  test('Save never costs another project its level: a read that fails saves nothing, a write from another session is kept', async () => {
+    state.clear()
+    state.set('skill', { on: true, loaded: [], level: 'ultra' })
+    const toasts: string[] = []
+    const make = (store: unknown) => {
+      const $ = live()
+      return engine({ ...$, session: { ...$.session, root: async () => '/work/app' }, store, ui: { log() {}, toast: (t: string) => void toasts.push(t) } })
+    }
+    const unread = storeOf({ defaultLevels: { '/work/site': 'lite' } })
+    await expect(saveDefault(make({ ...unread, get: async () => { throw new Error('busy') } }) as never)).rejects.toThrow('busy')
+    expect(unread.kept('defaultLevels')).toEqual({ '/work/site': 'lite' })
+    expect(toasts).toEqual([])
+    // Another session saves between this one's read and its write.
+    const raced = storeOf({ defaultLevels: { '/work/site': 'lite' } })
+    let once = true
+    const get = async (k: string, o?: { isVersioned?: boolean }) => {
+      const r = await raced.get(k, o)
+      if (once) { once = false; await raced.set('defaultLevels', { '/work/site': 'lite', '/work/shop': 'full' }) }
+      return r
+    }
+    await saveDefault(make({ ...raced, get }) as never)
+    expect(raced.kept('defaultLevels')).toEqual({ '/work/site': 'lite', '/work/shop': 'full', '/work/app': 'ultra' })
+    expect(toasts).toHaveLength(1)
+    done()
+  })
+
+  test('an agent that ends in the foreground keeps the speed it was measured at', async () => {
+    state.clear()
+    state.set('agents', [card('a1', { tps: 42, background: false })])
+    await one('tool.call')(live(), { tool: 'Agent', description: 'd', tool_use_id: 't' }, async () => ({ result: { agentId: 'a1', status: 'completed' } }))
+    expect(cards()[0]).toMatchObject({ status: 'done', tps: 42 })
+    done()
+  })
+
+  test('the branch beside the project: its name, a new repository\'s too, and the commit when none is checked out', async () => {
+    state.clear()
+    const git = (answers: Record<string, string>) => engine({
+      ...live(),
+      process: { run: async (argv: string[]) => { const out = answers[argv[1]!]; return out === undefined ? { exitCode: 128, stdout: '' } : { exitCode: 0, stdout: `${out}\n` } } },
+    })
+    const branch = async ($: unknown) => { await one('session.start')($, {}, async () => 's'); return (state.get('info') as { branch: string | null }).branch }
+    expect(await branch(git({ 'symbolic-ref': 'main', 'rev-parse': 'a1b2c3d' }))).toBe('main')
+    expect(await branch(git({ 'symbolic-ref': 'main' }))).toBe('main') // no commit yet
+    expect(await branch(git({ 'rev-parse': 'a1b2c3d' }))).toBe('a1b2c3d')
+    expect(await branch(git({}))).toBe(null)
+    done()
+  })
+
+  test('a background command\'s card ends the way the command did, and its notification has the last word', async () => {
+    state.clear()
+    clock = 9_000_000
+    state.set('agents', ['ok', 'bad', 'cut', 'held', 'bare'].map(id => card(id, { kind: 'shell' })))
+    const beats: (() => unknown)[] = []
+    let asked: string[] = []
+    const $ = live()
+    Object.assign($, {
+      clock: { ...$.clock, every: (_ms: number, f: () => unknown) => (beats.push(f), { cancel() {} }) },
+      process: { run: async (argv: string[]) => { if (argv[0] === 'sh') asked = argv.slice(4); return { exitCode: 0, stdout: 'D /t/tasks/ok.output\nX /t/tasks/bad.output\nK /t/tasks/cut.output\nF /t/tasks/held.output\nF /t/tasks/bare.output\nH /t/tasks/held.output\nOK\n' } } },
+    })
+    await one('session.start')($, {}, async () => 's')
+    const settle = async () => { for (let i = 0; i < 5; i++) for (const f of beats) await f(); await new Promise<void>(r => (globalThis as unknown as { setTimeout: (f: () => void, ms: number) => void }).setTimeout(r, 5)) }
+    const as = () => Object.fromEntries(cards().map(a => [a.id, a.status]))
+    await settle()
+    // A file nobody holds that names no ending is not called an end at the first look.
+    expect(as()).toEqual({ ok: 'done', bad: 'error', cut: 'stopped', held: 'running', bare: 'running' })
+    // Asked for by their own ids: a command started before a /clear has the old session's folder.
+    expect(asked).toEqual(['ok', 'bad', 'cut', 'held', 'bare'])
+    clock += 10_000
+    await settle()
+    expect(as()).toMatchObject({ held: 'running', bare: 'done' })
+    await one('prompt.submit')($, { text: '<task-notification><task-id>bare</task-id><status>failed</status></task-notification>', origin: { kind: 'task-notification' } }, async () => 'p')
+    expect(as()).toMatchObject({ bare: 'error' })
+    done()
+  })
+
+  test('a prompt that quotes a notification is still the person\'s', async () => {
+    state.clear()
+    const $ = engine({ ...live(), store: storeOf() })
+    state.set('agents', [card('a1')])
+    state.set('skill', { on: true, loaded: ['core'], level: 'full' })
+    await one('prompt.submit')($, { text: 'Hanahira Claude UI off\nwhat was this?\n<task-notification><task-id>a1</task-id><status>failed</status></task-notification>', origin: { kind: 'composer' } }, async () => 'ok')
+    expect((state.get('skill') as { on: boolean }).on).toBe(false)
+    expect(cards()[0]!.status).toBe('running')
+    done()
+  })
+
+  test('an agent that outlives its turn: the bot rests from the agent\'s end, and is not asleep at once', async () => {
+    state.clear()
+    const g = globalThis as { h?: unknown; Fragment?: unknown }
+    const keep = { h: g.h, Fragment: g.Fragment }
+    type Node = { type: unknown; props: Record<string, unknown> | null; children: unknown[] }
+    g.h = (type: unknown, props: Record<string, unknown> | null, ...children: unknown[]): Node => ({ type, props, children })
+    g.Fragment = 'Fragment'
+    const bot = (n: unknown): string => {
+      if (Array.isArray(n)) return n.map(bot).join('')
+      const node = n as Node | null
+      if (!node || typeof node !== 'object' || !('type' in node)) return ''
+      return (node.type === 'Svg' && node.props?.alt === 'Hanahira Claude UI' ? String(node.props.source) : '') + bot(node.children)
+    }
+    const $ = engine({ ...live(), store: storeOf(), ui: { log() {}, resolve: () => ({ Box: 'Box', Text: 'Text', Button: 'Button', Svg: 'Svg' }) } })
+    const draw = async () => bot(await one('ui.render:{"component":"AbovePrompt"}')($, { props: { isWorking: false, hasSurvey: false }, surface: 'desktop' }, async () => null))
+    try {
+      await one('turn.start')($, {}, async () => 't')
+      state.set('agents', [card('a1')])
+      await one('turn.complete')($, { reason: 'end', durationMs: 10 }, async () => 'c')
+      clock += 200_000
+      await one('turn.complete')($, { agentId: 'a1', reason: 'end' }, async () => 'c')
+      expect(await draw()).not.toContain('class="zee"')
+      clock += 100_000
+      expect(await draw()).toContain('class="zee"')
+    } finally {
+      g.h = keep.h
+      g.Fragment = keep.Fragment
+      done()
+    }
   })
   test('every timer the handlers set can fire without an unhandled rejection', async () => {
     // Its own timers: a turn, a finished agent and a settled card each set one.

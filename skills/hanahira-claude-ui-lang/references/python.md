@@ -22,7 +22,7 @@ A look-up for code in Python: scripts, services, data work and packages.
 - **Late binding in closures**: lambdas in a loop all see the last value; bind it as a default argument.
 - **Integers and floats**: integers are unbounded, floats are binary; use `decimal.Decimal` for money and `math.isclose` to compare floats.
 - **Time**: `datetime.now()` is naive; use timezone-aware datetimes (`datetime.now(timezone.utc)`), and `zoneinfo` for named zones.
-- **Text and bytes**: open text files with an explicit `encoding="utf-8"`; the default depends on the platform.
+- **Text and bytes**: open text files with an explicit `encoding="utf-8"`; before Python 3.15 the default depends on the platform.
 - **Imports**: a local file named like a standard or installed module (`json.py`, `requests.py`) shadows it. Circular imports show up as half-initialised modules; move the import or the shared code.
 - **Copying**: assignment shares the object; `copy.copy` is one level, `copy.deepcopy` all.
 - **Concurrency**: threads share the GIL (CPU-bound work does not speed up); `asyncio` needs every blocking call moved off the loop; `multiprocessing` needs picklable work and a `__main__` guard.
@@ -48,4 +48,4 @@ A look-up for code in Python: scripts, services, data work and packages.
 
 ## Formatting and linting
 
-Run the project's formatter and linter as configured (often `ruff format` and `ruff check`, or `black` and `flake8`). Do not add a tool the project does not use, and do not reformat untouched lines.
+Run the project's formatter and linter as configured (often `ruff format` and `ruff check`, or `black` and `flake8`). Do not add a tool the project does not use.

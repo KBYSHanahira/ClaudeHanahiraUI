@@ -36,7 +36,7 @@ Supporting reads: `mtr -rwc 100 host` (loss and latency per hop — loss only at
 
 **Idle connections die.** Something between the two ends — a NAT gateway, a load balancer, a firewall — forgets a connection after its idle time-out and silently drops the next packet. Typical idle limits: cloud load balancers around 60 s to several minutes, NAT gateways a few minutes, home routers shorter. Fix: send keep-alives *more often* than the shortest idle limit on the path, and make each side's *idle (keep-alive)* time-out longer than that of the side in front of it, so the outer side is always the one to close.
 
-- TCP keep-alive: Linux defaults to two hours before the first probe, which is far too long — set it per socket or via `net.ipv4.tcp_keepalive_time`.
+- TCP keep-alive: Linux defaults to two hours before the first probe, which is far too long — set it per socket or via `net.ipv4.tcp_keepalive_time`, which affects only sockets that turned on `SO_KEEPALIVE`.
 - SSH: `ServerAliveInterval 30` and `ServerAliveCountMax 3` on the client; `ClientAliveInterval` on the server.
 - WebSockets and long-lived streams: application-level ping/pong every 20–30 s.
 - Database pools: validate a connection before use, and set the pool's maximum lifetime below the server's and the network's idle limits.
@@ -61,7 +61,7 @@ Supporting reads: `mtr -rwc 100 host` (loss and latency per hop — loss only at
 - **Request time-outs get shorter going inward** (the opposite direction from idle time-outs above, and a different setting), so the layer nearest the user is the last to give up and can answer cleanly.
 - **Retries** only for operations that are safe to repeat, with exponential backoff and random jitter, a small maximum, and a total budget — unbounded retries turn a slowdown into an overload.
 - **Pools** sized from what the backend can serve, not as large as possible: many database connections make a database slower. Limit lifetime, validate on borrow, and time out the wait for a connection.
-- **Graceful shutdown**: stop accepting, finish in-flight requests, then exit — so a deploy drops nothing. Health checks take an instance out of rotation before it stops.
+- **Graceful shutdown**: a deploy that drops requests stops accepting before the balancer stops sending; the order is in `hanahira-claude-ui-backend` (`services.md`).
 - **Circuit breaking**: after repeated failures, fail fast for a while instead of waiting on each call.
 
 ## 5. Change and prove

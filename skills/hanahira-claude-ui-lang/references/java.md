@@ -22,14 +22,14 @@ A look-up for code on the JVM: Java and Kotlin, with Maven or Gradle, plain or w
 - **Collections**: `List.of` and `Map.of` are immutable and reject null; `Arrays.asList` is fixed-size; changing a collection while iterating throws `ConcurrentModificationException`.
 - **Numbers**: `int` overflows silently; `Integer` caching makes `==` true for small values only; use `BigDecimal` with an explicit `RoundingMode` for money, and construct it from a string, not a double.
 - **Time**: `java.time` only (`Instant` for moments, `LocalDate` for dates, `ZonedDateTime` with a named zone); never `Date` or `Calendar` in new code.
-- **Concurrency**: `HashMap` is not thread-safe; shared mutable state needs a concurrent collection, a lock, or confinement. `ThreadLocal` leaks in pools if not cleared. Virtual threads and `synchronized` around blocking calls can pin carrier threads on some JDK versions.
+- **Concurrency**: `HashMap` is not thread-safe; shared mutable state needs a concurrent collection, a lock, or confinement. `ThreadLocal` leaks in pools if not cleared. On JDK 21 to 23, blocking inside `synchronized` pins a virtual thread's carrier; fixed in 24.
 - **Strings**: build in loops with `StringBuilder`; set the charset explicitly on every byte/char conversion.
 - **Streams**: lazy and single-use; side effects inside `map` are a bug waiting; `parallel()` only with measurement.
 - **Frameworks**: a proxied method called from the same class skips its annotations (transactions, caching, security); a bean's default scope is a singleton shared by every request.
 
 ## Builds and dependencies
 
-- Add a dependency in the build file with an explicit version or through the platform/BOM the project uses; check the dependency tree (`mvn dependency:tree`, `gradle dependencies`) for a conflicting transitive version before blaming the code.
+- Add a dependency in the build file with an explicit version or through the platform/BOM the project uses; check the dependency tree (`./mvnw dependency:tree`, `./gradlew :<module>:dependencies`) for a conflicting transitive version before blaming the code.
 - Do not upgrade a framework major version as a side effect of another task.
 
 ## Tests
@@ -39,4 +39,4 @@ A look-up for code on the JVM: Java and Kotlin, with Maven or Gradle, plain or w
 
 ## Formatting and linting
 
-Use the formatter the build applies (Spotless, google-java-format, ktlint, detekt, Checkstyle); run its check task. Do not reformat untouched lines.
+Use the formatter the build applies (Spotless, google-java-format, ktlint, detekt, Checkstyle); run its check task.

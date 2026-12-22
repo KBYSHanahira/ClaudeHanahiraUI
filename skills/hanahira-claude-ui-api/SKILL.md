@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — API
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
@@ -40,8 +40,8 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## Working with tools and other skills
 
-- Pair up when the task crosses fields: `hanahira-claude-ui-security` for auth, tokens, CORS and secrets, `hanahira-claude-ui-data` for how the payload is stored, `hanahira-claude-ui-debug-test` for an integration that fails and must be reproduced, `hanahira-claude-ui-backend` for the handler, job or queue behind the endpoint, `hanahira-claude-ui-ai` when the API is a model's, `hanahira-claude-ui-frontend` for the client that calls it, `hanahira-claude-ui-perf` for a slow endpoint, `hanahira-claude-ui-mcp` when the API is wrapped as an MCP server.
+- Often needed with this one: `security`, `data`, `debug-test`, `backend`, `ai`, `frontend`, `perf`, `mcp`.
 - Calling a real third-party endpoint that writes, charges, sends or deletes is an outward step under the core's rule 2; use a sandbox or test mode first.
-- Helpers that read docs or probe endpoints follow the core's `../hanahira-claude-ui/references/agents.md`. The contract stays with me; a call to a real endpoint that writes is never a helper's.
+- A call to a real endpoint that writes is never a helper's.
 
 Designing an API in depth (status table, errors, pagination, versioning, idempotency, OpenAPI, GraphQL): `references/design.md`. Calling third-party APIs (auth flows, retries, rate limits, webhooks, SDKs, testing, debugging): `references/integrations.md`. Open them only when the lines above do not settle the question.

@@ -1,10 +1,5 @@
 export type Info = { name: string; branch: string | null }
-export type Stats = {
-  tools: number
-  byTool: Record<string, number>
-  files: string[]
-  last: string | null
-}
+export type Stats = { tools: number }
 export type Usage = {
   usd: number | null
   percent: number | null
@@ -57,14 +52,14 @@ declare module 'claude-code' {
       runMs: number
       speed: { tps: number | null; peak: number }
       tick: number
-      // Bumped as a transcript header's coming-in ends, so it is drawn again at rest.
-      chatRest: number
-      settle: number
       agents: Agent[]
-      code: { net: number; candles: { o: number; h: number; l: number; c: number; v: number }[]; cur: { o: number; h: number; l: number; c: number; v: number } | null }
       seconds: number | null
       info: Info | null
       skill: Skill
+      // The saved level this chat began at; kept with the conversation, so a resume finds it.
+      begun: Level | null
+      // The version `begun` stood at when another chat took over: until it moves on, it is the last chat's.
+      begunLeft: number | null
       outcome: Outcome | null
     }
   }

@@ -29,7 +29,7 @@ A look-up for moving data between machines and for running one change across man
 ## Verifying
 
 - `sha256sum file` here and `ssh host 'sha256sum /dst/file'` there; the hashes must match.
-- For a tree: `find . -type f -exec sha256sum {} + | sort -k2 > sums.txt`, copy `sums.txt`, then `sha256sum -c sums.txt` on the target.
+- For a tree: `find . -type f ! -name sums.txt -exec sha256sum {} + | sort -k2 > sums.txt`, copy `sums.txt`, then `sha256sum -c --quiet sums.txt` on the target.
 - On Windows: `Get-FileHash C:\path\file -Algorithm SHA256`.
 
 ## Ansible

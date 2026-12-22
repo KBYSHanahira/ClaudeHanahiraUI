@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { ICONS, iconGroup, iconSvg } from './icons'
+import { ICONS, iconGroup } from './icons'
 
 describe('icons', () => {
   test('every icon is plain, balanced markup with no text', () => {
@@ -22,9 +22,5 @@ describe('icons', () => {
     const g = iconGroup('check', '#fff', 4, 6, 12, 2)
     expect(g).toContain('translate(4 6) scale(0.5)')
     expect(g).toContain('stroke-linecap="round"')
-  })
-
-  test('iconSvg is a square standalone svg', () => {
-    expect(iconSvg('bolt', '#fff', 16)).toContain('viewBox="0 0 16 16" width="16" height="16"')
   })
 })

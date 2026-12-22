@@ -25,9 +25,7 @@ A look-up for designing or changing an HTTP API: what to call things, what each 
 
 ## Errors
 
-- Use RFC 9457 `application/problem+json`: `type`, `title`, `status`, `detail`, `instance`, plus extensions such as `errors: [{field, code, message}]` for validation.
-- Give each error a stable machine-readable code; clients branch on it, not on the message text.
-- Never leak stack traces, SQL or internal hostnames. Include the request id so a report can be traced.
+- `problem+json` fields: `type`, `title`, `status`, `detail`, `instance`, plus `errors: [{field, code, message}]` for validation and the request id. Never SQL or internal hostnames.
 
 ## Lists: pagination, filtering, sorting
 

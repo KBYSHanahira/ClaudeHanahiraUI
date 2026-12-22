@@ -8,7 +8,7 @@ Concrete settings. Read the current state first, change one thing at a time, ask
 - Ciphers: for TLS 1.2, forward-secret AEAD suites (ECDHE with AES-GCM or ChaCha20-Poly1305). Take the list for the server's version from Mozilla's SSL Configuration Generator, "intermediate" profile, rather than writing it by hand.
 - Serve the full chain (leaf plus intermediates), not the leaf alone.
 - Redirect port 80 to 443. Add HSTS only once HTTPS works for every subdomain it would cover — it cannot easily be taken back.
-- Enable OCSP stapling only if the certificate has an OCSP URL (`openssl x509 -noout -ocsp_uri -in cert.pem`); many Let's Encrypt certificates no longer carry one; HTTP/2 or HTTP/3.
+- Enable OCSP stapling only if the certificate has an OCSP URL (`openssl x509 -noout -ocsp_uri -in cert.pem`); Let's Encrypt certificates have none.
 
 nginx, as a shape:
 
@@ -49,11 +49,11 @@ Certificate problems, by message: *expired* → renew, and check the server's cl
 | `X-Frame-Options` | `DENY` | Superseded by CSP `frame-ancestors`; keep for old browsers |
 | `Cross-Origin-Opener-Policy` | `same-origin` | Where the site does not rely on cross-origin popups |
 
-Cookies: `Secure; HttpOnly; SameSite=Lax` (or `Strict`); a `__Host-` prefix for session cookies. CORS: an explicit list of allowed origins; never reflect the request's origin together with `Access-Control-Allow-Credentials: true`. Remove headers that advertise versions (`Server`, `X-Powered-By`).
+CORS: an explicit list of allowed origins; never reflect the request's origin together with `Access-Control-Allow-Credentials: true`. Remove headers that advertise versions (`Server`, `X-Powered-By`).
 
 ## SSH
 
-In a file under `sshd_config.d/` that sorts first (e.g. `00-hardening.conf`; sshd keeps the first value it reads, so a later `50-cloud-init.conf` cannot override it), after confirming key login already works for the account in use. Replace every `<…>` before `sshd -t`, which accepts it as a user name:
+In a file under `sshd_config.d/` that sorts first (e.g. `00-hardening.conf`; sshd keeps the first value it reads, so a later `50-cloud-init.conf` cannot override it), after confirming that key login **and sudo** work for an account that is not root (when the account in use is root, use `PermitRootLogin prohibit-password` until one exists). Replace every `<…>` before `sshd -t`, which accepts it as a user name:
 
 ```
 PermitRootLogin no
@@ -62,7 +62,6 @@ KbdInteractiveAuthentication no
 PubkeyAuthentication yes
 # placeholder below: must include the account in use, or it is locked out; or use AllowGroups
 AllowUsers <accounts that must log in>
-MaxAuthTries 3
 LoginGraceTime 30
 X11Forwarding no
 ```
@@ -76,7 +75,7 @@ Read before changing: `ufw status verbose` · `nft list ruleset` · `iptables -S
 The order that avoids lockout, in `ufw` terms:
 
 ```
-ufw allow from <admin-ip> to any port 22 proto tcp    # <admin-ip> = the source the server sees: first field of $SSH_CLIENT
+ufw allow from <admin-ip> to any port <ssh-port> proto tcp    # both as the server sees them: first and last field of $SSH_CONNECTION
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow 80,443/tcp
@@ -84,7 +83,7 @@ ufw enable                                            # only now
 ufw status numbered
 ```
 
-- Rules are evaluated in order; a broad allow above a narrow deny wins.
+- Which rule wins depends on the tool: `ufw` and `iptables` stop at the first match, so a broad allow above a narrow deny wins; in `pf` the last match wins unless a rule says `quick`; in Windows a block beats an allow, whatever the order.
 - IPv6 has its own rules. A host reachable over IPv6 with only IPv4 rules is open.
 - **Docker** writes its own `iptables` rules and publishes ports ahead of `ufw`. Publish to localhost (`-p 127.0.0.1:5432:5432`) for anything not meant to be public, or filter in the `DOCKER-USER` chain.
 - Cloud security groups sit in front of the host firewall; both must allow, and either can expose.

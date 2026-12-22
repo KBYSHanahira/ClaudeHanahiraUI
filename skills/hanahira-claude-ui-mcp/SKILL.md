@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — MCP
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often with the Model Context Protocol: writing a server, connecting one to Claude Code or another client, and finding why a connected server shows no tools or fails. Using the MCP tools a session already has is the core's `../hanahira-claude-ui/references/tools.md`; this file is for the servers themselves. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task. Using the MCP tools a session already has is the core's `../hanahira-claude-ui/references/tools.md`; this file is for the servers themselves.
 
 ## The one discipline
 
@@ -37,7 +37,7 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## Working with tools and other skills
 
-- Pair up when the task crosses fields: `hanahira-claude-ui-api` for the HTTP API a server wraps (auth, retries, rate limits), `hanahira-claude-ui-security` for OAuth, tokens and hosting a remote server, `hanahira-claude-ui-backend` for a long-running HTTP server, its concurrency and shutdown, `hanahira-claude-ui-ai` when the server feeds an agent you are building or its tool descriptions need evals, `hanahira-claude-ui-devops` for packaging, containers and deploying a remote server, `hanahira-claude-ui-debug-test` for a server that fails without a plain cause, `hanahira-claude-ui-claude-remote` when Claude Code runs on another machine than the server, `hanahira-claude-ui-windows` for `npx` and path quirks on Windows.
-- Helpers that read SDK source or docs follow the core's `../hanahira-claude-ui/references/agents.md`. Connecting a server to the user's client config, and any call to a real server that writes, stay with me.
+- Often needed with this one: `api`, `security`, `backend`, `ai`, `devops`, `debug-test`, `claude-remote`, `windows`.
+- Connecting a server to the user's client config, and any call to a real server that writes, stay with me.
 
 Building a server in depth (SDKs, transports, tools, resources, prompts, testing, packaging): `references/servers.md`. Connecting and debugging servers in Claude Code and other clients (scopes, config files, env, auth, timeouts, logs): `references/clients.md`. Open them only when the lines above do not settle the question.

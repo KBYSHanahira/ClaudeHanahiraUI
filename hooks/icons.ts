@@ -149,7 +149,3 @@ export const iconGroup = (
   const under = body && fill > 0 ? `<g fill="${color}" fill-opacity="${fill}" stroke="none">${body}</g>` : ''
   return `<g transform="translate(${+x.toFixed(2)} ${+y.toFixed(2)}) scale(${+(size / 24).toFixed(4)})" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${under}${ICONS[name]}</g>`
 }
-
-/** An icon as a standalone SVG. */
-export const iconSvg = (name: IconName, color: string, size = 16, width = 2, fill = ICON_FILL_OPACITY) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${iconGroup(name, color, 0, 0, size, width, fill)}</svg>`

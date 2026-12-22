@@ -74,7 +74,6 @@ This flow is a second way to log in and deserves the same care.
 - Scoped to what is needed, tied to an owner, with an expiry and a way to rotate without downtime (two valid keys during the change-over).
 - Sent in a header, never in a URL — URLs end up in logs, histories and referrers.
 - Between services, prefer short-lived credentials issued by the platform (workload identity, mTLS) over long-lived shared secrets.
-- Webhooks are verified by signature over the raw body, with a timestamp to reject replays.
 
 ## Reviewing an existing system
 

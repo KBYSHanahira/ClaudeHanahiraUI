@@ -32,7 +32,7 @@ run() { local IFS=' '; if (( DRY_RUN )); then log "DRY: $*"; else log "RUN: $*";
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-trap 'log "failed at line $LINENO"' ERR
+trap 'log "failed: $BASH_COMMAND (lines $LINENO ${BASH_LINENO[*]})"' ERR   # BASH_LINENO holds the caller's line
 
 log "start target=$TARGET dry_run=$DRY_RUN"
 run cp -a "$TARGET/data.csv" "$tmp/"

@@ -31,6 +31,7 @@ A look-up for the usual fixes once a measurement has named the slow part: Core W
 - Replace a large dependency used for one function; import only the parts used so tree-shaking can work; remove unused CSS.
 - Compress text with Brotli or gzip at the server or CDN.
 - Images: resize to the displayed size, serve AVIF or WebP, use `srcset` and `sizes`, lazy-load images and iframes below the fold.
+- Scripts that hold up the first paint: `defer` or `async`; inline only the CSS the first screen needs.
 - Fonts: subset to the needed characters, use WOFF2, preload only the critical face, set `font-display: swap`.
 
 ## HTTP caching and CDN
@@ -58,10 +59,7 @@ A look-up for the usual fixes once a measurement has named the slow part: Core W
 
 ## Pools, async I/O and queues
 
-- Size the database pool to what the database can serve, not to the number of app threads; too large a pool makes the database slower.
-- Watch pool wait time: requests queuing for a connection look like slow queries.
 - Reuse HTTP connections (keep-alive) to downstream services; a new TLS handshake per call adds tens of milliseconds.
-- In async runtimes, one synchronous call (file read, CPU-heavy loop, blocking driver) stalls every request on that loop.
 - Move slow work not needed for the response (email, image processing, reports) to a queue and a worker; return early.
 - Set timeouts on every outbound call, so one slow dependency cannot exhaust the pool.
 
@@ -71,5 +69,6 @@ A look-up for the usual fixes once a measurement has named the slow part: Core W
 - Test against a production-like environment, never shared production without agreement; generate load from a separate machine so the client is not the bottleneck.
 - Ramp load up in steps and find the knee: the point where latency rises sharply while throughput stops growing. That is the capacity.
 - Read p95 and p99 latency and the error rate, not only requests per second. Throughput with rising errors is not capacity.
+- Tools that wait for each reply before sending the next (`wrk`, `hey`, k6 with a fixed number of users) slow down with the server and hide its worst moments: for latency, drive a fixed arrival rate (k6 `constant-arrival-rate`, `wrk2`); `hey -q` only caps each worker, which still waits for its reply.
 - While it runs, watch CPU, memory, pool waits and database load on the server to see which resource saturates first.
 - Repeat the same script after the change; the comparison is the proof.

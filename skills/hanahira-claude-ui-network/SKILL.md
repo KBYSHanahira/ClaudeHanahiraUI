@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Network
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
@@ -37,7 +37,7 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 ## Proxies and load balancers
 
 - Pass `X-Forwarded-For`, `X-Forwarded-Proto` and `Host`, and make the app trust them only from the proxy.
-- Health checks hit a cheap endpoint that proves the dependency the app needs; a failing check drains the backend silently.
+- Health checks hit a cheap endpoint that proves this instance can serve; one that tests a shared dependency drains every backend at once.
 - Timeouts exist at each hop (client, LB, proxy, app); the shortest one wins and names the error.
 - Websockets need `Upgrade` and `Connection` headers forwarded and a long read timeout.
 - Run `nginx -t` (or `haproxy -c -f`) before every reload.
@@ -53,11 +53,11 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 - Bridge networks need published ports (`-p 8080:80`); host networking shares the host's stack and ports. A published port skips ufw/firewalld INPUT rules: publish only what must be public (`../hanahira-claude-ui-security/references/hardening.md`).
 - A service bound to `127.0.0.1` inside a container is unreachable from outside it; bind `0.0.0.0` inside the container and narrow at the publish (`-p 127.0.0.1:…`).
 - Docker's embedded DNS (127.0.0.11) resolves service names only on user-defined networks.
-- Kubernetes: Pod, then Service (check `kubectl get endpoints`), then Ingress; `kubectl port-forward svc/name 8080:80` tests one layer at a time.
+- Kubernetes: Pod, then Service (check `kubectl get endpointslices`), then Ingress; `kubectl port-forward svc/name 8080:80` tests one layer at a time.
 
 ## Working with tools and other skills
 
 - Drops and slowness after connecting: load `hanahira-claude-ui-security` (its `../hanahira-claude-ui-security/references/connections.md`); do not repeat it here.
-- Pair up: `hanahira-claude-ui-security` for TLS and firewall rules, `hanahira-claude-ui-remote` for reaching hosts, `hanahira-claude-ui-devops` for ingress manifests, `hanahira-claude-ui-backend` when the service itself is not listening or drops its connections, `hanahira-claude-ui-windows` for the Windows side (`Test-NetConnection`, its firewall), `hanahira-claude-ui-perf` when it connects but is slow under load. Helpers follow the core's `../hanahira-claude-ui/references/agents.md`.
+- Often needed with this one: `security`, `remote`, `devops`, `backend`, `windows`, `perf`.
 
 Layer-by-layer checks, captures and symptom table: `references/diagnosis.md`. DNS records, proxy and VPN configs, subnet planning: `references/dns-proxies-vpn.md`.

@@ -2,7 +2,8 @@
 
 import type { Agent } from '../types'
 import { clip, EASE, fmtClock, fmtSpeed, fmtTokens, HUE, INK, labelWidth, MOTION, motionStyle, oneShot } from './chat'
-import { esc, SANS } from './hud'
+import { CREW, helperArt, terminalArt } from './bots'
+import { esc, FACE, SERIF_FACE } from './hud'
 import { iconGroup } from './icons'
 
 // The efforts and the families tell apart on one cool-to-warm scale: sky, sand, clay, brick.
@@ -36,10 +37,12 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
 export const prettyModel = (id: string) => {
   // A card whose model is not known yet has none: no name, no price, and no throw.
   if (typeof id !== 'string') return ''
-  let m = new RegExp(`claude-${FAMILY}-(\\d{1,2})(?:-(\\d{1,2}))?(?!\\d)`, 'i').exec(id)
-  if (m) return `${cap(m[1]!)} ${m[2]}${m[3] ? `.${m[3]}` : ''}`
-  m = new RegExp(`claude-(\\d{1,2})(?:-(\\d{1,2}))?-${FAMILY}`, 'i').exec(id)
-  if (m) return `${cap(m[3]!)} ${m[1]}${m[2] ? `.${m[2]}` : ''}`
+  // `4-0` is the 4 the price table and the docs call it; a gateway may write the version with a dot.
+  const version = (major: string, minor?: string) => (minor && Number(minor) !== 0 ? `${major}.${minor}` : major)
+  let m = new RegExp(`claude-${FAMILY}-(\\d{1,2})(?:[-.](\\d{1,2}))?(?!\\d)`, 'i').exec(id)
+  if (m) return `${cap(m[1]!)} ${version(m[2]!, m[3])}`
+  m = new RegExp(`claude-(\\d{1,2})(?:[-.](\\d{1,2}))?-${FAMILY}`, 'i').exec(id)
+  if (m) return `${cap(m[3]!)} ${version(m[1]!, m[2])}`
   // A bare alias, with or without a context suffix (`opus[1m]`).
   m = new RegExp(`^${FAMILY}$`, 'i').exec(id.trim().replace(/\[[^\]]*\]$/, ''))
   if (m) return cap(m[1]!)
@@ -62,6 +65,7 @@ export const PRICES: Record<string, Price> = {
   'mythos 5.2': [8, 40, 0.2, 10],
   'mythos 5.1': [10, 50, 0.25, 12.5],
   'mythos 5': [10, 50, 1, 12.5],
+  'opus 5.6': [4, 20, 0.2, 5],
   'opus 5.5': [4, 20, 0.2, 5],
   'opus 5': [5, 25, 0.5, 6.25],
   'opus 4.8': [5, 25, 0.5, 6.25],
@@ -70,6 +74,7 @@ export const PRICES: Record<string, Price> = {
   'opus 4.5': [5, 25, 0.5, 6.25],
   'opus 4.1': [15, 75, 1.5, 18.75],
   'opus 4': [15, 75, 1.5, 18.75],
+  'sonnet 5.6': [2, 10, 0.1, 2.5],
   'sonnet 5.5': [2, 10, 0.1, 2.5],
   'sonnet 5': [2, 10, 0.2, 2.5],
   'sonnet 4.6': [3, 15, 0.3, 3.75],
@@ -81,7 +86,7 @@ export const PRICES: Record<string, Price> = {
 }
 
 /** A bare alias (`opus`) means the newest version of the family. */
-const LATEST: Record<string, string> = { fable: 'fable 5.2', mythos: 'mythos 5.2', opus: 'opus 5.5', sonnet: 'sonnet 5.5', haiku: 'haiku 5.5' }
+const LATEST: Record<string, string> = { fable: 'fable 5.2', mythos: 'mythos 5.2', opus: 'opus 5.6', sonnet: 'sonnet 5.6', haiku: 'haiku 5.5' }
 
 export type Counts = Pick<Agent, 'input' | 'output' | 'cacheRead' | 'cacheWrite'>
 
@@ -116,38 +121,6 @@ export const visibleAgents = (agents: Agent[], now: number, opts: { max?: number
   return { shown: all.slice(0, max), more: Math.max(0, all.length - max) }
 }
 
-const hash = (s: string) => {
-  let h = 5381
-  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0
-  return h
-}
-
-const noise = (seed: number, k: number) => {
-  let h = (seed * 2654435761 + k * 40503) >>> 0
-  h = ((h ^ (h >>> 15)) * 2246822519) >>> 0
-  return ((h ^ (h >>> 13)) >>> 0) / 4294967296
-}
-
-/** The inside of a little mirrored pixel creature, on a 9x9 grid (-1..8): the same one for the same seed. */
-export const spriteInner = (seed: string, color: string) => {
-  const n = hash(seed)
-  const cells: string[] = []
-  for (let y = 0; y < 7; y++) {
-    for (let x = 0; x < 4; x++) {
-      if (noise(n, y * 4 + x) < (y === 0 || y === 6 ? 0.35 : 0.62)) {
-        cells.push(`M${x} ${y}h1v1h-1z`)
-        if (x < 3) cells.push(`M${6 - x} ${y}h1v1h-1z`)
-      }
-    }
-  }
-  return (
-    `<rect x="-1" y="-1" width="9" height="9" rx="2" fill="${color}" fill-opacity="0.14"/>` +
-    `<path d="M2 1h3v4H2z" fill="${color}"/>` +
-    `<path d="${cells.join('')}" fill="${color}"/>` +
-    `<rect x="2" y="2" width="1" height="1" fill="${HUE.night}"/><rect x="4" y="2" width="1" height="1" fill="${HUE.night}"/>`
-  )
-}
-
 /** The card's stats line, as drawn: tools, tokens, spend, and how long a finished one took.
  * A running card shows no ticking clock, so its line (and picture) changes only with its figures. */
 export const agentStats = (a: Agent) => {
@@ -157,11 +130,11 @@ export const agentStats = (a: Agent) => {
   const tokens = countsKnown(a) ? fmtTokens(totalTokens(a)) : '—'
   // The clip takes from the figures, never the time: a cut `10:00:00` would read as ten minutes.
   const tail = ` · ${when}`
-  return `${clip(`${Number.isFinite(a.tools) ? a.tools : 0} tools · ${tokens} · ${costText}`, 40 - tail.length)}${tail}`
+  return `${clip(`${Number.isFinite(a.tools) ? a.tools : 0} ${a.tools === 1 ? 'tool' : 'tools'} · ${tokens} · ${costText}`, 40 - tail.length)}${tail}`
 }
 
-/** The card the strip draws: an open scroll, paper between two wooden rods (`rod` wide). */
-export const AGENT_CHIP = { W: 410, shellW: 300, H: 28, markW: 30, R: 9, rod: 6 }
+/** The card the strip draws, every one as wide so they stand in columns: the stage at the left, the words, the state at the right. */
+export const AGENT_CHIP = { W: 300, H: 44, stageW: 50, markW: 44, R: 7, nameFs: 14, specFs: 10.5, tagFs: 9.5 }
 
 /**
  * What a subagent runs on, as the chip says it: the model as the API reported it and the effort
@@ -182,192 +155,170 @@ export const SHELL_COLOR = HUE.plum
 export const kindLabel = (a: Agent) => (a.kind === 'shell' ? 'Bg app' : 'Agent')
 
 /**
- * A background task's notification, as the session receives it: its id and how it ended
- * (`completed`, `failed`, `killed`), or null for any other text.
+ * The background tasks' notifications in a text, as the session receives them: each one's id and
+ * how it ended (`completed`, `failed`, `killed`). One with no ending (progress, an event) is none.
  */
-export const taskNotice = (text: string): { id: string; status: string } | null => {
-  if (!text.includes('<task-notification>')) return null
-  const id = /<task-id>\s*([^<\s]+)\s*<\/task-id>/.exec(text)?.[1]
-  const status = /<status>\s*([^<\s]+)\s*<\/status>/.exec(text)?.[1]
-  return id && status ? { id, status } : null
-}
+export const taskNotices = (text: string): { id: string; status: string }[] =>
+  text.split('<task-notification>').slice(1).flatMap(part => {
+    const body = part.split('</task-notification>')[0]!
+    const id = /<task-id>\s*([^<\s]+)\s*<\/task-id>/.exec(body)?.[1]
+    const status = /<status>\s*([^<\s]+)\s*<\/status>/.exec(body)?.[1]
+    return id && status ? [{ id, status }] : []
+  })
 
 /** How a notification's word settles a card; null leaves it running. */
 export const settledStatus = (s: string): Agent['status'] | null =>
   s === 'completed' ? 'done' : s === 'failed' ? 'error' : s === 'killed' || s === 'stopped' ? 'stopped' : null
 
-// A file's id in a probe line; a held file that was unlinked reads `… .output (deleted)` in /proc.
-const shellId = (l: string) => /([^/]+)\.output(?: \(deleted\))?$/.exec(l)?.[1]
-
-/** The ids the probe named at all (held, finished or killed), or null when it did not answer `OK`. */
-export const shellSeen = (out: string): Set<string> | null => {
-  if (typeof out !== 'string') return null
-  const lines = out.split('\n').map(l => l.trim())
-  if (!lines.includes('OK')) return null
-  return new Set(lines.map(l => (/^[HFK] /.test(l) ? shellId(l) : undefined)).filter((id): id is string => !!id))
-}
+/** How a probe line's file ended: with code 0, with another, killed. */
+const FATE: Record<string, Agent['status']> = { D: 'done', X: 'error', K: 'stopped' }
 
 /**
- * The host's word on background commands (register's SHELL_PROBE), read into how each ended:
- * `H <file>` a command still holds its output file, `F <file>` the file is there, `K <file>` it
- * ends in `[killed]`; the id is the file's name. A file nobody holds is an ended command, `done`
- * or `stopped`; a held one, or one with no file, is not named. Nothing without the closing `OK`.
+ * The host's word on background commands (register's SHELL_PROBE), one output file a line, the id
+ * its name: `H` a command still holds it (an unlinked one reads `… .output (deleted)`), `D`, `X` or
+ * `K` it closes with how the command ended, `F` it is there and says nothing. A held file is no
+ * ending, whatever its last line reads. Null without the closing `OK`: the host did not answer.
  */
-export const shellFates = (out: string): Map<string, Agent['status']> => {
-  const fates = new Map<string, Agent['status']>()
-  if (typeof out !== 'string') return fates
-  const lines = out.split('\n').map(l => l.trim())
-  if (!lines.includes('OK')) return fates
-  const idOf = shellId
-  const held = new Set(lines.filter(l => l.startsWith('H ')).map(idOf))
+export const shellFates = (out: string): { held: Set<string>; files: Set<string>; ended: Map<string, Agent['status']> } | null => {
+  const lines = typeof out === 'string' ? out.split('\n').map(l => l.trim()) : []
+  if (!lines.includes('OK')) return null
+  const held = new Set<string>()
+  const files = new Set<string>()
+  const ended = new Map<string, Agent['status']>()
   for (const l of lines) {
-    const id = idOf(l)
-    if (id && (l.startsWith('F ') || l.startsWith('K ')) && !held.has(id)) fates.set(id, l.startsWith('K ') ? 'stopped' : 'done')
+    const file = l.slice(l.lastIndexOf('/') + 1).replace(' (deleted)', '')
+    if (!/^[HDXKF] /.test(l) || !file.endsWith('.output')) continue
+    const id = file.slice(0, -'.output'.length)
+    if (l[0] === 'H') held.add(id)
+    else files.add(id)
+    if (FATE[l[0]!]) ended.set(id, FATE[l[0]!]!)
   }
-  return fates
+  for (const id of held) ended.delete(id)
+  return { held, files, ended }
+}
+
+/** How a finished card reads: the colour of its stage and of its mark, and the mark itself. */
+const ENDED = {
+  done: { color: HUE.moss, icon: 'check' },
+  error: { color: HUE.brick, icon: 'cross' },
+  stopped: { color: HUE.sand, icon: 'ban' },
+} as const
+
+/** A pixel disc, 23 across, as the runs of its rows: [from the left, how wide]. */
+const DISC = Array.from({ length: 23 }, (_, y) => {
+  const half = Math.round(Math.sqrt(11.5 ** 2 - (y - 11) ** 2) - 0.5)
+  return [11 - half, half * 2 + 1] as const
+})
+
+/**
+ * The stage a card's character stands on, its backdrop, `w` wide inside the card's left edge: an
+ * evening in the card's own colour. The sky deepens towards the ground in three tones, each change
+ * broken up pixel by pixel as pixel art does it; a low sun stands behind the character, cut by the
+ * haze near the ground (none behind a terminal, which would hide all but its rim); the right edge
+ * comes apart into the card. All on whole pixels.
+ */
+const stage = (w: number, color: string, sunny: boolean) => {
+  const { H, R } = AGENT_CHIP
+  const r = R - 1
+  const ground = H - 4
+  const inset = +(R - Math.sqrt(r * r - (ground - (H - R)) ** 2)).toFixed(2)
+  const paint = `fill="${color}"`
+  // Every other pixel of a row (or a column): a dash of one and a gap of `gap`.
+  const dots = (d: string, o: number, gap = 1, from = 0) => `<path d="${d}" stroke="${color}" stroke-opacity="${o}" stroke-dasharray="1 ${gap}" stroke-dashoffset="${from}"/>`
+  const tone = (y: number, o: number) =>
+    dots(`M1 ${y + 0.5}H${w}`, o, 3) + dots(`M1 ${y + 1.5}H${w}`, o, 1, 1) + dots(`M1 ${y + 2.5}H${w}`, o) + `<rect x="1" y="${y + 3}" width="${w - 1}" height="${ground - y - 3}" ${paint} fill-opacity="${o}"/>`
+  const edge = (x: number, o: number, gap: number, from: number) => dots(`M${w + x + 0.5} 1V${H - 1}`, o, gap, from)
+  // Behind the character's shoulder; the haze takes a row out of it, then every other one.
+  const sun = !sunny ? '' : DISC.map(([x, n], y) => (y > 21 || [13, 16, 18, 20].includes(y) ? '' : `M${w - 28 + x} ${7 + y}h${n}v1h-${n}z`)).join('')
+  return (
+    `<path d="M${R} 1H${w}V${H - 1}H${R}A${r} ${r} 0 0 1 1 ${H - R}V${R}A${r} ${r} 0 0 1 ${R} 1z" ${paint} fill-opacity="0.13"/>` +
+    `<g shape-rendering="crispEdges">${tone(12, 0.09)}${tone(25, 0.12)}${sun ? `<path d="${sun}" ${paint} fill-opacity="0.3"/>` : ''}${edge(0, 0.3, 1, 0)}${edge(1, 0.24, 3, 1)}${edge(3, 0.18, 5, 4)}</g>` +
+    `<path d="M${inset} ${ground}H${w}V${H - 1}H${R}A${r} ${r} 0 0 1 ${inset} ${ground}z" ${paint} fill-opacity="0.55"/>`
+  )
 }
 
 /**
- * One agent as a rounded card, in three pictures laid edge to edge: `lead`, its sprite on a tinted
- * square, which hops while the card runs and its square glows (a loop in a picture with no figure,
- * `leadLoop`); `body`, the name on the first line with what it is (Agent or Bg app) as a small tag at the end,
- * and what it runs on on the second (model, then the effort in the accent, then the speed), with a
- * hairline rail along the foot while it runs; `mark`, the right end, where a ring turns and its
- * core pulses while it runs (`motion`; the picture holds no figure, so it stays the same while it
- * plays). Two one-shots, each from its age: a card just come in (`entered`) slides its contents
- * in from the left, and a card just finished (`finished`) draws its check in. The stats ride on
- * the picture's alt text (agentStats), not on the card.
+ * One agent as a card in the level switch's own frame, in three pictures laid edge to edge: `lead`,
+ * its character at work on a small stage (`stage`): an agent is a helper bot in the colour of its
+ * effort, dressed for its trade (`helperArt`), a background command a terminal (`terminalArt`);
+ * they move only while the card runs, a loop in a picture with no figure (`leadLoop`); `body`, the
+ * name in the serif, and under it what it runs on (model, then the effort in the accent, then the
+ * speed); `mark`, the state (a ring turning while it runs, then how it ended) over what it is
+ * (Agent or Bg app). Once it has ended the stage takes the colour of how. Two one-shots, each from
+ * its age: a card just come in (`entered`) slides its contents in from the left, and a card just
+ * finished (`finished`) draws its check in. The stats ride on the picture's alt text (agentStats),
+ * not on the card.
  */
 export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: boolean; entered?: number | null; finished?: number | null } = {}) => {
-  const { H, markW, R } = AGENT_CHIP
-  // A subagent's card has room for what it runs on; a background command's runs on nothing.
-  const W = a.kind === 'shell' ? AGENT_CHIP.shellW : AGENT_CHIP.W
-  const bodyW = W - markW
+  const { W, H, stageW, markW, R, nameFs, specFs, tagFs } = AGENT_CHIP
   const pad = Math.max(0, Math.round(opts.padBottom ?? 0))
-  const accent = a.kind === 'shell' ? SHELL_COLOR : accentFor(a.effort, a.model)
-  const running = a.status === 'running'
-  const motion = opts.motion === true
+  const shell = a.kind === 'shell'
+  const accent = shell ? SHELL_COLOR : accentFor(a.effort, a.model)
+  const end = a.status === 'running' ? null : Object.hasOwn(ENDED, a.status) ? ENDED[a.status] : ENDED.stopped
+  const motion = opts.motion === true && !end
   const enter = oneShot(opts.entered, MOTION.enterMs)
   const check = a.status === 'done' ? oneShot(opts.finished, MOTION.checkMs) : null
-  const face = `font-family="${SANS}" style="font-variant-numeric:tabular-nums lining-nums"`
-  const cy = H / 2
-  // The frame: an open scroll. Paper between two wooden rods, a brocade band along its top and
-  // bottom (the accent while it runs, a quiet line once it has finished), lacquer caps on each rod.
-  const rod = AGENT_CHIP.rod
-  const band = running ? accent : INK.line
-  const rodAt = (x: number) =>
-    `<rect x="${x}" y="0.5" width="${rod}" height="${H - 1}" rx="2" fill="${HUE.sand}" fill-opacity="0.85"/>` +
-    `<path d="M${x + 1.5} 6V${H - 6}M${x + rod - 1.5} 6V${H - 6}" stroke="${HUE.night}" stroke-opacity="0.35"/>` +
-    `<rect x="${x - 0.5}" y="0" width="${rod + 1}" height="3.5" rx="1.2" fill="${HUE.brick}"/>` +
-    `<rect x="${x - 0.5}" y="${H - 3.5}" width="${rod + 1}" height="3.5" rx="1.2" fill="${HUE.brick}"/>`
-  const frame =
-    `<rect x="${rod / 2}" y="2.5" width="${W - rod}" height="${H - 5}" fill="${HUE.card}" stroke="${INK.line}"/>` +
-    (running ? `<rect x="${rod / 2}" y="2.5" width="${W - rod}" height="${H - 5}" fill="${accent}" fill-opacity="0.06"/>` : '') +
-    `<rect x="${rod / 2}" y="3" width="${W - rod}" height="2" fill="${band}" fill-opacity="${running ? 0.8 : 1}"/>` +
-    `<rect x="${rod / 2}" y="${H - 5}" width="${W - rod}" height="2" fill="${band}" fill-opacity="${running ? 0.8 : 1}"/>` +
-    `<path d="M${rod / 2} 6.5H${W - rod / 2}M${rod / 2} ${H - 6.5}H${W - rod / 2}" stroke="${band}" stroke-opacity="0.35" stroke-dasharray="1 3"/>` +
-    rodAt(0.5) +
-    rodAt(W - rod - 0.5)
-  // A subagent wears its pixel creature; a background command, a terminal, on a tinted square.
-  const T = 20
-  const tx = AGENT_CHIP.rod + 4
-  const ty = cy - T / 2
-  const S = 12
-  const sx = tx + (T - S) / 2
-  const sy = ty + (T - S) / 2
+  // The frame and the stage lie under all three pictures, so the card is one drawing across its cuts.
+  const frame = `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="${R - 0.5}" fill="${HUE.card}" stroke="${INK.line}"/>` + stage(stageW, end?.color ?? accent, !shell)
+
   // The lead's loop runs only once the card has come in: a one-shot never sits in a looping picture.
-  const leadLoop = motion && running && !enter
-  const creature =
-    a.kind === 'shell'
-      ? iconGroup('terminal', accent, sx, sy, S, 2)
-      : `<svg x="${sx}" y="${sy}" width="${S}" height="${S}" viewBox="-1 -1 9 9" shape-rendering="crispEdges">${spriteInner(a.id, accent)}<path d="M0 1h7v1H0zM7 1h1v-1h1v1h-1v1h-1z" fill="${HUE.brick}"/></svg>`
-  const sprite =
-    `<rect x="${tx}" y="${ty}" width="${T}" height="${T}" rx="6" fill="${accent}" fill-opacity="0.16"${leadLoop ? ' class="glow"' : ''}/>` +
-    (leadLoop ? `<g class="hop">${creature}</g>` : creature) +
-    (leadLoop
-      ? motionStyle(
-          `@keyframes hop{0%,40%,100%{transform:translateY(0)}20%{transform:translateY(-2px)}}.hop{animation:hop ${MOTION.castMs + 140}ms ${EASE.out} infinite}` +
-            `@keyframes glow{50%{fill-opacity:.32}}.glow{animation:glow ${MOTION.haloMs}ms ${EASE.inOut} infinite}`,
+  const leadLoop = motion && !enter
+  const art = shell ? terminalArt(accent) : helperArt(a, accent)
+  const character =
+    `<g transform="translate(${Math.round((stageW - CREW.seat) / 2)} ${H - 4 - CREW.height})" shape-rendering="crispEdges">${art.body}</g>` + (leadLoop ? motionStyle(art.css) : '')
+
+  // The words: the name, then what it runs on, each cut to the room between the stage and the state.
+  const x = stageW + 10
+  const bodyEnd = W - markW
+  const room = bodyEnd - 4 - x
+  // A mark written over or under a letter (Thai vowels and tones) takes no width of its own.
+  const fit = (whole: string, max: number, wide: (t: string) => number) => {
+    const text = clip(whole, max)
+    let t = text
+    for (let n = max; n > 1 && wide(t.replace(/\p{Mn}/gu, '')) > room; n--) t = clip(text, n - 1)
+    return t
+  }
+  const name = fit(typeof a.name === 'string' ? a.name : '', 48, t => labelWidth(t, nameFs, true) * 1.08)
+  const rest = [
+    { t: shell || !a.effort ? '' : String(a.effort), fill: accent, weight: 600 },
+    { t: speedText(a), fill: INK.value, weight: 500 },
+  ].filter(p => p.t)
+  const restW = rest.reduce((n, p) => n + labelWidth(p.t, specFs, true) + 12, 0)
+  const runsOn = fit(shell ? 'background command' : a.model ? prettyModel(a.model) : 'model pending', 32, t => labelWidth(t, specFs) + restW)
+  // One text, so the browser sets the gaps between its parts whatever the font.
+  const spec = [{ t: runsOn, fill: INK.label, weight: 400 }, ...rest]
+    .map(p => `<tspan font-weight="${p.weight}" fill="${p.fill}">${esc(p.t)}</tspan>`)
+    .join(`<tspan fill="${INK.detail}">\u00a0\u00a0·\u00a0\u00a0</tspan>`)
+  const words =
+    `<text x="${x}" y="19" ${SERIF_FACE} font-size="${nameFs}" font-weight="600" fill="${end ? INK.label : INK.value}">${esc(name)}</text>` +
+    `<text x="${x}" y="34" ${FACE} font-size="${specFs}">${spec}</text>`
+
+  // The state, over what it is.
+  const cx = bodyEnd + markW / 2 - 2
+  const cy = 15
+  const kind = `<text x="${cx}" y="35" text-anchor="middle" ${FACE} font-size="${tagFs}" font-weight="500" fill="${INK.detail}">${esc(kindLabel(a))}</text>`
+  const icon = end ? `<circle cx="${cx}" cy="${cy}" r="8" fill="${end.color}" fill-opacity="0.18"/>` + iconGroup(end.icon, end.color, cx - 5, cy - 5, 10, 2.8, 0) : ''
+  const state = !end
+    ? `<circle cx="${cx}" cy="${cy}" r="6" fill="none" stroke="${INK.track}" stroke-width="2"/>` +
+      `<path d="M${cx} ${cy - 6}A6 6 0 0 1 ${cx + 6} ${cy}" fill="none" stroke="${accent}" stroke-width="2" stroke-linecap="round"${motion ? ' class="spin"' : ''}/>` +
+      (motion ? motionStyle(`@keyframes spin{to{transform:rotate(360deg)}}.spin{transform-origin:${cx}px ${cy}px;animation:spin ${MOTION.spinMs}ms linear infinite}`) : '')
+    : check
+      ? `<g class="tick">${icon}</g>` +
+        motionStyle(
+          `@keyframes tick{from{stroke-dashoffset:24}}.tick path{stroke-dasharray:24;animation:tick ${MOTION.checkMs}ms ${EASE.out} ${check} both}` +
+            `@keyframes land{from{opacity:0;transform:scale(.5)}}.tick{transform-origin:${cx}px ${cy}px;animation:land ${MOTION.checkMs}ms ${EASE.spring} ${check} both}`,
         )
-      : '')
-  // What it is, a small tag at the end of the first line: lit while it works, a quiet tint once it has finished.
-  const kind = kindLabel(a)
-  const tagW = Math.ceil(labelWidth(kind, 9.5, true) + 12)
-  const tagH = 14
-  const tagX = bodyW - 7 - tagW
-  const tagY = (H - tagH) / 2
-  const tag =
-    `<rect x="${tagX}" y="${tagY}" width="${tagW}" height="${tagH}" rx="2" fill="${accent}"${running ? '' : ' fill-opacity="0.18"'}/>` +
-    `<text x="${tagX + tagW / 2}" y="${tagY + 10.2}" text-anchor="middle" ${face} font-size="9.5" font-weight="600" fill="${running ? HUE.night : accent}">${esc(kind)}</text>`
-  // One line: the name, then what it runs on (the model dim, the effort in the accent, the speed in ink; a
-  // background command says what it is), then the tag at the end. The name is cut to what the rest leaves it.
-  const nameX = tx + T + 8
-  const modelPart = a.kind === 'shell' ? '' : a.model ? clip(prettyModel(a.model), 20) : 'model pending'
-  const effortPart = a.kind === 'shell' || !a.effort ? '' : String(a.effort)
-  const parts =
-    a.kind === 'shell'
-      ? [{ t: 'command', fill: INK.detail, weight: 400 }]
-      : [
-          { t: modelPart, fill: INK.label, weight: 500 },
-          { t: effortPart, fill: accent, weight: 600 },
-          { t: speedText(a), fill: INK.value, weight: 600 },
-        ].filter(p => p.t)
-  const specW = parts.length ? parts.reduce((n, p) => n + labelWidth(p.t, 10.5, p.weight > 500), 0) + (parts.length - 1) * 14 + 12 : 0
-  const room = tagX - 8 - nameX - specW
-  let nameText = clip(a.name, 28)
-  while (nameText.length > 1 && labelWidth(nameText, 12, true) * 1.12 > room) nameText = clip(nameText, nameText.length - 1)
-  // The name and the spec are one text, so the browser sets the gap between them whatever the font.
-  const sep = `<tspan fill="${INK.detail}">\u00a0\u00a0·\u00a0\u00a0</tspan>`
-  const line =
-    `<text x="${nameX}" y="${cy + 4}" ${face}>` +
-    `<tspan font-size="12" font-weight="600" fill="${running ? INK.value : INK.label}">${esc(nameText)}</tspan>` +
-    (parts.length ? `<tspan dx="12" font-size="10.5">${parts.map(p => `<tspan font-weight="${p.weight}" fill="${p.fill}">${esc(p.t)}</tspan>`).join(sep)}</tspan>` : '') +
-    `</text>`
-  const rail = ''
-  // The mark, past a hairline divider.
-  const cx = bodyW + (markW - AGENT_CHIP.rod) / 2
-  const divider = `<path d="M${bodyW + 0.5} 7V${H - 7}" stroke="${running ? accent : INK.line}" stroke-opacity="${running ? 0.4 : 1}"/>`
-  // Running: a throwing star turning, a faint ring round it and a pulsing core.
-  const RING = 6
-  const star = `M${cx} ${cy - 6.5}L${cx + 1.6} ${cy - 1.6}L${cx + 6.5} ${cy}L${cx + 1.6} ${cy + 1.6}L${cx} ${cy + 6.5}L${cx - 1.6} ${cy + 1.6}L${cx - 6.5} ${cy}L${cx - 1.6} ${cy - 1.6}Z`
-  const turning =
-    `<circle cx="${cx}" cy="${cy}" r="${RING}" fill="none" stroke="${accent}" stroke-opacity="0.2" stroke-width="1.2"/>` +
-    `<path d="${star}" fill="${accent}"${motion ? ' class="spin"' : ''}/>` +
-    `<circle cx="${cx}" cy="${cy}" r="1.4" fill="${HUE.card}"${motion ? ' class="pulse"' : ''}/>` +
-    (motion
-      ? motionStyle(
-          `@keyframes spin{to{transform:rotate(360deg)}}.spin{transform-origin:${cx}px ${cy}px;animation:spin ${MOTION.spinMs}ms linear infinite}` +
-            `@keyframes pulse{50%{opacity:.3;transform:scale(.55)}}.pulse{transform-origin:${cx}px ${cy}px;animation:pulse ${MOTION.spinMs}ms ${EASE.inOut} infinite}`,
-        )
-      : '')
-  // Finished: a seal stamped on the paper, the mark inside it in the paper's own colour.
-  const seal = (color: string) =>
-    `<rect x="${cx - 8}" y="${cy - 8}" width="16" height="16" rx="3" fill="${color}" fill-opacity="0.9" transform="rotate(-4 ${cx} ${cy})"/>` +
-    `<rect x="${cx - 6.5}" y="${cy - 6.5}" width="13" height="13" rx="2" fill="none" stroke="${HUE.card}" stroke-opacity="0.55" transform="rotate(-4 ${cx} ${cy})"/>`
-  const icon = (n: 'check' | 'cross' | 'ban', color: string) => seal(color) + iconGroup(n, HUE.card, cx - 4.5, cy - 4.5, 9, n === 'ban' ? 2.2 : 2.6)
-  const mark =
-    divider +
-    (running
-      ? turning
-      : a.status === 'done'
-        ? check
-          ? `<g class="tick">${icon('check', HUE.moss)}</g>` +
-            motionStyle(`@keyframes tick{from{stroke-dashoffset:24}}.tick path{stroke-dasharray:24;animation:tick ${MOTION.checkMs}ms ${EASE.out} ${check} both}@keyframes stamp{from{opacity:0;transform:scale(1.6)}}.tick{transform-origin:${cx}px ${cy}px;animation:stamp ${MOTION.checkMs}ms ${EASE.out} ${check} both}`)
-          : icon('check', HUE.moss)
-        : a.status === 'error'
-          ? icon('cross', HUE.brick)
-          : icon('ban', HUE.sand))
-  // The lead ends before the name begins: the sprite's square and a little air.
-  const leadW = tx + T + 4
+      : icon
+
   const slideIn = (inner: string) =>
     enter
       ? `<g class="enter">${inner}</g>` + motionStyle(`@keyframes enter{from{opacity:0;transform:translateX(-10px)}}.enter{animation:enter ${MOTION.enterMs}ms ${EASE.out} ${enter} both}`)
       : inner
   return {
     leadLoop,
-    lead: { svg: svgWindow(0, 0, leadW, H + pad, frame + slideIn(sprite)), width: leadW, height: H + pad },
-    body: { svg: svgWindow(leadW, 0, bodyW - leadW, H + pad, frame + slideIn(tag + line + rail)), width: bodyW - leadW, height: H + pad },
-    mark: { svg: svgWindow(bodyW, 0, markW, H + pad, frame + mark), width: markW, height: H + pad },
+    lead: { svg: svgWindow(0, 0, stageW, H + pad, frame + slideIn(character)), width: stageW, height: H + pad },
+    body: { svg: svgWindow(stageW, 0, bodyEnd - stageW, H + pad, frame + slideIn(words)), width: bodyEnd - stageW, height: H + pad },
+    mark: { svg: svgWindow(bodyEnd, 0, markW, H + pad, frame + state + kind), width: markW, height: H + pad },
   }
 }
 

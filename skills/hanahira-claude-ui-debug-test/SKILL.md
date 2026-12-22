@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Debug-Test
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
@@ -19,8 +19,8 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 - **Working against failing.** Find one case that works and one that fails, and narrow the difference between them. With a known-good commit, `git bisect` finds the change mechanically; start from a clean working tree and end with `git bisect reset`.
 - **Make it fail on demand** with the smallest input. That reproduction is the instrument that proves the fix; without one, say the fix is unverified.
 - **Trace back from the symptom** to the first place the state is wrong. Where an error is raised is rarely where it was caused. Print or log the actual value at the boundary instead of reasoning about what it must be.
-- **A bug that crosses parts** (a request through a queue to a worker to the database): before guessing, log what goes into and comes out of each part in one run of the failing case. The first part whose output is wrong for a right input is where to look; the rest are only carrying the damage.
-- **One hypothesis, one cheap test of it.** Change one thing at a time. Two failed fixes means the model of the bug is wrong: go back to observing. A third failure means the design itself may be the bug (a shared state that cannot be made safe, a layer doing two jobs): stop patching, say so to the user with what the three attempts showed, and agree the next move.
+- **A bug that crosses parts** (a request, a queue, a worker, a database): follow one failing case by its id and look at the middle of the path first. Each look clears half of it.
+- **One change per attempt**, taken out again when it did not help. After two misses, write down what is known and what was only assumed: the bug usually sits in an assumption. Still stuck, tell the user what is ruled out and what would settle the rest, instead of adding a patch.
 
 ## Causes worth checking early
 
@@ -39,6 +39,6 @@ Stale build or cache, or the running code is not the edited code · wrong enviro
 
 - Observe with the session's tools before reasoning: a browser tool for console and network errors (load `hanahira-claude-ui-browser` first), a log or monitoring connector for the failing request, the database connector for the row that broke.
 - Rival causes get one read-only helper each, told to prove or kill its own, instead of being tested in turn (the core's `../hanahira-claude-ui/references/agents.md`). The proof stays with me.
-- Pair up when the cause lies in another field: `hanahira-claude-ui-data` for a query or migration, `hanahira-claude-ui-security` for auth, TLS or a dropping connection, `hanahira-claude-ui-design` for a layout bug, `hanahira-claude-ui-frontend` for a state, hydration or routing bug, `hanahira-claude-ui-backend` for a race, a duplicated job or a dropped connection, `hanahira-claude-ui-perf` when the bug is slowness, `hanahira-claude-ui-api` for a failing integration, `hanahira-claude-ui-devops` for a red pipeline or a bad deploy.
+- Often needed with this one: `data`, `security`, `design`, `frontend`, `backend`, `perf`, `api`, `devops`.
 
 Hard cases (heisenbugs, memory, performance, production-only, concurrency): `references/hard-bugs.md`. Choosing what to test and at which level, fixtures, mocks: `references/testing.md`. Open `hard-bugs.md` when the plain method has stalled; `testing.md` before writing or repairing tests.

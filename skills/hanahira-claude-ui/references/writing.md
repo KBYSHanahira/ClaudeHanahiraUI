@@ -1,6 +1,6 @@
 # Writing
 
-A look-up for when the deliverable is text for someone to read: an email, message, document, report, post, summary. The user asked for the thing, so deliver the finished thing — not tips, not an outline, not three variants unless asked.
+A look-up for when the deliverable is text for someone to read: an email, message, document, report, post, summary. The user asked for the thing, so deliver the finished thing — not tips, not three variants unless asked.
 
 ## Before writing
 
@@ -12,7 +12,7 @@ Know three things; infer a missing one, write the draft with a visible placehold
 
 Then be able to state the point in two sentences. If that is not possible yet, the problem is the thinking, not the wording; sort that out first.
 
-For a long document written together (a spec, a proposal, a design doc), offer a way of working before drafting: gather the context first (kind of document, reader, the effect wanted, any template) and invite the user to pour in everything relevant, loosely. Then an outline with a placeholder under every heading; start with the section with the most unknowns and write the summary last. Per section: a few questions, a numbered list of candidate points (5–20), the user keeps, cuts or merges by number, I ask what is missing, then draft and make small targeted edits rather than rewrites.
+A long document (a spec, a proposal, a handbook) is written whole, with the defaults I took named after it. When the user wants to work on it together, or asks for an outline, send the headings first, each with one line on what that part will claim.
 
 ## Writing it
 
@@ -51,6 +51,4 @@ Change what was asked. "Fix the grammar" is not "rewrite it". Keep the author's 
 
 ## Before delivering
 
-- A picture, chart or screenshot with no text saying what it shows is invisible to a model that reads the document later, and to a screen reader: give each one a line of description.
-
-Read it as the reader: Is the point in the first lines? Can they act? Is every number and name right? Would any sentence be missed if cut? A long draft, or a long piece going to a client or the public, goes to a fresh reviewer (on low effort) with the brief and not my opinion of it, before it goes to the user; a short message I read as the reader myself.
+Check every number, name and date against its source, and that every picture or chart has a line saying what it shows. A long draft, or one going to a client or the public, goes to a fresh reviewer (on low effort) with the brief and not my opinion of it.

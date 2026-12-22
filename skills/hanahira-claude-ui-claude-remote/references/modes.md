@@ -20,34 +20,31 @@ A look-up for choosing and running Claude Code away from the person's own termin
 - Bring a cloud session to the terminal: `claude --teleport` (a picker) or `claude --teleport <session-id>`, or `/teleport` inside a CLI session. It needs a clean working tree, a checkout of the same repository, the branch pushed, and the same claude.ai account. From the CLI the handoff is one way (cloud to local); the Desktop app's Open in menu can send a local session to the cloud.
 - Background work stops when the environment expires after inactivity; earlier messages may be compacted and not carried over on teleport.
 
-## Desktop SSH sessions — https://code.claude.com/docs/en/desktop.md
+## Desktop SSH sessions — https://code.claude.com/docs/en/desktop-ssh.md
 
 - Added in the Desktop app's environment selector as an SSH connection (`user@host` or a `~/.ssh/config` host). The CLI runs on the remote host; Desktop installs it there and keeps its helper under `~/.claude/remote/`.
-- Skills are read from the remote host's `~/.claude/skills/`; plugins can be installed in the session and live on the host; the host's `~/.claude/settings.json` supplies settings such as the `env` block.
+- Desktop copies most of the person's enabled user-scope plugins and most of the claude.ai account's plugins and skills to the host; the session lists the ones it left out. Not copied: the laptop's `~/.claude/skills/`, the hooks and settings in its `~/.claude/settings.json`, the MCP servers in `~/.claude.json` or a project's `.mcp.json`, Git credentials. Set those up on the host, whose own `~/.claude` the session reads.
 - Requirements include the SFTP subsystem on the host, `~/.claude/remote/` on a filesystem that allows executables, and free space in the home folder. `git` and `gh` on the host are set up by the person.
-- The Desktop browser pane is not available to SSH sessions; a browser task there goes through Claude in Chrome on the person's machine (see the browser companion for reaching a dev server on the host).
+- A dev server on the host is opened by forwarding its port to the person's computer. For Claude's own browser work, go by the tools this session lists (see the browser companion).
 
 ## Headless runs — https://code.claude.com/docs/en/headless.md
 
 - `claude -p "prompt"` (`--print`) runs once and exits: 0 on success, non-zero on failure.
-- Allow exactly what the job needs: `--allowedTools "Read,Edit,Bash(git diff *)"`; choose a `--permission-mode` deliberately.
+- Pre-approve what the job needs with `--allowedTools "Read,Edit,Bash(git diff *)"`, and limit the built-in tools with `--tools`.
 - Machine-readable output: `--output-format json` (or `stream-json` for streaming); `--json-schema '<schema>'` asks for structured output.
 - Continue earlier work with `--continue` or `--resume <session-id>`; add instructions with `--append-system-prompt`.
-- `--bare` skips hooks, skills, plugins, MCP servers and CLAUDE.md, and authenticates with an API key only; without it, a `-p` run loads the project's hooks and MCP servers, so run it only in a checkout you trust.
+- `--bare` does not look for hooks, skills, custom commands, subagents, MCP servers, memory or `CLAUDE.md`; pass what the job needs (`--mcp-config`, `--agents`, `--plugin-dir`, `--settings`). Hooks stay off even when passed. It ignores the claude.ai login: it needs `ANTHROPIC_API_KEY`, an `apiKeyHelper` in `--settings`, or a cloud provider's credentials. Without it, a `-p` run loads the project's hooks and MCP servers, so run it only in a checkout you trust.
 - Input can be piped in: `cat log.txt | claude -p "summarise the errors"`.
-- Check the CLI reference (https://code.claude.com/docs/en/cli-reference.md) for flags not listed here, such as turn or budget limits, before using them.
+- `--max-budget-usd <amount>` caps an unattended run. Flags not listed here: `claude --help`, or https://code.claude.com/docs/en/cli-reference.md.
+- An `ANTHROPIC_API_KEY` in the environment is used before the subscription login in `-p` runs and bills the API; unset it for a subscription job.
 
 ## Running the CLI on a server yourself
 
 - Install Claude Code on the server, sign in there, and run it inside `tmux new -s claude` so it survives a dropped SSH connection; reattach with `tmux attach -t claude`.
 - The server's own `~/.claude/` holds its settings, skills and plugins.
-- After changing plugin files on the host, run `/reload-plugins` (and `/reload-skills` for skills) in the running session; both were seen working in Claude Code 2.1.3xx Desktop SSH sessions.
 - Combine with Remote Control to reach that tmux session from the phone.
 
 ## Security — https://code.claude.com/docs/en/security.md
 
-- Permission modes range from asking for each action to auto-review and no prompts; skipping prompts entirely is for a disposable container only.
-- `deny` rules hold in every permission mode; deny reads of `.env` files and secret folders on any shared or remote machine.
 - The Bash sandbox (`/sandbox`, see https://code.claude.com/docs/en/sandboxing.md) isolates the filesystem and network on macOS, Linux and WSL2.
-- Untrusted content (web pages, issues, PR comments) is not piped into a session with broad permissions; review commands before approving them.
 - Cloud sessions keep GitHub credentials off the VM; a cloud job that replies to PR comments acts as the person's account and can trigger comment-driven automation.

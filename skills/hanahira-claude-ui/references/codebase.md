@@ -18,8 +18,8 @@ Run the tests that cover what I will change before editing. If they are already 
 
 ## 2. Change it in the project's own way
 
-- **Match what is there.** The project's style, patterns, libraries and structure win over my preferences. A new dependency is a decision for the user, with its cost stated.
-- **The smallest change that fully solves it.** No drive-by refactors, renames or reformatting; they bury the real change and widen the risk. Something worth fixing nearby is mentioned in one line, not fixed.
+- **Match what is there.** The project's style, patterns, libraries and structure win over my preferences. A new dependency is added only when the work needs it, with its cost stated in a line.
+- **Only what the task needs moves.** No drive-by refactors, renames or reformatting; they bury the real change and widen the risk. Something worth fixing nearby is mentioned in one line, not fixed.
 - **Change every place.** After changing a function, a type or a config key, search for every caller, every test and every document that mentions it.
 - **Leave comments alone** unless the code under them changed in a way that makes them false; then correct them.
 - **Generated and vendored files are not edited by hand.** Find the source or the generator. The same goes for lock files: change them through the package manager.
@@ -48,7 +48,7 @@ Upgrade one major version at a time when several are skipped; each has its own n
 
 ## 5. When several components are involved
 
-Trace the request end to end before changing anything: client → gateway or proxy → service → queue or database → back. Write the chain down in a line. Then find the *first* link where reality differs from expectation by checking each boundary — what was sent, what arrived. Fix there, not where the error surfaced.
+Write the path of one real request in a line (`browser → nginx → api → queue → worker → db`), then look at the middle of it: is the data still right there? Each look clears half of the path. The fix goes at the first part that is wrong, not where the error came up.
 
 ## 6. Finish
 

@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Mobile
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
@@ -25,6 +25,7 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 - Debug builds use a debug key and dev servers; release builds are minified, signed with the real key and talk to production. Test the release variant before shipping.
 - Android signs with a keystore; iOS needs a certificate plus a provisioning profile that matches bundle ID, team and entitlements. Most iOS signing errors are a profile mismatch.
 - Never commit keystores, passwords, `.p8`/`.p12` files or service-account JSON. Keep them in the CI secret store or the build service.
+- Everything in the app bundle is public, `EXPO_PUBLIC_*` values and Dart defines included: a secret API key stays on the server.
 - EAS Build and fastlane script signing and uploads; read their config before changing anything by hand.
 
 ## Platform behaviour
@@ -50,7 +51,7 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## Working with tools and other skills
 
-- Pair up: `hanahira-claude-ui-design` for UI (its direction, type, hierarchy and states apply; its CSS does not: use the platform's units, 44pt targets on iOS, 48dp on Android), `hanahira-claude-ui-api` for the backend's contract, `hanahira-claude-ui-backend` for its server code and push delivery, `hanahira-claude-ui-perf` for startup time and jank, `hanahira-claude-ui-devops` for CI builds, `hanahira-claude-ui-security` for login, tokens and signing keys, `hanahira-claude-ui-frontend` for React state and effects in React Native, `hanahira-claude-ui-debug-test` for a crash with no plain cause.
-- Helpers follow the core's `../hanahira-claude-ui/references/agents.md`.
+- Often needed with this one: `design`, `api`, `backend`, `perf`, `devops`, `security`, `frontend`, `debug-test`.
+- `design` gives the direction, type, hierarchy and states, not its CSS: use the platform's units, 44pt targets on iOS, 48dp on Android.
 
 Build failures, caches, device logs and release-only bugs: `references/build-and-debug.md`. Permissions, push, deep links, secure storage, store releases and symbolication: `references/platform-and-release.md`.

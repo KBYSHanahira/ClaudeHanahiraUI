@@ -2,5 +2,5 @@
   "name": "hanahira-plugins",
   "owner": { "name": "Hanahira" },
   "metadata": { "description": "Claude Code plugins by Hanahira" },
-  "plugins": [{ "name": "hanahira-claude-ui", "source": "./", "description": "Status band and stat rings for Claude Code" }]
+  "plugins": [{ "name": "hanahira-claude-ui", "source": "./", "description": "Status band above the prompt, and the Hanahira Claude UI working mode with its skills" }]
 }

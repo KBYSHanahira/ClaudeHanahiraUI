@@ -36,7 +36,7 @@ A look-up for code in Rust: binaries, libraries, services and tools.
 ## Crates and builds
 
 - New crates weighed first (rule 3): the standard library and crates already in the tree come first. Check a crate's maintenance and its own dependency count.
-- `Cargo.lock` is committed for binaries and applications. `cargo update -p <crate>` changes one, not the world.
+- `Cargo.lock`: follow what the repository does; `cargo new` tracks it by default, libraries included. `cargo update -p <crate>` changes one, not the world.
 - Compile times: features off by default where possible; `cargo check` while iterating, a full build at the end.
 
 ## Tests

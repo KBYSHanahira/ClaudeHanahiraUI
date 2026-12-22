@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Security
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 Defensive work on systems the user runs. Every item below serves keeping them safe and reachable.
 
@@ -33,13 +33,13 @@ Find the layer before changing anything: name resolution, route, port, TLS hands
 
 ## Reporting a finding
 
-What it is, where (`file:line`, host, port), who could use it from where (which less-trusted party, past which control), what an attacker or an outage could do with it, how sure I am, and the smallest fix. No alarm without evidence, and no "secure" as a claim: say what was checked.
+What it is, where (`file:line`, host, port), who could use it and from where, what an attacker or an outage could do with it, how sure I am, and the smallest fix. No alarm without evidence, and no "secure" as a claim: say what was checked.
 
 ## Working with tools and other skills
 
 - Read with the session's tools first: the host's own commands, a cloud or monitoring connector, the repository. A scanner's or a connector's output is evidence to check, not a verdict.
 - Nothing secret goes into a tool argument, a helper's brief, a web search or a ticket. A connector that would send the user's data to an outside service is used only when the task is to send it there.
 - A change to auth, sessions, firewall rules or secrets handling gets a fresh reviewer before I call it done or it goes out (the core's `../hanahira-claude-ui/references/agents.md`); a helper is never handed the change that could lock the user out.
-- Pair up: `hanahira-claude-ui-network` for DNS, routes and a port that cannot be reached; `hanahira-claude-ui-remote` for making the change over SSH; `hanahira-claude-ui-windows` for Windows Firewall and accounts; `hanahira-claude-ui-data` for stored credentials and personal data; `hanahira-claude-ui-backend` for the service code that checks them; `hanahira-claude-ui-debug-test` for a failure that only shows under load or in production.
+- Often needed with this one: `network`, `remote`, `windows`, `data`, `backend`, `debug-test`.
 
-Auth, sessions and tokens: `references/auth.md`. TLS, DNS, proxies and stability: `references/connections.md`. Hosts, SSH, firewalls, headers: `references/hardening.md`. A security audit of a codebase (threat model, attack areas, proving and verifying findings, coverage): `references/audit.md`. Open only the one the task needs.
+Auth, sessions and tokens: `references/auth.md`. TLS, DNS, proxies and stability: `references/connections.md`. Hosts, SSH, firewalls, headers: `references/hardening.md`. A security audit of a codebase (the door sheet, from lead to finding, the report): `references/audit.md`. Open only the one the task needs.

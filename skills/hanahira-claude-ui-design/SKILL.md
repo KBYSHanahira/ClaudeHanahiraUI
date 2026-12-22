@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Design
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## Decide the look before writing CSS
 
@@ -17,9 +17,8 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## Type, including Thai
 
-- Thai needs more line height than Latin (about 1.6–1.8 for body text) because of stacked vowels and tone marks, and never letter-spacing that splits them. Pick a face that has a real Thai design and a matching weight range; do not fake bold.
-- Thai has no spaces between words: check how lines break, and never truncate mid-cluster.
-- Body text about 16px and up, 45–75 characters a line for Latin; tabular figures for numbers that change or line up.
+- Thai body text: line height 1.6 to 1.8, no letter-spacing, a face with a real Thai design and the weights needed, no faked bold.
+- Body text 16px and up; tabular figures for numbers that change or line up. More: `references/typography.md`.
 
 ## Build it so it holds
 
@@ -38,9 +37,9 @@ A layout is not done until it has been rendered and looked at, at a phone and a 
 
 ## Working with tools and other skills
 
-- Render with what the session has: a browser or preview tool for screenshots at each width, the project's own dev server (load `hanahira-claude-ui-browser` before the first browser step). A screenshot I looked at is the proof; code that should work is not.
+- Render with what the session has: a browser or preview tool for screenshots at each width, the project's own dev server (load `hanahira-claude-ui-browser` before the first browser step).
 - A design-tool connector or a design-system skill, when the session has one, is the source of truth for tokens and components: read it before inventing a colour or a spacing.
 - When the result is a file with its own skill (a deck, a document, a published page), load that skill and bring this one's direction, type and hierarchy into it.
-- Pair with `hanahira-claude-ui-frontend` for the component, state and framework code behind a screen, `hanahira-claude-ui-debug-test` for a layout bug that will not yield, `hanahira-claude-ui-security` when the screen is a login, a payment or a permission dialog, `hanahira-claude-ui-perf` for a slow or janky page, `hanahira-claude-ui-browser` to see the screen rendered, and `hanahira-claude-ui-mobile` when the screen is a native app. Helpers follow the core's `../hanahira-claude-ui/references/agents.md`.
+- Often needed with this one: `frontend`, `debug-test`, `security`, `perf`, `browser`, `mobile`.
 
 Ready starting points (directions by product, palettes with dark pairs, type pairings with Thai companions, per-platform checks, chart choice): `references/library.md`. Finding a direction and palette of its own: `references/direction.md`. Latin and Thai type in depth: `references/typography.md`. Tokens, layout patterns and CSS bugs: `references/css.md`. Open only the one the task needs.

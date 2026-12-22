@@ -6,7 +6,7 @@ A look-up for when writing or repairing tests. A test suite is worth what it cat
 
 Find how the project already tests: the runner and its command, where tests live, how they are named, which helpers and fixtures exist, how a single test is run. Match all of it. Run the suite first and record what already fails.
 
-For each test, name the change to the code that would turn it red (remove the check, swap the order, return the old value). If no such change comes to mind, the test is checking nothing and is not written.
+Before a test is kept, break the code it covers on purpose, see it go red, and undo the break.
 
 ## What to test
 
@@ -43,7 +43,7 @@ For a bug whose cause was not plain, where the project has tests and a test fits
 
 ## Mocks, fakes and real things
 
-Prefer the real thing when it is fast and deterministic — a real in-memory or containerised database, a real temporary directory. Replace only what is slow, costly, non-deterministic or outside your control: the network, third-party APIs, payment, email, the clock.
+Prefer the real thing when it is fast and deterministic — the same database engine in a container, a real temporary directory. Replace only what is slow, costly, non-deterministic or outside your control: the network, third-party APIs, payment, email, the clock.
 
 - **Mock at the boundary you own**, not deep inside. Wrap the third-party client in a thin interface and fake that.
 - **A fake with real behaviour** (an in-memory repository) is sturdier than a mock scripted call by call.

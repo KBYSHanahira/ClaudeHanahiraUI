@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Perf
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
@@ -27,10 +27,7 @@ N+1 queries · a missing or unused index · a cache that never hits or is invali
 
 ## Web front-end
 
-- Measure Core Web Vitals: **LCP** (largest paint, target under 2.5 s), **INP** (interaction delay, under 200 ms), **CLS** (layout shift, under 0.1). Field data beats a single lab run.
-- Bundle: split by route, lazy-load what is below the fold or behind an interaction, and check what a dependency adds before adding it.
-- Images: right size, modern format (AVIF, WebP), explicit width and height, `loading="lazy"` except the LCP image.
-- Render-blocking: defer or async scripts, inline only critical CSS, `font-display: swap` and preload the one font that matters.
+- Core Web Vitals targets: LCP under 2.5 s, INP under 200 ms, CLS under 0.1. Field data beats a lab run. Fixes: `references/web-and-backend.md`.
 
 ## Back-end
 
@@ -49,7 +46,6 @@ N+1 queries · a missing or unused index · a cache that never hits or is invali
 ## Working with tools and other skills
 
 - Use a browser tool for a Performance trace or Lighthouse run, and the network panel for waterfall and payload sizes (load `hanahira-claude-ui-browser` before the first browser step).
-- Pair up when the cause lies in another field: `hanahira-claude-ui-data` for queries and indexes, `hanahira-claude-ui-backend` for a blocked event loop, pools and caching in the service, `hanahira-claude-ui-debug-test` for a regression that needs bisecting, `hanahira-claude-ui-frontend` for bundles, hydration and re-renders, `hanahira-claude-ui-design` for layout shift and paint cost, `hanahira-claude-ui-network` when the time is in DNS, a proxy or the route.
-- Helpers for parallel measurement or profiling follow the core's `../hanahira-claude-ui/references/agents.md`. The before-and-after numbers stay with me.
+- Often needed with this one: `data`, `backend`, `debug-test`, `frontend`, `design`, `network`.
 
 Measuring and profiling per runtime, benchmarks, flame graphs, leaks: `references/profiling.md`. Web vitals, assets, HTTP caching, queries, pools and load tests: `references/web-and-backend.md`. Open them only when the plain method above has stalled.

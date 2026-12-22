@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Backend
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
@@ -55,14 +55,14 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 ## Starting and stopping
 
 - Config is read and checked once at start; a missing or malformed value stops the process then, with its name, not at the first request that needs it.
-- On SIGTERM: stop taking new work, finish or hand back what is in flight within the platform's grace time, close connections, exit. A job cut off mid-way must be safe to run again.
-- A health check says what a caller needs: "alive" is not "ready to serve"; readiness fails while a required dependency is unreachable.
+- On SIGTERM: go unready and stop pulling jobs, keep accepting requests until the balancer stops sending, finish what is in flight within the grace time, exit. A job cut off mid-way must be safe to run again.
+- "Alive" is not "ready to serve". Readiness covers this instance's own state: a shared database being down must not take every instance out at once, and it never belongs in liveness.
 - Logs carry a request or job id; never a secret.
 
 ## Working with tools and other skills
 
-- Pair up: `hanahira-claude-ui-api` for the contract, status codes and calls to third parties; `hanahira-claude-ui-data` for queries, transactions and migrations; `hanahira-claude-ui-security` for auth, sessions and secrets; `hanahira-claude-ui-perf` for a slow endpoint or a memory leak; `hanahira-claude-ui-debug-test` for a bug with no plain cause or a flaky test; `hanahira-claude-ui-devops` for the container, the deploy and its logs; `hanahira-claude-ui-automation` for a job run by cron or a timer rather than a queue; `hanahira-claude-ui-frontend` for the client that calls it; `hanahira-claude-ui-ai` when the service calls a model.
+- Often needed with this one: `api`, `data`, `security`, `perf`, `debug-test`, `devops`, `automation`, `frontend`, `ai`.
 - Use the session's tools on the real system: the database connector for the row, a log connector for the failing request, `curl` for the endpoint.
-- Helpers follow the core's `../hanahira-claude-ui/references/agents.md`. A write to a real database, a restart of a live service and a message sent as a real bot are never a helper's.
+- A write to a real database, a restart of a live service and a message sent as a real bot are never a helper's.
 
 Queues, outbox, locks, cache patterns, shutdown and bot gateways in detail: `references/services.md`. Traps in Node, Python, Go and the JVM: `references/runtimes.md`. Open one only when about to rely on a detail I am not sure of.

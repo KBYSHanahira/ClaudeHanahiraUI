@@ -15,7 +15,7 @@ A look-up for calling someone else's API: reading its contract, authenticating, 
 - **API key**: sent in a header (`Authorization: Bearer ...` or a named header), never in the URL, where it ends up in logs. One key per environment and service, scoped as narrowly as the provider allows.
 - **OAuth2 client credentials**: machine to machine, no user. Exchange client id and secret for an access token, cache it until shortly before `expires_in`, refresh on 401 once, not in a loop.
 - **OAuth2 authorization code + PKCE**: acting for a user. Redirect with `state` and a `code_challenge`, verify `state` on return, exchange the code with the `code_verifier`, store the refresh token encrypted. Use PKCE for public and confidential clients alike; the implicit flow is obsolete.
-- Request the smallest scopes that work. Handle a revoked or expired refresh token by asking the user to reconnect.
+- Request the smallest scopes that work. Handle a revoked or expired refresh token by asking the user to reconnect. Where the provider rotates refresh tokens, refresh under one shared lock and save the new token before using it: two workers refreshing at once can revoke the whole grant.
 - Secrets come from the environment or a secret manager, never the repository.
 
 ## Timeouts, retries, backoff
@@ -31,8 +31,6 @@ for attempt in 0..max_attempts-1:
     else: sleep(random(0, min(cap, base * 2**attempt)))      # full jitter
 ```
 
-- Retryable: connection errors, timeouts, 408, 429, 500, 502, 503, 504. Not retryable: other 4xx, which will fail the same way again.
-- Retry a non-idempotent POST only with an idempotency key the provider honours.
 - Keep the total retry time inside the caller's own deadline; nested retries in each layer multiply.
 - Use a circuit breaker for a dependency that is failing: open after a run of failures, fail fast, probe again after a pause.
 
@@ -66,7 +64,7 @@ for attempt in 0..max_attempts-1:
 
 ## Debugging
 
-- Reproduce with `curl -v` (or `-i` for the response headers with the body, without the connection detail; `-I` sends a HEAD request, so it cannot reproduce a POST): it shows the resolved host, TLS handshake, sent headers and the full response. Copy the exact request the code sends, including content type. Pass the key from an env var (`-H "Authorization: Bearer $API_KEY"`) and redact `Authorization` and cookies from any output before quoting it.
+- Reproduce with `curl -v` (or `-i` for the response headers with the body, without the connection detail; `-I` sends a HEAD request, so it cannot reproduce a POST): it shows the resolved host, TLS handshake, sent headers and the full response. Copy the exact request the code sends, including content type.
 - Compare a working request with the failing one field by field: base URL, path, method, headers, body encoding, auth scheme.
 - Log method, URL without secrets, status, duration and the provider's request id on every call; quote the request id to the provider's support.
 - Check the provider's status page and changelog before suspecting the code.

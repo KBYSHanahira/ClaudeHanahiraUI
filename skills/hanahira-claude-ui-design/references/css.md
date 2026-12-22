@@ -16,10 +16,10 @@ Every design decision lives once, as a custom property, in two layers:
   /* roles — components use only these */
   --color-bg: var(--gray-50);
   --color-text: var(--gray-900);
-  --color-accent: oklch(58% 0.15 35);
+  --color-accent: oklch(53% 0.15 35);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --color-bg: var(--gray-900); --color-text: var(--gray-50); }
+  :root { --color-bg: var(--gray-900); --color-text: var(--gray-50); --color-accent: oklch(70% 0.13 35); }
 }
 ```
 
@@ -69,7 +69,7 @@ Use the browser's developer tools before changing code; they show the answer.
 | A rule "does not apply" | The Styles panel shows it struck through: something more specific, later, or in a later layer wins. Or the selector does not match — check the actual DOM. Or the property is invalid for that element |
 | Page scrolls sideways | One element wider than the viewport. Find it: `* { outline: 1px solid red }`, or in the console look for elements whose `getBoundingClientRect().right` exceeds `innerWidth`. Usual causes: a fixed width, `100vw` (which includes the scrollbar), long unbroken text, negative margins |
 | Flex or grid child overflows or will not shrink | Flex and grid items default to `min-width: auto`. Set `min-width: 0` (or `min-height: 0`) on the item |
-| `z-index` has no effect | The element is in a different stacking context. A parent with `transform`, `opacity < 1`, `filter`, `will-change`, `position: fixed|sticky`, `position` + `z-index`, a flex or grid child with `z-index`, `isolation: isolate`, `contain: paint|layout` creates one; z-index only competes inside it |
+| `z-index` has no effect | The element is in a different stacking context. A parent with `transform`, `opacity < 1`, `filter`, `will-change`, `position: fixed` or `sticky`, `position` + `z-index`, a flex or grid child with `z-index`, `isolation: isolate`, `contain: paint` or `layout` creates one; z-index only competes inside it |
 | `position: sticky` does not stick | An ancestor has `overflow` other than visible, or the element has no `top`, or its parent is only as tall as itself |
 | `height: 100%` does nothing | The parent has no definite height |
 | Margins behave oddly | Vertical margins collapse between siblings and between parent and first child. Use `gap` or padding |
@@ -84,7 +84,7 @@ Change one thing at a time in the tools, confirm it fixes the symptom, then writ
 Core Web Vitals targets and fixes, images, fonts and shipping less: `hanahira-claude-ui-perf`. The CSS side:
 
 - Animate only `transform` and `opacity`; they do not trigger layout. `will-change` sparingly, removed afterwards.
-- `content-visibility: auto` for long off-screen sections.
+- `content-visibility: auto` with `contain-intrinsic-size: auto 600px` for long off-screen sections; without the size the scrollbar jumps.
 - Large `box-shadow`, `filter: blur()` and `backdrop-filter` over big areas are expensive to paint, especially on phones.
 
 Report performance as numbers before and after, measured the same way.

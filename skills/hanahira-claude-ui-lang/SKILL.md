@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Languages
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often when the work is in a particular language. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
@@ -31,6 +31,6 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 ## Working with tools and other skills
 
 - The language's own tools are the source of truth: the compiler, the type checker, the test runner, the package manager's info command, the installed package's source and its typings.
-- Pair up: `hanahira-claude-ui-frontend` and `hanahira-claude-ui-backend` for what the code does in its layer, `hanahira-claude-ui-debug-test` for a failure with no plain cause and for test design, `hanahira-claude-ui-perf` for slow code, `hanahira-claude-ui-devops` for builds in CI and containers, `hanahira-claude-ui-security` for input handling and secrets, `hanahira-claude-ui-data` for the database layer. Helpers follow the core's `../hanahira-claude-ui/references/agents.md`.
+- Often needed with this one: `frontend`, `backend`, `debug-test`, `perf`, `devops`, `security`, `data`.
 
 Open only the file for the language in hand: TypeScript and JavaScript `references/typescript.md`, Python `references/python.md`, Java and Kotlin on the JVM `references/java.md`, C# and .NET `references/dotnet.md`, Rust `references/rust.md`.

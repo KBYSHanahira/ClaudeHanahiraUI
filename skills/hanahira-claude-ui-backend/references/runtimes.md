@@ -8,7 +8,6 @@ A look-up for the traps that bite most in each server runtime. Behaviour changes
 - **A promise not awaited** runs on its own: its error is unhandled and its work may outlive the response. `await` it, or hand it off on purpose with a `.catch`.
 - **Unhandled rejections and uncaught exceptions** end the process in current Node versions by default. Log and exit; do not keep serving from an unknown state.
 - **`await` in a loop** is sequential; `Promise.all` is concurrent and unbounded. For many items use a concurrency limit.
-- **`Promise.all` rejects on the first failure** while the others keep running; `Promise.allSettled` when each result matters.
 - **Streams**: use `pipeline` so errors and backpressure are handled; a bare `.pipe()` leaks on error. Never buffer an upload of unknown size in memory.
 - **Timers and listeners** added per request and never removed are the usual leak; an `EventEmitter` warning about too many listeners is that leak announcing itself.
 - **ESM and CommonJS** differ in `import`/`require`, `__dirname` and top-level `await`; stay with what `package.json` (`"type"`) and the existing files use.
@@ -19,9 +18,7 @@ A look-up for the traps that bite most in each server runtime. Behaviour changes
 
 - **Async code must not call blocking code.** A `requests` call, a sync database driver or `time.sleep` inside `async def` stops the whole event loop. Use the async library, or run the call in a thread (`asyncio.to_thread`, the framework's threadpool).
 - **Sync frameworks under a worker model** (WSGI with processes or threads): module-level state is per process and is not shared; with threads it is shared and needs a lock.
-- **The GIL** means threads do not speed up CPU work in standard builds; use processes or a job queue. Threads still help with I/O.
 - **A task created and not kept** (`asyncio.create_task` with no reference) can be garbage-collected mid-run, since the loop holds only a weak reference, and its exception surfaces only as a "never retrieved" log line; keep the reference and await or supervise it.
-- **Mutable default arguments** and module-level mutable objects are shared across calls and requests.
 - **Database sessions** are per request or per job, closed on every path; a session shared between requests mixes their transactions.
 - **Forking after start**: connections and threads opened before a worker forks are shared or broken in the child; open pools after the fork (the server's post-fork hook).
 - **Dependencies**: use the project's tool (`uv`, `poetry`, `pip-tools`, plain `pip` with a requirements file) and its lock; do not mix them.
@@ -44,7 +41,6 @@ A look-up for the traps that bite most in each server runtime. Behaviour changes
 - **Lazy loading outside the transaction** fails or fires a query per item; fetch what the response needs inside it.
 - **Connection pool size** is a per-instance setting multiplied by the instance count; check the product against the database limit.
 - **Coroutines (Kotlin)**: a blocking call inside a coroutine blocks its dispatcher thread; switch to the IO dispatcher. Structured concurrency: launch in a scope that is cancelled with the request or job.
-- **Memory**: in a container, heap limits follow the container's memory only in versions and settings that are container-aware; read the JVM flags the project sets before changing them.
 
 ## Any runtime
 

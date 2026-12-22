@@ -12,7 +12,7 @@ A look-up for putting a change live and knowing it worked: release strategies, r
 ## Rollback by platform
 
 - **Kubernetes**: `kubectl rollout undo deploy/<name>` (or `--to-revision=<n>` after `kubectl rollout history deploy/<name>`); watch with `kubectl rollout status`.
-- **Helm**: `helm history <release> -n <ns>`, then `helm rollback <release> <revision> -n <ns>`. `helm upgrade --atomic --timeout 5m` rolls a failed upgrade back by itself (check `helm upgrade --help` on the installed Helm: newer versions may name the flag differently).
+- **Helm**: `helm history <release> -n <ns>`, then `helm rollback <release> <revision> -n <ns>`. `helm upgrade --rollback-on-failure --timeout 5m` (Helm 3: `--atomic`) rolls a failed upgrade back by itself.
 - **Docker Compose**: set the previous pinned tag or digest, then `docker compose up -d <svc>`.
 - **Terraform**: revert the commit, then `plan` and `apply` again; there is no undo. Destroyed data is not restored by reapplying.
 - **Serverless and PaaS**: move the alias or traffic to the previous version (`aws lambda update-alias`, `gcloud run services update-traffic <svc> --to-revisions=<rev>=100`, `heroku rollback`).
@@ -24,8 +24,8 @@ A look-up for putting a change live and knowing it worked: release strategies, r
   1. Expand: add the new column or table, nullable or with a default; old code ignores it.
   2. Deploy code that writes both and reads old (or reads new with a fallback).
   3. Backfill in batches.
-  4. Deploy code that reads only new.
-  5. Contract: drop the old column in a later release, after the rollback window.
+  4. Deploy code that reads new and still writes both.
+  5. Contract: after the rollback window stop writing the old column, and drop it in a later release.
 - Each step stays compatible with the code still running, so rolling back the app never needs rolling back the schema.
 - Run migrations as one job before rollout, not in every replica's start-up. Know the restore point first; pair with `hanahira-claude-ui-data`.
 
@@ -38,7 +38,7 @@ A look-up for putting a change live and knowing it worked: release strategies, r
 | `OOMKilled` (exit 137) | `describe` last state, `kubectl top pod` | memory limit below real use, a leak, a runtime heap unaware of the limit |
 | `Pending` | `describe` events | requests larger than any node, selector or taint mismatch, unbound PVC, quota |
 | `CreateContainerConfigError` | `describe` events | referenced ConfigMap, Secret or key missing |
-| Running but not Ready | readiness probe in `describe`, `kubectl get endpoints` | wrong probe path or port, dependency down, slow start without a `startupProbe` |
+| Running but not Ready | readiness probe in `describe`, `kubectl get endpointslices -l kubernetes.io/service-name=<svc>` | wrong probe path or port, a probe that tests a shared dependency which is down (take it out of the probe), slow start without a `startupProbe` |
 
 - `kubectl get events -n <ns> --sort-by=.lastTimestamp` shows the order of what happened.
 - `kubectl debug -it <pod> --image=busybox --target=<container>` gives a shell beside a distroless container.

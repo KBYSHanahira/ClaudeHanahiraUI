@@ -43,4 +43,4 @@ A look-up for code in TypeScript or JavaScript, on Node, Bun, Deno or in the bro
 
 ## Formatting and linting
 
-Prettier, Biome or ESLint as configured; run the project's script. Do not add a formatter the project does not use, and do not reformat untouched lines.
+Prettier, Biome or ESLint as configured; run the project's script. Do not add a formatter the project does not use.

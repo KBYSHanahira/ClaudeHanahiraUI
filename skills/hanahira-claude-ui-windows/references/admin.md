@@ -40,7 +40,7 @@ Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='MyApp'; Lev
 ## Registry
 
 - Read: `Get-ItemProperty 'HKLM:\SOFTWARE\Vendor\App'` or `reg query "HKLM\SOFTWARE\Vendor\App" /s`.
-- Back up before any write: `reg export "HKLM\SOFTWARE\Vendor\App" C:\temp\app-backup.reg /y`. Restore with `reg import`.
+- Back up before any write: `reg export "HKLM\SOFTWARE\Vendor\App" C:\temp\app-backup.reg /y`. Restore with `reg import`; it merges, so values added since are deleted by hand.
 - Write: `Set-ItemProperty -Path 'HKLM:\SOFTWARE\Vendor\App' -Name Setting -Value 1 -WhatIf`; create typed values with `New-ItemProperty -PropertyType DWord`.
 - 32-bit apps on 64-bit Windows read `HKLM\SOFTWARE\WOW6432Node`; check both before concluding a key is missing.
 
@@ -67,7 +67,8 @@ Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='MyApp'; Lev
 
 - `Get-Volume | Select-Object DriveLetter, FileSystemLabel, SizeRemaining, Size`; `Get-PSDrive -PSProvider FileSystem`.
 - Usual growth: `C:\Windows\WinSxS` (clean with `DISM /Online /Cleanup-Image /StartComponentCleanup`), IIS logs, `C:\Windows\Temp`, user profiles, crash dumps.
-- Disk health: `Get-PhysicalDisk | Select-Object FriendlyName, HealthStatus`; file system check read-only with `chkdsk C: /scan`.
+- `robocopy` exit codes 0 to 7 are success, 8 and above failure; `/MIR` deletes at the target, so run it with `/L` first.
+- Disk health: `Get-PhysicalDisk | Select-Object FriendlyName, HealthStatus`; file system check read-only with `chkdsk C:`; `chkdsk C: /scan` also repairs online.
 
 ## Reboot pending
 

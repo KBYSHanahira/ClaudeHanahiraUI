@@ -12,14 +12,14 @@ A look-up for proving an LLM feature works and keeping it working in production:
 
 ## Graders
 
-Use the cheapest grader that measures what matters:
+| What must hold | Check it with |
+|---|---|
+| A fixed answer (a label, a value, yes or no) | A text comparison after normalising case and spaces |
+| A shape or a rule | Code: the schema validates, the source it cites exists, the generated program passes its tests |
+| A judgment (clear, complete, polite) | A second model with a written rubric and a small scale, trusted only once its scores agree with a person's on about twenty cases |
 
-1. **Exact match** — classification, extraction of a fixed value, yes/no. Normalise case and whitespace first.
-2. **Code checks** — valid JSON, schema passes, contains or excludes a string, length in range, citations point at real sources, generated code compiles and its tests pass.
-3. **Model-graded with a rubric** — for open answers. Give the grader a clear rubric, the input, the answer and a reference answer; ask for reasoning, then a score from a small fixed scale. Check the grader against a few human-graded cases before trusting it.
-
-- Grade on several dimensions separately (correct, complete, grounded, format) rather than one overall score.
-- Run each case more than once when outputs vary; report the pass rate, not one run.
+- Score each quality on its own line instead of one overall mark.
+- Run a case several times when outputs vary; report the pass rate.
 
 ## Regression runs
 
@@ -77,7 +77,7 @@ Failure modes and where to look:
 
 ## Safety
 
-- **Prompt injection**: text from documents, web pages, emails, tool results or users can contain instructions. Treat it as data: wrap it in tags, tell the model not to follow it, and limit what tools the model can call after reading it. Never let it trigger irreversible actions unchecked.
+- **Prompt injection**: after the model has read outside text, narrow the tools it can call.
 - **PII**: send the model only the fields it needs; redact before logging; follow the data's retention rules and the provider's data terms.
 - **Secrets**: keys live in the environment or a secret manager, never in prompts, logs or client code.
 - **Output**: escape model output before rendering it as HTML or running it as SQL or shell.

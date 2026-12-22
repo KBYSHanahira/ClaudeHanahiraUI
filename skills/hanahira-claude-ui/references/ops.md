@@ -24,7 +24,7 @@ A full disk, an exhausted inode table (`df -i`) and an out-of-memory kill (`dmes
 Work down this list; stop at the first that explains it.
 
 1. **Read the actual error** — the first one in the log, not the last. Later lines are usually consequences.
-2. **Config**: validate with the tool's own checker before any restart (`nginx -t`, `apachectl configtest`, `sshd -t`, `docker compose config`, `caddy validate`, `haproxy -c -f <file>`).
+2. **Config**: validate with the tool's own checker before any restart (`nginx -t`, `apachectl configtest`, `sshd -t`, `docker compose config -q` (without `-q` it prints every secret from `.env`), `caddy validate`, `haproxy -c -f <file>`).
 3. **Port already taken**: see what listens there.
 4. **Permissions and ownership**: the user the service runs as, the files it must read and write, SELinux or AppArmor denials.
 5. **Missing dependency**: a database, a mount, an environment variable, a secret file, a network that is not up yet.

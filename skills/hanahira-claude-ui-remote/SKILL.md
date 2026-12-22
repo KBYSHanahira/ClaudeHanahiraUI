@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # Hanahira Claude UI — Remote
 
-A companion of the core `hanahira-claude-ui` skill: it applies only while the mode is ON, prints nothing of its own, and changes none of the core's rules. It holds what goes wrong most often in this field. Use the lines that bear on the task in hand; none of it is a procedure to walk through.
+Applies only while Hanahira Claude UI mode is ON, prints nothing of its own, and gives way to the core's rules. Use the lines that bear on the task.
 
 ## The one discipline
 
@@ -53,7 +53,7 @@ A companion of the core `hanahira-claude-ui` skill: it applies only while the mo
 
 ## Working with tools and other skills
 
-- Pair up: `hanahira-claude-ui-security` for keys, `sshd_config` and the firewall; `hanahira-claude-ui-devops` for deploys; `hanahira-claude-ui-windows` for Windows administration; `hanahira-claude-ui-network` when the host or a tunnelled port cannot be reached; `hanahira-claude-ui-automation` for a job left to run on a schedule; `hanahira-claude-ui-claude-remote` for running Claude Code itself on the host.
-- Helpers follow the core's `../hanahira-claude-ui/references/agents.md` and are never handed a change on a live host; they may read logs and state.
+- Often needed with this one: `security`, `devops`, `windows`, `network`, `automation`, `claude-remote`.
+- A helper may read logs and state on a live host; it is never handed a change there.
 
 SSH config, quoting, sudo, tmux and recovery: `references/ssh-and-sessions.md`. rsync, transfers, Ansible, pssh and Windows copies: `references/files-and-fleets.md`.

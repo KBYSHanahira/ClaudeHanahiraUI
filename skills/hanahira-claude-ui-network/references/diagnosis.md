@@ -17,6 +17,7 @@ Prove each step before moving on; a passing step clears every layer below it.
 - Capture narrowly: `tcpdump -ni any 'host 203.0.113.10 and tcp port 443'`; save with `-w cap.pcap` for Wireshark.
 - Only SYNs: `tcpdump -ni any 'tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn and port 443'` (drop the ack test to see SYN-ACKs too).
 - Only resets: `tcpdump -ni any 'tcp[tcpflags] & tcp-rst != 0'`.
+- These flag filters match IPv4 only; for IPv6 use `'ip6 and tcp port 443'` and read the flags.
 - SYN out, nothing back: a firewall drops it or the route is wrong.
 - SYN out, RST back: the host is reached and nothing listens, or a firewall rejects.
 - SYN, SYN-ACK, then silence on large packets: MTU.

@@ -28,7 +28,7 @@ Get-ChildItem -LiteralPath $Path -File |
 
 - Cmdlet errors are non-terminating by default. Set `$ErrorActionPreference = 'Stop'` or pass `-ErrorAction Stop` so `try`/`catch` sees them.
 - In `catch`, `$_.Exception.Message` and `$_.ScriptStackTrace` say what and where; `$_.InvocationInfo.PositionMessage` gives the line.
-- Native `.exe` failures do not throw: check `$LASTEXITCODE` after each call. In 7.4+ (an experimental feature in 7.3), `$PSNativeCommandUseErrorActionPreference = $true` makes them throw.
+- Native `.exe` failures do not throw: check `$LASTEXITCODE` after each call. In 7.4+ (an experimental feature in 7.3), `$PSNativeCommandUseErrorActionPreference = $true` together with `$ErrorActionPreference = 'Stop'` makes them throw.
 - Use `finally` to undo temporary state such as a changed location or a mounted drive.
 
 ## Quoting and escaping

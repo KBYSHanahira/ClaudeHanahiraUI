@@ -1,31 +1,29 @@
-# Debt
+# Postponed limits
 
-A look-up for one question: what did we knowingly put off, and has any of it come due. Started by `/Hanahira Claude UI debt` (optionally followed by a folder) or the same request in the user's own words. It reads and reports; it edits nothing, and writes a file only if the user asks for one.
+Started by `/Hanahira Claude UI debt`, alone or with a folder, or by the same request in other words. One question: **which limits did we accept on purpose, and which of them hurt us now?** It reports and edits nothing.
 
-Rule 3 lets a shortcut stand when its limit is written next to it: `deferred: <the limit>, <when to revisit>`. A comment like that is only worth anything if somebody reads it again. This job is that reading.
+## How a limit is written
 
-## 1. Collect
+Rule 3 puts it beside the code it limits, with the event that ends the deal in brackets:
 
-- Search the tree for the marker in the project's own comment syntax (`#`, `//`, `/* */`, `--`, `<!-- -->`), skipping `.git` and whatever `.gitignore` excludes (dependencies, build output, caches). Search with a comment prefix, so prose that merely mentions the word is not picked up.
-- If the user names another marker (`TODO`, `FIXME`), use that word instead.
-- A hit that is not a deliberate deferral (a note about a keyboard shortcut, a variable called `deferred`) is dropped. Say how many were dropped.
+```
+# DEFERRED(a second server): the lock lives in this process's memory
+```
 
-## 2. Judge each one
+The event is something that can be observed: a count, a size, a date, a new kind of user. That is what makes this job possible. Code written before V38 says `deferred: <limit>, <when>`; read it the same way.
 
-Read the code around the comment, not just the comment. For each row decide:
+## The job
 
-- **Due**: the limit has been reached by what the code does today (the list it said would stay short is now loaded from a table, the one-host assumption now runs on two).
-- **Open**: the limit still holds, and the trigger is something that has not happened.
-- **No trigger**: the comment names a limit but no moment to revisit. These are the ones that go stale quietly; they are listed first within their group.
+1. **Collect.** `git grep --untracked -nIiE 'deferred[(:]' -- ':/'` covers the whole repository from any folder in it; a folder the user names goes in place of `':/'`. Outside git: `grep -rnIiE --exclude-dir=node_modules --exclude-dir=dist 'deferred[(:]' <folder>`. Keep the hits that sit in code comments, not prose about the marker.
+2. **Measure.** For each limit, find today's value of its event: the row count, the number of callers, the replicas in the deploy file, the date. Write the number and where it came from. What cannot be measured from here says so.
+3. **Sort** into `overdue` (the event has happened), `open-ended` (no event was written; propose one from what the code does), `waiting` (measured, not yet due) and `unknown` (the event could not be measured from here).
 
-Say what you read to decide. A guess about future load is labelled as a guess.
+## The report
 
-## 3. The report
+In the user's language. First line: how many are overdue and which one I would lift first, with the reason. Then:
 
-In the user's language, grouped by file, worst first (**Due**, **No trigger**, **Open**):
+| State | Where | Limit | Due when | Today |
+|---|---|---|---|---|
+| overdue | `jobs/lock.ts:12` | lock in memory | a second server | 2 replicas (`deploy.yaml:9`) |
 
-`file:line — what was simplified — limit — trigger — Due / Open / No trigger`
-
-Close with one line of counts (`N markers, D due, T without a trigger`), then `Not checked:` for anything unread. No markers at all: "No deferred markers found", and where the search ran.
-
-Fixing starts only when the user picks rows. A fix keeps rule 3: the narrowest change that lifts the limit, and the comment goes with it.
+Overdue rows first, the most harmful on top. End with what could not be measured and which folders were searched; with no hits at all, that line is the report. When the user picks a row, the fix lifts that limit and removes its comment.

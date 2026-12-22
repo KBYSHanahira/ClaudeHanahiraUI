@@ -32,6 +32,7 @@ Host *
 
 - The command is parsed twice: once locally, once by the remote shell. Single quotes stop the local pass: `ssh host 'echo $HOME'` prints the remote home.
 - To pass a local value in, quote it for the remote shell: `ssh host "ls -- $(printf %q "$dir")"`; bare `'…'"$dir"` breaks on spaces.
+- Inside a `while read` loop, or a script piped to `bash -s`, `ssh` swallows the rest of stdin and only the first host runs: use `ssh -n`.
 - A single quote inside a single-quoted command: `'\''`.
 - Pipes and redirects inside the quotes run remotely; outside them, locally. `ssh host 'cat log' | grep x` filters here.
 

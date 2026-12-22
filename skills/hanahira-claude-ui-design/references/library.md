@@ -44,7 +44,7 @@ Starting values for light themes, each with its dark counterpart. Adjust hue tow
 | **Sun market** | `#fffaf0` | `#fbefd8` | `#24190b` | `#74664f` | `#985c00` | `#1d170e` / `#282013` / `#f2e8d6` / `#f0b44c` |
 | **Graphite mono** | `#f7f7f7` | `#ececec` | `#161616` | `#626262` | `#161616` | `#121212` / `#1c1c1c` / `#ececec` / `#f2f2f2` |
 
-State colours, tuned to sit with any of them (light / dark): success `#2e7d4f` / `#5cc38a`, warning `#8f5a00` / `#e8b04a`, danger `#b3372f` / `#f07a70`, info `#2d6cb5` / `#78a9e6`. State colour never carries meaning alone: pair it with an icon or a word.
+State colours, tuned to sit with any of them (light / dark): success `#287246` / `#5cc38a`, warning `#8f5a00` / `#e8b04a`, danger `#b3372f` / `#f07a70`, info `#2a66ab` / `#78a9e6`. State colour never carries meaning alone: pair it with an icon or a word.
 
 Proportion: about 70% base and surface, 20% text and muted, 10% accent and state at most. An accent that appears everywhere stops pointing at anything.
 
@@ -62,7 +62,7 @@ Open-licence families that ship on the web and in apps. Pick one row; check weig
 | Bold | Archivo Black | Archivo | — | loud, confident |
 | Round play | Baloo 2 | Nunito | — | soft, young |
 
-Thai companions with matching feel: **IBM Plex Sans Thai** (technical, quiet), **Noto Sans Thai** and **Noto Serif Thai** (broad coverage, neutral), **Sarabun** (formal documents, government), **Prompt** and **Kanit** (display, modern, loud), **Anuphan** (humanist, friendly), **Chakra Petch** (techy display). Name the Thai face in the stack right after the Latin one; set Thai body at least 16px with line height 1.6–1.8 (`typography.md`).
+Thai companions: **Sarabun** (looped; body, formal documents), **Noto Sans Thai Looped** and **IBM Plex Sans Thai Looped** (body), **IBM Plex Sans Thai**, **Anuphan** and **Noto Sans Thai** (loopless; labels and headings), **Noto Serif Thai** (looped; serif body and headings), **Prompt** and **Kanit** (loud headings), **Chakra Petch** (technical display). Name the Thai face right after the Latin one in the stack; sizes and line height: `typography.md`.
 
 ## Platform checks
 
@@ -102,7 +102,7 @@ Before calling a screen done on each platform:
 - Every action answers within 100ms: a pressed state, a spinner, or optimistic content. Beyond a second, show progress; beyond ten, let the user leave and come back.
 - Motion explains a change (where something came from, where it went) and lasts 150–300ms; anything longer must be skippable. Ease out when things arrive, ease in when they leave.
 - Hover may enrich, never hide the only way to an action: touch has no hover.
-- Destructive actions ask once, name what will be lost, and offer undo where possible instead of a dialog.
+- An action that can be undone runs at once and offers undo; one that cannot asks once and names what will be lost.
 - Empty states say what goes here and offer the first action; error states say what happened and what to do next, in plain words.
 
 ## Charts

@@ -40,7 +40,7 @@ A look-up for testing web app code and the build tools around it. Tool names and
 
 ## Environment variables
 
-- Only variables with the bundler's or framework's public prefix are embedded in client code; others stay server-side. The prefix differs by tool (Vite, Next.js, Create React App and others each have their own); check the bundler's docs for it.
+- Only variables with the bundler's or framework's public prefix are embedded in client code; others stay server-side. The prefix differs by tool (`VITE_`, `NEXT_PUBLIC_`).
 - Anything embedded in the client bundle is public. Never give a secret the public prefix; call a server endpoint that holds it.
 - Client env values are fixed at build time in most setups. Changing them needs a rebuild, not only a restart.
 - Validate required variables at startup and fail with a clear message instead of an `undefined` deep in the UI.
