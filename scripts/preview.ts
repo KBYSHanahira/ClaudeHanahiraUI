@@ -54,7 +54,7 @@ const R = X0 + BAND
 // the turn's state, the level switch (one frame, the level in use a clay key) and the saved tick.
 const mark = markSvg()
 parts.push(nest(dark(mark.svg), X0, top))
-const head = headSvg('spa', 'main')
+const head = headSvg('HanahiraClaudeUI', 'main')
 parts.push(nest(dark(head.svg), X0 + mark.width, top))
 const toggle = switchSvgs(['Off', 'Lite', 'Full', 'Ultra'], 3)
 const save = saveSvg(true)
