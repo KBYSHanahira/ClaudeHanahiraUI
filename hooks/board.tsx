@@ -51,7 +51,7 @@ export type BoardProps = {
   failed: boolean
   /** A project's history is being deleted. */
   deleting: boolean
-  /** The theme this person wears, null for Claude's own; `known` when their account is, so that it is kept. */
+  /** The theme this person wears, null for Claude's own; `known` when their account is, so that it is theirs alone. */
   theme: { id: string | null; known: boolean }
   onTheme: (id: string | null) => void
   /** How that theme behaves. */
@@ -326,7 +326,7 @@ export const boardView = (kit: Kit, o: BoardProps) => {
         <Text dimColor>
           {o.theme.known
             ? 'Each has colours and a moving scene, by day and by night, that stirs in its own way as words arrive and as Claude writes code. Fine-tune it under Effects. Kept for your Claude account alone.'
-            : 'Each has colours and a moving scene, by day and by night, that stirs in its own way as words arrive and as Claude writes code. Claude has not said which account this is, so a theme picked now lasts for this session.'}
+            : 'Each has colours and a moving scene, by day and by night, that stirs in its own way as words arrive and as Claude writes code. This session names no Claude account, so it is kept for everyone who uses this login.'}
         </Text>
       </Box>
       <Box flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1}>
@@ -358,7 +358,7 @@ export const boardView = (kit: Kit, o: BoardProps) => {
     <Box flexDirection="column" flexGrow={1} flexShrink={1} width={0} minWidth={0} rowGap={1}>
       <Box flexDirection="column">
         <Text size="title" weight="semibold">Effects</Text>
-        <Text dimColor>{o.theme.id === null ? "How a theme behaves. You wear Claude's own look, which has none of these: pick a theme first." : `How your theme behaves${o.theme.known ? '. Kept for your Claude account alone.' : ', for this session.'}`}</Text>
+        <Text dimColor>{o.theme.id === null ? "How a theme behaves. You wear Claude's own look, which has none of these: pick a theme first." : `How your theme behaves${o.theme.known ? '. Kept for your Claude account alone.' : '. Kept for everyone who uses this login.'}`}</Text>
       </Box>
       {effect('scene', 'Scene behind the chat', 'Off leaves the colours alone, and takes no work from the computer.', toggle('scene', 'Scene'))}
       {effect('loose', loose, 'Off keeps the picture behind the chat, with nothing falling or flying over it, also while Claude writes. For this theme alone.', o.look.scene && id ? onOff('loose', loose, !o.look.off.includes(id), v => o.onLook({ off: v ? others : [...others, id] })) : null)}

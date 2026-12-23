@@ -144,7 +144,7 @@ describe('handlers against kept state', () => {
     state.clear()
     timers.length = 0
     const $ = live()
-    const themed = engine({ ...$, session: { ...$.session, identity: async () => ({ kind: 'oauth-token', accountId: 'me' }) }, store: { get: async (k: string) => (k === 'theme:me' ? 'pine' : undefined) }, theme: { set: async () => ({ isDrawn: true }), clear: async () => ({ isDrawn: false }) } })
+    const themed = engine({ ...$, store: { get: async (k: string) => (k === 'theme:undefined' ? 'pine' : undefined) }, theme: { set: async () => ({ isDrawn: true }), clear: async () => ({ isDrawn: false }) } })
     await one('session.start')(themed, {}, async () => 's')
     const step = (name: string, json: string) => drain(one('turn.step')(themed, {}, () => stream([{ kind: 'tool', index: 0, id: 't', name }, { kind: 'input', index: 0, json }], null)))
     await step('Read', '{"file_path":"/x"}')
@@ -321,6 +321,25 @@ describe('handlers against kept state', () => {
     expect(store.has('defaultLevel')).toBe(false)
     root = '/work/other'
     expect(await savedLevel(make() as never)).toBe('off')
+  })
+
+  test('each person on a machine has levels of their own', async () => {
+    state.clear()
+    const store = storeOf({ defaultLevels: { '/work/app': 'ultra' } })
+    let account = 'one'
+    const make = () => engine({ ...live(), session: { ...live().session, root: async () => '/work/app' }, env: { get: async () => account }, store, ui: { log() {}, toast() {} } })
+    // The levels kept for everybody before are the first one's.
+    expect(await savedLevel(make() as never)).toBe('ultra')
+    account = 'two'
+    expect(await savedLevel(make() as never)).toBe('off')
+    await saveDefault(make() as never, 'lite')
+    account = 'one'
+    expect(await savedLevel(make() as never)).toBe('ultra')
+    await saveDefault(make() as never, 'off')
+    expect(await savedLevel(make() as never)).toBe('off')
+    account = 'two'
+    expect(await savedLevel(make() as never)).toBe('lite')
+    expect(store.kept('defaultLevels')).toEqual({ '/work/app': 'ultra' })
   })
 
   test('the saved level waits past another command for the first real prompt', async () => {

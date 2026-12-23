@@ -3,6 +3,8 @@
 import type { On } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 
+import { tagOf } from './mode'
+
 const BAND = {
   plugin: 'hanahira-claude-ui',
   component: 'AbovePrompt',
@@ -33,7 +35,9 @@ const host = (on: On, over: { account?: string; store?: Record<string, unknown>;
   on('session.messages', () => ({ value: over.rows ?? [] }) as never)
   on('session.usage', () => ({ value: USAGE }) as never)
   on('session.authorize', () => ({ value: null }) as never)
-  on('session.identity', () => ({ value: { kind: 'oauth-token', ...(over.account ? { accountId: over.account } : {}) } }) as never)
+  // As the real engine: a plugin is refused the account, which stands in the session's environment.
+  on('session.identity', () => ({ value: { deny: 'not for plugins' } }) as never)
+  on('env.get', () => ({ value: over.account }) as never)
   on('theme.set', (_, e) => (parts.push(`${'backdrop' in e ? 'scene' : '-'} ${'style' in e ? 'shapes' : '-'}`), worn.push((e as { colors?: { label: string } }).colors?.label ?? '?'), { value: { isDrawn: true, requestId: 'theme' } }) as never)
   on('theme.clear', () => (worn.push('own'), { value: { isDrawn: false, reason: 'cleared' } }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -147,7 +151,7 @@ describe('the band in the engine', () => {
 
   const PAGE = { plugin: 'hanahira-claude-ui', component: 'Pane', requestId: 'hanahira-board', surface: 'desktop', props: { title: 'x', isFocused: true, bodyColumns: 160, placement: 'full', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never
   test('a theme pressed is worn at once and kept for that account', async ($, on) => {
-    const { worn } = host(on, { account: 'me', store: { 'theme:you': 'pine' } })
+    const { worn } = host(on, { account: 'me', store: { [`theme:${tagOf('you')}`]: 'pine' } })
     await $.session.start(start)
     // Another person's choice on the same machine is not this one's, and no theme of anybody's is cleared.
     expect(worn).toEqual([])
@@ -169,7 +173,7 @@ describe('the band in the engine', () => {
     expect(worn).toEqual(['Cherry blossom', 'own'])
   })
   test('the effects: each is worn at once, kept for the account, and read again by a new session', async ($, on) => {
-    const { parts } = host(on, { account: 'me', store: { 'theme:me': 'pine', 'look:me': { fps: 60, shapes: false, scene: 'odd' } } })
+    const { parts } = host(on, { account: 'me', store: { [`theme:${tagOf('me')}`]: 'pine', [`look:${tagOf('me')}`]: { fps: 60, shapes: false, scene: 'odd' } } })
     await $.session.start(start)
     expect(parts).toEqual(['scene -'])
     const scene = async () => {
@@ -205,17 +209,52 @@ describe('the band in the engine', () => {
     expect(parts.at(-1)).toBe('- shapes')
   })
   test('a new session wears what its account picked before', async ($, on) => {
-    const { worn } = host(on, { account: 'you', store: { 'theme:you': 'pine' } })
+    const { worn } = host(on, { account: 'you', store: { [`theme:${tagOf('you')}`]: 'pine' } })
     await $.session.start(start)
     expect(worn).toEqual(['Pine'])
   })
-  test('with the account not told, a theme is for the session and says so', async ($, on) => {
-    const { worn } = host(on, { store: { 'theme:you': 'pine' } })
+  test('two people on one machine: neither changes what the other sees', async ($, on) => {
+    // What older versions kept for everybody goes to the first who comes, and to no other.
+    const who = { account: 'one', store: { 'theme:undefined': 'pine', 'look:undefined': { fps: 60 } } }
+    const { worn } = host(on, who)
+    const page = async (tab: string, key: string) => {
+      const p = await $.ui.mount(PAGE)
+      await p.press({ key: `tab-${tab}` })
+      await p.press({ key })
+      await p.unmount()
+    }
+    const sees = async (tab: string, what: string) => {
+      const p = await $.ui.mount(PAGE)
+      await p.press({ key: `tab-${tab}` })
+      const has = await shows(p, what)
+      await p.unmount()
+      return has
+    }
+    await $.session.start(start)
+    expect([worn.at(-1), await sees('effects', '60, in use')]).toEqual(['Pine', true])
+    who.account = 'two'
+    await $.session.start(start)
+    expect([worn.at(-1), await sees('effects', '12, in use')]).toEqual(['own', true])
+    await page('theme', 'theme-hydrangea')
+    await page('effects', 'fx-fps-30')
+    who.account = 'one'
+    await $.session.start(start)
+    expect([worn.at(-1), await sees('effects', '60, in use')]).toEqual(['Pine', true])
+    // Claude's own look is a choice as well: the old shared theme does not come back over it.
+    await page('theme', 'theme-own')
+    await $.session.start(start)
+    expect(worn.at(-1)).toBe('own')
+    who.account = 'two'
+    await $.session.start(start)
+    expect([worn.at(-1), await sees('effects', '30, in use')]).toEqual(['Hydrangea', true])
+  })
+  test('with no account named, a theme is kept for the login and the page says so', async ($, on) => {
+    const { worn } = host(on, { store: { [`theme:${tagOf('you')}`]: 'pine' } })
     await $.session.start(start)
     expect(worn).toEqual([])
     const page = await $.ui.mount(PAGE)
     await page.press({ key: 'tab-theme' })
-    expect(await shows(page, 'lasts for this session')).toBe(true)
+    expect(await shows(page, 'everyone who uses this login')).toBe(true)
     await page.press({ key: 'theme-ink' })
     expect(worn).toEqual(['Ink'])
     expect(await shows(page, 'Ink, in use')).toBe(true)

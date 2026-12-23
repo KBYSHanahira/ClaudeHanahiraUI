@@ -4,7 +4,7 @@
 
 <h3>セッションのすべてをひと目で。Claude は、より少ない手数でより多くを。</h3>
 
-![Version](https://img.shields.io/badge/version-2.1.0-d97757?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.1.1-d97757?style=for-the-badge)
 ![Skills](https://img.shields.io/badge/skills-Version_39-b23a63?style=for-the-badge)
 ![Themes](https://img.shields.io/badge/themes-10-6d4ab5?style=for-the-badge)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-262624?style=for-the-badge)
@@ -79,7 +79,7 @@ Compose のボリュームの削除（`docker compose down -v` または `--volu
 
 </div>
 
-選んだテーマは Claude のアカウントごとに記憶されるので、同じマシンを使う人もそれぞれのテーマを保てます。選ぶまでは Claude 本来の見た目のままです。
+テーマ、効果、レベルは Claude のアカウントごとに記憶されるので、同じマシンを使う人もそれぞれの設定を保てます（[だれの設定か](#whose-settings)）。選ぶまでは Claude 本来の見た目のままです。
 
 **Settings → Effects** で細かく調整できます。
 
@@ -133,6 +133,7 @@ Compose のボリュームの削除（`docker compose down -v` または `--volu
 - **使用量：** プロジェクト、セッション、日ごとの費用・時間・トークンを、7 日、30 日、90 日、全期間で表示します。Claude Code がこのマシンに残しているチャットからマシン上で集計し、外部には何も送りません。
 - **テーマと Effects：** 上の 10 種類と、その動き方。
 - **レベル：** 使用中のレベルと、このプロジェクトの新しいチャットが始まるレベル。
+- <a id="whose-settings"></a>**だれの設定か：** Claude Code はサインインしている人をプラグインに知らせないため、Desktop が各セッションに渡すアカウント ID（`CLAUDE_CODE_ACCOUNT_UUID`）を読みます。保存するのはそこから作った符号だけで、このマシンの外には送りません。ID のないセッション（ターミナルなど）は、ログインごとに一組の設定を共有します。2.1.1 より前の共有設定は、最初にセッションを開いたアカウントが引き継ぎます。
 - **履歴の削除：** 確認のうえ、選んだプロジェクトのチャットをこのマシンから削除します。元には戻せません。プロジェクト自体のファイルは残ります。
 
 使用量を初めて開くときは履歴全体を読むため、1 GB あたり数秒かかります。次からは変わった分だけを読みます。`perl` が必要です（macOS と多くの Linux には入っています）。
@@ -163,7 +164,7 @@ scripts/install-ssh.sh
 
 その後、Desktop で **新しいセッション** を開きます。
 
-- このコピーが使われているときは、バンドのフッターに `v2.1.0` と `SSH` が表示されます。
+- このコピーが使われているときは、バンドのフッターに `v2.1.1` と `SSH` が表示されます。
 - スキルはこのクローンのもの（`hanahira-claude-ui-ssh:` の名前）になります。アカウントのコピーは、このホストでだけ無効になります。
 - スキルをアカウントのものに戻すには `HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh` を実行します。選択は記憶され、`HANAHIRA_SSH_SKILLS=1` で取り消せます。
 
@@ -191,6 +192,10 @@ curl -fsSL https://raw.githubusercontent.com/KBYSHanahira/ClaudeHanahiraUI/main/
 | SSH 接続先 | クローンで `git pull` のあと `scripts/install-ssh.sh` |
 
 </details>
+
+### 2.1.1 の新しい点
+
+- 同じマシンやサーバーのログインを共有する人も、テーマ、効果、保存したレベルをそれぞれ持てます。以前は一人の選択が全員に反映されていました
 
 ### 2.1.0 の新しい点
 

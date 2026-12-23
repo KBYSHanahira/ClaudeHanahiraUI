@@ -415,3 +415,16 @@ export const turnNote = (s: Skill): string =>
   `Hanahira Claude UI mode is ON at the ${s.level ?? 'full'} level, unless the user switched it off since in any words. ` +
   'If the hanahira-claude-ui skill text is not in this conversation, loading it is the first tool call. Open the reply with its line, and pick the skills this task needs before the first step.\n' +
   '</hanahira-claude-ui-mode>'
+
+/** A mark that is always the same for one account and does not give the account's id away. */
+export const tagOf = (account: string) => {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57]
+  for (const ch of account) {
+    const c = ch.codePointAt(0)!
+    a = Math.imul(a ^ c, 2654435761)
+    b = Math.imul(b ^ c, 1597334677)
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36)
+}

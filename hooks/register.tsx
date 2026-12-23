@@ -27,7 +27,7 @@ import { pictureButton, plateButton, switchRow } from './controls'
 import { crudeRisk, dangerous } from './guard'
 import { cellNeed, cellSvg, dividerSvg, fillSvg, headSvg, metaSvg, saveSvg, seamSvg, skillChipSvg, skillWord, settingsSvg, skillsLabelSvg, stateSvg } from './hud'
 import { readLedger, type Ledger } from './ledger'
-import { asLevel, asSkill, compactInstructions, defaultNote, fromPerson, hanahiraPart, levelIn, modeFrom, modeNote, modeSwitch, noteMode, skillCommand, summaryNoted, turnNote, type ModeRow } from './mode'
+import { asLevel, asSkill, compactInstructions, defaultNote, fromPerson, hanahiraPart, levelIn, modeFrom, modeNote, modeSwitch, noteMode, skillCommand, summaryNoted, turnNote, type ModeRow, tagOf } from './mode'
 import { ARRIVAL, arrivalSvg, SCENE_IDS, sceneSvg, spriteSvg, STYLES, type Stir } from './scenes'
 import { THEMES } from './themes'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from './version'
@@ -449,9 +449,38 @@ const reconcileMode = async ($: EngineInterface, turnEnded = false) => {
   })
 }
 
+// Whose settings these are. People who share a machine, or its one login on a server, share this store,
+// and the engine tells a plugin nobody's account (`$.session.identity()` is refused). Desktop names the
+// account to each session it starts, so what is kept goes by a mark made from that. A session that has
+// none, as in a terminal, uses the one place older versions kept for everybody.
+const SHARED = { theme: 'theme:undefined', look: 'look:undefined', levels: 'defaultLevels' } as const
+const personTag = async ($: EngineInterface): Promise<string | null> => {
+  const account = await quietly(() => $.env.get('CLAUDE_CODE_ACCOUNT_UUID'))
+  return account ? tagOf(account) : null
+}
+const quietly = async <T,>(f: () => Promise<T>): Promise<T | undefined> => {
+  try {
+    return await f()
+  } catch {
+    return undefined
+  }
+}
+const keyFor = (what: keyof typeof SHARED, tag: string | null) => (tag ? `${what}:${tag}` : SHARED[what])
+/** What everybody shared before goes to the first account that comes for it, and to no other. */
+const isHeir = async ($: EngineInterface, tag: string) => {
+  if (!(await $.store.get('heir'))) await $.store.set('heir', tag, { ifVersion: 0 })
+  return (await $.store.get('heir')) === tag
+}
+const keptFor = async ($: EngineInterface, what: 'theme' | 'look') => {
+  const tag = await personTag($)
+  const own = await $.store.get(keyFor(what, tag))
+  if (own !== undefined || !tag) return own
+  const shared = await $.store.get(SHARED[what])
+  return shared !== undefined && (await isHeir($, tag)) ? shared : undefined
+}
+
 // The level the person saved for new chats (the band's Save), one per project: the plugin's own
 // store maps each project root to its level, so each project opens the way it was saved.
-const DEFAULTS_KEY = 'defaultLevels'
 const projectRoot = async ($: EngineInterface): Promise<string> => {
   try {
     return String(await $.session.root())
@@ -460,40 +489,39 @@ const projectRoot = async ($: EngineInterface): Promise<string> => {
   }
 }
 /** The saved levels and the version they stand at; none from an engine that keeps no versions. */
-const readLevels = async ($: EngineInterface): Promise<{ levels: Record<string, unknown> | null; version: number | null }> => {
+const readLevels = async ($: EngineInterface, key: string): Promise<{ levels: Record<string, unknown> | null; version: number | null }> => {
   const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
-  const r: unknown = await $.store.get(DEFAULTS_KEY, { isVersioned: true })
+  const r: unknown = await $.store.get(key, { isVersioned: true })
   if (isMap(r) && typeof r.version === 'number') return { levels: isMap(r.value) ? r.value : null, version: r.version }
   return { levels: isMap(r) ? r : null, version: null }
 }
 /** Writes the levels unless another session wrote them since they were read; false when one did. */
-const writeLevels = async ($: EngineInterface, levels: Record<string, unknown>, version: number | null): Promise<boolean> => {
-  if (version !== null) return (await $.store.set(DEFAULTS_KEY, levels, { ifVersion: version })).isSet
-  await $.store.set(DEFAULTS_KEY, levels)
+const writeLevels = async ($: EngineInterface, key: string, levels: Record<string, unknown>, version: number | null): Promise<boolean> => {
+  if (version !== null) return (await $.store.set(key, levels, { ifVersion: version })).isSet
+  await $.store.set(key, levels)
   return true
 }
-/** The level saved for this project, `off` when none was or the store cannot be read. */
+/** The level this person saved for this project, `off` when none was or the store cannot be read. */
 export const savedLevel = async ($: EngineInterface): Promise<Level | 'off'> => {
   try {
-    const { levels, version } = await readLevels($)
     const root = await projectRoot($)
+    const tag = await personTag($)
+    if (tag) {
+      const own = (await readLevels($, keyFor('levels', tag))).levels
+      if (own && root in own) return asLevel(own[root]) ?? 'off'
+      if (!(await isHeir($, tag))) return 'off'
+    }
+    const { levels, version } = await readLevels($, SHARED.levels)
     if (levels) return asLevel(levels[root]) ?? 'off'
     // Saved before levels were kept per project (one level for every chat): it becomes the level of
     // the project it is first read in, once.
     const old = asLevel(await $.store.get('defaultLevel'))
     if (!old) return 'off'
-    if (await writeLevels($, { [root]: old }, version)) await $.store.delete('defaultLevel')
+    if (await writeLevels($, SHARED.levels, { [root]: old }, version)) await $.store.delete('defaultLevel')
     return old
   } catch {
     return 'off'
   }
-}
-// The theme each person picked for the app, by their Claude account: people who share this machine,
-// or its one login on a server, each see their own.
-const themeKey = async ($: EngineInterface): Promise<string | null> => {
-  const { kind, accountId } = await $.session.identity()
-  // A sign-in whose account is not told yet is nobody's: another's theme must not be shown for it.
-  return accountId ? `theme:${accountId}` : ['claude.ai', 'console', 'oauth-token', 'none'].includes(String(kind)) ? null : `theme:${kind}`
 }
 // How the person wants their theme to behave, kept beside it by their account; told to the drawings by the atom.
 const LOOK: Look = { scene: true, fps: 12, react: true, rest: true, off: [], shapes: true }
@@ -504,12 +532,7 @@ const asLook = (v: unknown): Look => {
 }
 const lookAtom = atom({ plugin: 'hanahira-claude-ui', key: 'look' } as const, LOOK)
 let look = LOOK
-const lookKey = (key: string) => key.replace(/^theme:/, 'look:')
-const lookNow = async ($: EngineInterface): Promise<Look> => {
-  const key = await themeKey($).catch(() => null)
-  // With no account told, it lasts as long as the session.
-  return asLook(await (key ? $.store.get(lookKey(key)) : read($, lookAtom)).catch(() => null))
-}
+const lookNow = async ($: EngineInterface): Promise<Look> => asLook(await quietly(() => keptFor($, 'look')))
 const setLook = async ($: EngineInterface, to: Look) => {
   look = to
   await update($, lookAtom, () => to)
@@ -534,10 +557,8 @@ const putOn = async ($: EngineInterface, id: string | null) => {
 }
 /** The person's theme, null for Claude's own, and whether their account is known. */
 const themeNow = async ($: EngineInterface): Promise<{ id: string | null; known: boolean }> => {
-  const key = await themeKey($).catch(() => null)
-  if (!key) return { id: worn, known: false }
-  const saved = await $.store.get(key).catch(() => null)
-  return { id: THEMES.find(t => t.id === saved)?.id ?? null, known: true }
+  const saved = await quietly(() => keptFor($, 'theme'))
+  return { id: THEMES.find(t => t.id === saved)?.id ?? null, known: (await personTag($)) !== null }
 }
 /** Has this session wear the theme its person picked, here or in another session. Another plugin's is left alone. */
 const wearTheme = async ($: EngineInterface) => {
@@ -572,8 +593,8 @@ const arrivals = new Map<string, string | null>()
 // Goes up when an arrival has played: read only by a message still showing one, so no other is drawn again.
 const landed = atom({ plugin: 'hanahira-claude-ui', key: 'landed' } as const, 0)
 const pickTheme = async ($: EngineInterface, id: string | null) => {
-  const key = await themeKey($).catch(() => null)
-  if (key) await (id ? $.store.set(key, id) : $.store.delete(key))
+  // Claude's own look is a choice too, kept as one.
+  await $.store.set(keyFor('theme', await personTag($)), id ?? 'own')
   await putOn($, id)
   // A theme just picked is seen moving, however long nobody was at work.
   await quiet(async () => (await wakeScene($), await startRest($)))
@@ -582,8 +603,7 @@ const pickTheme = async ($: EngineInterface, id: string | null) => {
 /** One of the theme's effects changed on the settings page: worn at once, and kept for the account. */
 const pickLook = async ($: EngineInterface, change: Partial<Look>) => {
   const to = asLook({ ...look, ...change })
-  const key = await themeKey($).catch(() => null)
-  if (key) await $.store.set(lookKey(key), to)
+  await $.store.set(keyFor('look', await personTag($)), to)
   await setLook($, to)
   if (worn && wearing(worn) !== wornAs) await putOn($, worn)
   // Seen moving at once, as with a theme just picked.
@@ -646,11 +666,12 @@ export const saveDefault = async ($: EngineInterface, picked?: Level | 'off') =>
   const s = asSkill(await read($, skill))
   const value: Level | 'off' = picked ?? (s.on ? (s.level ?? 'full') : 'off')
   const root = await projectRoot($)
+  const key = keyFor('levels', await personTag($))
   // Every project's level is one stored map: a failed read must not be written back as an empty
   // one, nor a level another session saves meanwhile be lost. So it is read again until it holds.
   for (let tries = 1; ; tries++) {
-    const { levels, version } = await readLevels($)
-    if (await writeLevels($, { ...levels, [root]: value }, version)) break
+    const { levels, version } = await readLevels($, key)
+    if (await writeLevels($, key, { ...levels, [root]: value }, version)) break
     if (tries >= 5) throw new Error('the saved levels kept changing; press Save again')
   }
   const where = root ? ` in ${root.split(/[\\/]/).filter(Boolean).pop() ?? root}` : ''
