@@ -64,8 +64,11 @@ const times = <T>(n: number, f: (i: number) => T) => Array.from({ length: n }, (
 type Pen = {
   /** An endless movement: its keyframes, how long one round takes, and where in it this one stands. */
   move: (name: string, secs: number, phase?: number, how?: string) => string
+  /** What falls, flies or floats over the scene; a person can have it left out. */
+  loose: (body: string) => string
 }
-type Scene = { frames: string; calm: (p: Pen) => string; stir: (p: Pen) => string; crop: string; sayFrames: string; say: (t: Once) => string }
+/** `loose` names what falls or flies in it. */
+type Scene = { loose: string; frames: string; calm: (p: Pen) => string; stir: (p: Pen) => string; crop: string; sayFrames: string; say: (t: Once) => string }
 /** How one part of a message's arrival plays: its keyframes, when it starts, and what else its style sets. At rest it is unseen. */
 type Once = (name: string, delay: number, more?: string) => string
 
@@ -85,6 +88,7 @@ const floret = (x: number, y: number, s: number, turn: number, tone: string) =>
   `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${s})" ><circle r="7" pathLength="4" stroke-width="13.5" class="dots ${tone}s"/><circle r="2.4" class="sky"/></g>`
 
 const cherry: Scene = {
+  loose: 'Falling petals',
   crop: '980 0 620 413',
   frames:
     '@keyframes fall{from{transform:translate(110px,-60px)}to{transform:translate(-190px,1080px)}}@keyframes turn{from{transform:rotate(-50deg) scaleX(1)}50%{transform:rotate(40deg) scaleX(.45)}to{transform:rotate(130deg) scaleX(1)}}' +
@@ -94,7 +98,7 @@ const cherry: Scene = {
     const spots = [[90, 118, 1.3], [142, 96, 1], [188, 128, 1.5], [236, 92, 1.1], [262, 142, 1.25], [312, 104, 1.6], [352, 150, 1.2], [392, 96, 1.35], [428, 152, 1.65], [470, 108, 1.2], [500, 168, 1.4], [540, 118, 1.5], [330, 214, 1.2], [368, 246, 1.45], [404, 282, 1.1], [446, 238, 1.3], [222, 190, 1], [560, 206, 1.25], [60, 146, 0.9]] as const
     return (
       corner('xMaxYMin', 620, 420, 62, `<circle cx="430" cy="150" r="128" class="sky"/><g style="transform-origin:620px 60px;${p.move('sway', 9, 0, 'ease-in-out infinite alternate')}"><path d="M640 66C560 92 500 128 420 130C330 132 250 108 150 116C110 120 70 132 40 152M452 130C430 190 400 240 392 300M560 96C556 150 566 190 580 230M262 114C240 150 226 176 214 206" class="branch"/>${spots.map(([x, y, s], i) => blossom(x, y, s, i * 31, i % 3 ? 'b' : 'a')).join('')}</g>`) +
-      sheet(times(20, i => mover(r(80, 1680), r(60, 940), `style="${p.move('fall', r(20, 34), r(0, 34))}"`, `<path d="${PETAL}" class="${i % 2 ? 'a' : 'b'}" style="${p.move('turn', r(5, 9), r(0, 9), 'ease-in-out infinite alternate')}"/>`)).join(''))
+      p.loose(sheet(times(20, i => mover(r(80, 1680), r(60, 940), `style="${p.move('fall', r(20, 34), r(0, 34))}"`, `<path d="${PETAL}" class="${i % 2 ? 'a' : 'b'}" style="${p.move('turn', r(5, 9), r(0, 9), 'ease-in-out infinite alternate')}"/>`)).join('')))
     )
   },
   stir: p => {
@@ -106,6 +110,7 @@ const cherry: Scene = {
 }
 
 const hydrangea: Scene = {
+  loose: 'Rain',
   crop: '0 560 660 440',
   frames:
     '@keyframes rain{from{transform:translate(60px,-80px)}to{transform:translate(-110px,1060px)}}@keyframes ring{from{transform:scale(.1);opacity:.9}to{transform:scale(1);opacity:0}}@keyframes nod{from{transform:rotate(-1.4deg)}to{transform:rotate(1.4deg)}}',
@@ -122,7 +127,7 @@ const hydrangea: Scene = {
     }
     const ring = (x: number, y: number, s: number) => `<g transform="translate(${x} ${y})"><ellipse rx="${s}" ry="${s * 0.26}" class="ring" style="${p.move('ring', r(4, 6.5), r(0, 6), 'ease-out infinite')}"/></g>`
     return (
-      sheet(times(26, () => mover(r(0, 1700), r(0, 900), `style="${p.move('rain', r(2.2, 3.6), r(0, 3.6))}"`, `<path d="M0 0L-7 ${r(34, 60)}" class="drop"/>`)).join('') + times(12, () => ring(r(500, 1560), r(850, 985), r(50, 100))).join('')) +
+      p.loose(sheet(times(26, () => mover(r(0, 1700), r(0, 900), `style="${p.move('rain', r(2.2, 3.6), r(0, 3.6))}"`, `<path d="M0 0L-7 ${r(34, 60)}" class="drop"/>`)).join('') + times(12, () => ring(r(500, 1560), r(850, 985), r(50, 100))).join(''))) +
       corner('xMinYMax', 640, 420, 58, head(150, 215, 96, ['a', 'a', 'b'], 8) + head(350, 285, 78, ['b', 'c', 'b'], 10) + head(40, 330, 70, ['c', 'b', 'a'], 9)) +
       corner('xMaxYMax', 420, 300, 34, head(300, 170, 80, ['b', 'a', 'a'], 9.5))
     )
@@ -139,6 +144,7 @@ const hydrangea: Scene = {
 }
 
 const wisteria: Scene = {
+  loose: 'Drifting pollen',
   crop: '0 0 660 440',
   frames:
     '@keyframes swing{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}@keyframes mote{from{transform:translate(0,40px);opacity:0}30%{opacity:.9}70%{opacity:.7}to{transform:translate(50px,-190px);opacity:0}}@keyframes rise{from{transform:translate(0,1060px)}50%{transform:translate(90px,480px)}to{transform:translate(-30px,-80px)}}',
@@ -160,7 +166,7 @@ const wisteria: Scene = {
     // Kept to the top whatever the height, as a trellis is.
     return (
       `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMin slice">${vine}${bunches}${leaves}</svg>` +
-      sheet(times(18, () => `<g transform="translate(${r(40, 1560)} ${r(300, 980)})"><circle r="${r(3, 7)}" class="c" opacity=".5" style="${p.move('mote', r(9, 16), r(0, 16), 'ease-in-out infinite')}"/></g>`).join(''))
+      p.loose(sheet(times(18, () => `<g transform="translate(${r(40, 1560)} ${r(300, 980)})"><circle r="${r(3, 7)}" class="c" opacity=".5" style="${p.move('mote', r(9, 16), r(0, 16), 'ease-in-out infinite')}"/></g>`).join('')))
     )
   },
   stir: p => {
@@ -172,6 +178,7 @@ const wisteria: Scene = {
 }
 
 const marigold: Scene = {
+  loose: 'Rising lanterns',
   crop: '0 0 660 440',
   frames:
     '@keyframes lift{from{transform:translate(0,1120px)}25%{transform:translate(26px,820px)}50%{transform:translate(-14px,520px)}75%{transform:translate(24px,210px)}to{transform:translate(0,-140px)}}@keyframes swing{from{transform:rotate(-3.5deg)}to{transform:rotate(3.5deg)}}@keyframes glow{from{opacity:.55}to{opacity:1}}@keyframes ember{from{transform:translate(0,1040px) scale(1.2)}45%{transform:translate(46px,560px) scale(1)}to{transform:translate(-40px,-40px) scale(.2)}}',
@@ -187,7 +194,7 @@ const marigold: Scene = {
     const drop = (x: number, n: number) => `<g style="transform-origin:${x}px 0;${p.move('swing', r(6, 9), r(0, 9), 'ease-in-out infinite alternate')}"><path d="M${x} 0V${40 + n * 34}" class="stem"/>${times(n, i => head(x, 38 + i * 34, 0.92 - i * 0.05)).join('')}<path d="M${x} ${30 + n * 34}l-15 44M${x} ${30 + n * 34}l-5 50M${x} ${30 + n * 34}l5 50M${x} ${30 + n * 34}l15 44" class="tassel"/></g>`
     const lantern = (s: number) => `<g transform="scale(${s})"><path d="M-30 -34C-40 -10 -34 26 -22 40H22C34 26 40 -10 30 -34C16 -46 -16 -46 -30 -34Z" class="b"/><path d="M-13 -42C-20 -10 -16 24 -9 40H9C16 24 20 -10 13 -42Z" class="sky" style="${p.move('glow', r(2.5, 4), r(0, 4), 'ease-in-out infinite alternate')}"/><path d="M-22 40H22L18 47H-18Z" class="c"/></g>`
     return (
-      sheet(times(9, i => mover([90, 1510, 260, 1370, 520, 1120, 760, 1580, 20][i]!, r(120, 900), `style="${p.move('lift', r(38, 62), r(0, 62))}"`, lantern(r(0.45, 1.05)))).join('')) +
+      p.loose(sheet(times(9, i => mover([90, 1510, 260, 1370, 520, 1120, 760, 1580, 20][i]!, r(120, 900), `style="${p.move('lift', r(38, 62), r(0, 62))}"`, lantern(r(0.45, 1.05)))).join(''))) +
       `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMin slice">${swag(-10, 330, 74, 11)}${swag(330, 800, 46, 15)}${swag(800, 1270, 46, 15)}${swag(1270, 1610, 74, 11)}${drop(330, 6)}${drop(1270, 6)}${drop(40, 9)}${drop(1560, 9)}${drop(800, 2)}</svg>`
     )
   },
@@ -200,6 +207,7 @@ const marigold: Scene = {
 }
 
 const pine: Scene = {
+  loose: 'Fireflies',
   crop: '0 500 750 500',
   frames:
     '@keyframes mist{from{transform:translateX(-160px)}to{transform:translateX(160px)}}@keyframes fly{from{transform:translate(0,0)}25%{transform:translate(46px,-34px)}50%{transform:translate(88px,10px)}75%{transform:translate(30px,40px)}to{transform:translate(0,0)}}@keyframes wink{from{opacity:.1}to{opacity:1}}@keyframes wake{from{transform:translate(0,1040px)}30%{transform:translate(90px,720px)}60%{transform:translate(-60px,380px)}to{transform:translate(60px,-60px)}}',
@@ -216,7 +224,7 @@ const pine: Scene = {
       }).join('')
     }
     const fog = (y: number, h: number, secs: number) => `<path style="${p.move('mist', secs, y % 20, 'ease-in-out infinite alternate')}" class="sky" opacity=".62" d="M-300 ${y}C0 ${y - h} 260 ${y + h * 0.4} 560 ${y - h * 0.3}S1100 ${y - h} 1360 ${y}S1760 ${y - h * 0.4} 1960 ${y}V${y + h}C1500 ${y + h * 1.5} 1100 ${y + h * 0.7} 700 ${y + h * 1.3}S0 ${y + h * 0.8} -300 ${y + h}Z"/>`
-    return `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice"><circle cx="1290" cy="230" r="96" class="sky"/><path class="far" d="M-20 760L180 560L320 660L500 610L760 770L1000 690L1190 560L1330 620L1480 510L1640 640V1000H-20Z"/>${fog(720, 60, 34)}<path class="a" d="M-20 850C200 760 420 830 700 880S1200 830 1640 770V1000H-20Z"/>${row(23, 890, 0.85, 'a', 3)}${fog(860, 50, 26)}${row(17, 985, 1.15, 'b', 9)}${fog(975, 34, 21)}${times(16, () => `<g transform="translate(${r(30, 1570)} ${r(420, 960)})"><g style="${p.move('fly', r(12, 20), r(0, 20), 'ease-in-out infinite')}"><circle r="${r(3, 5)}" class="c" style="${p.move('wink', r(1.8, 3.4), r(0, 6), 'ease-in-out infinite alternate')}"/></g></g>`).join('')}</svg>`
+    return `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice"><circle cx="1290" cy="230" r="96" class="sky"/><path class="far" d="M-20 760L180 560L320 660L500 610L760 770L1000 690L1190 560L1330 620L1480 510L1640 640V1000H-20Z"/>${fog(720, 60, 34)}<path class="a" d="M-20 850C200 760 420 830 700 880S1200 830 1640 770V1000H-20Z"/>${row(23, 890, 0.85, 'a', 3)}${fog(860, 50, 26)}${row(17, 985, 1.15, 'b', 9)}${fog(975, 34, 21)}${p.loose(times(16, () => `<g transform="translate(${r(30, 1570)} ${r(420, 960)})"><g style="${p.move('fly', r(12, 20), r(0, 20), 'ease-in-out infinite')}"><circle r="${r(3, 5)}" class="c" style="${p.move('wink', r(1.8, 3.4), r(0, 6), 'ease-in-out infinite alternate')}"/></g></g>`).join(''))}</svg>`
   },
   stir: p => {
     const r = strew(71)
@@ -227,6 +235,7 @@ const pine: Scene = {
 }
 
 const ink: Scene = {
+  loose: 'Swimming koi',
   crop: '960 0 640 427',
   frames:
     '@keyframes swim{from{transform:rotate(0)}to{transform:rotate(-360deg)}}@keyframes tail{from{transform:rotate(-15deg)}to{transform:rotate(15deg)}}@keyframes brush{from{stroke-dashoffset:1}22%{stroke-dashoffset:0}86%{stroke-dashoffset:0;opacity:1}to{stroke-dashoffset:0;opacity:0}}@keyframes bow{from{transform:rotate(-1deg)}to{transform:rotate(1.6deg)}}@keyframes stroke{from{stroke-dashoffset:1;opacity:1}38%{stroke-dashoffset:0;opacity:1}to{stroke-dashoffset:0;opacity:0}}@keyframes blot{from{transform:scale(0);opacity:1}30%{transform:scale(1);opacity:.9}to{transform:scale(1.25);opacity:0}}',
@@ -238,7 +247,7 @@ const ink: Scene = {
       `<g style="transform-origin:${x}px 640px;${p.move('bow', secs, x % 9, 'ease-in-out infinite alternate')}">${times(Math.floor(h / 100), i => `<path d="M${x + lean * i} ${632 - i * 100}L${x + lean * (i + 0.94)} ${540 - i * 100}" class="cane"/>`).join('')}${times(Math.floor(h / 100) - 1, i => `<path transform="translate(${x + lean * (i + 1)} ${536 - i * 100}) rotate(${i % 2 ? 150 : -8})" class="leaf" d="M0 0C30 -16 74 -14 104 6C70 12 30 14 0 0ZM4 2C24 14 50 36 62 66C36 54 12 30 4 2Z"/>`).join('')}</g>`
     return (
       corner('xMaxYMin', 640, 480, 62, `<path pathLength="1" d="M330 74C224 78 168 170 196 262C226 356 340 392 430 340C520 288 532 168 456 104C424 78 388 66 352 70" class="enso" style="${p.move('brush', 30, 9, 'ease-in-out infinite')}"/>`) +
-      sheet(pond(1270, 235, 92, 34, 5, koi(0.72, 'c')) + pond(1240, 760, 190, 58, 20, koi(0.95, 'c')) + pond(1240, 760, 120, 46, 40, koi(0.7, 'leaf'))) +
+      p.loose(sheet(pond(1270, 235, 92, 34, 5, koi(0.72, 'c')) + pond(1240, 760, 190, 58, 20, koi(0.95, 'c')) + pond(1240, 760, 120, 46, 40, koi(0.7, 'leaf')))) +
       corner('xMinYMax', 460, 640, 66, bamboo(60, 7, 620, 9) + bamboo(130, 12, 480, 11) + bamboo(20, 3, 400, 8))
     )
   },
@@ -256,6 +265,7 @@ const ink: Scene = {
 
 const LEAF = 'M0 26V12C-6 15 -11 14 -15 16L-13 10L-25 7L-20 2L-28 -7L-18 -6L-17 -12L-9 -5L-11 -20L-5 -17L0 -28L5 -17L11 -20L9 -5L17 -12L18 -6L28 -7L20 2L25 7L13 10L15 16C11 14 6 15 0 12Z'
 const maple: Scene = {
+  loose: 'Flying leaves',
   crop: '0 0 600 400',
   frames:
     '@keyframes drop{from{transform:translate(-60px,-70px)}25%{transform:translate(50px,220px)}50%{transform:translate(-40px,500px)}75%{transform:translate(70px,790px)}to{transform:translate(-20px,1080px)}}@keyframes spin{from{transform:rotate(-60deg) scaleY(1)}50%{transform:rotate(80deg) scaleY(.4)}to{transform:rotate(200deg) scaleY(1)}}@keyframes sway{from{transform:rotate(-1deg)}to{transform:rotate(1.2deg)}}@keyframes whirl{from{transform:rotate(0)}to{transform:rotate(360deg)}}',
@@ -267,7 +277,7 @@ const maple: Scene = {
     return (
       corner('xMinYMin', 620, 460, 60, `<g style="transform-origin:0 60px;${p.move('sway', 10, 0, 'ease-in-out infinite alternate')}"><path d="M-20 80C120 60 260 110 400 96S500 120 540 130M-20 120C40 180 60 260 44 400M180 78C200 140 180 190 196 240M60 170C100 210 120 240 134 280" class="branch"/>${spots.map(([x, y], i) => leaf(x, y, r(0.95, 1.6), r(120, 240), tones[i % 4]!)).join('')}</g>`) +
       sheet(
-        times(16, i => mover(r(60, 1560), r(60, 900), `style="${p.move('drop', r(20, 32), r(0, 32), 'ease-in-out infinite')}"`, `<g style="${p.move('spin', r(5, 9), r(0, 9), 'ease-in-out infinite alternate')}">${leaf(0, 0, r(0.5, 0.95), 0, tones[i % 4]!)}</g>`)).join('') +
+        p.loose(times(16, i => mover(r(60, 1560), r(60, 900), `style="${p.move('drop', r(20, 32), r(0, 32), 'ease-in-out infinite')}"`, `<g style="${p.move('spin', r(5, 9), r(0, 9), 'ease-in-out infinite alternate')}">${leaf(0, 0, r(0.5, 0.95), 0, tones[i % 4]!)}</g>`)).join('')) +
           times(30, i => leaf(i * 56 + r(-20, 20), r(968, 1000), r(0.7, 1.2), r(0, 360), tones[i % 4]!)).join(''),
       )
     )
@@ -283,6 +293,7 @@ const maple: Scene = {
 
 const FLAKE = 'M0 -12V12M-10.4 -6L10.4 6M-10.4 6L10.4 -6M-3 -10L0 -7L3 -10M-3 10L0 7L3 10M-10 -2L-6 -3.5L-7 -8M10 2L6 3.5L7 8M-10 2L-6 3.5L-7 8M10 -2L6 -3.5L7 -8'
 const snow: Scene = {
+  loose: 'Falling snow',
   crop: '960 590 610 407',
   frames:
     '@keyframes flurry{from{transform:translate(30px,-60px)}30%{transform:translate(-30px,280px)}65%{transform:translate(36px,680px)}to{transform:translate(-20px,1070px)}}@keyframes turn{to{transform:rotate(360deg)}}@keyframes storm{from{transform:translate(1000px,-160px)}to{transform:translate(-1000px,240px)}}@keyframes nod{from{transform:rotate(-.8deg)}to{transform:rotate(.9deg)}}',
@@ -293,7 +304,7 @@ const snow: Scene = {
     return (
       sheet(
         `<path class="far" d="M-20 880C240 800 480 900 780 910S1300 820 1640 860V1000H-20Z"/>` +
-          times(36, i => mover(r(20, 1580), r(30, 940), `style="${p.move('flurry', r(18, 36), r(0, 36))}"`, i % 3 ? `<circle r="${r(3, 7)}" class="${i % 2 ? 'sky' : 'a'}"/>` : `<path d="${FLAKE}" class="flake" transform="scale(${r(0.7, 1.5)})" />`)).join('') +
+          p.loose(times(36, i => mover(r(20, 1580), r(30, 940), `style="${p.move('flurry', r(18, 36), r(0, 36))}"`, i % 3 ? `<circle r="${r(3, 7)}" class="${i % 2 ? 'sky' : 'a'}"/>` : `<path d="${FLAKE}" class="flake" transform="scale(${r(0.7, 1.5)})" />`)).join('')) +
           '<path class="sky" d="M-20 950C300 880 620 960 900 962S1360 900 1640 930V1000H-20Z"/>',
       ) +
       corner('xMaxYMax', 620, 440, 56, `<g style="transform-origin:420px 440px;${p.move('nod', 9, 0, 'ease-in-out infinite alternate')}"><path d="M430 450C420 340 380 280 300 220M424 380C480 300 500 240 560 190M410 330C360 330 300 340 240 350" class="branch"/>${([[300, 220, 190], [306, 226, 60], [340, 262, -30], [372, 292, 170], [470, 306, -20], [500, 262, 190], [560, 190, -60], [540, 214, 20], [300, 342, 200], [330, 338, 40], [240, 350, 150], [420, 380, 10], [414, 400, 190], [450, 330, 200]] as const).map(l => leaf(l[0], l[1], l[2])).join('')}${flower(296, 206, 1.7)}${flower(548, 176, 1.9)}${flower(236, 350, 1.4)}${flower(432, 306, 2.1)}</g>`) +
@@ -311,6 +322,7 @@ const snow: Scene = {
 const LOTUS = 'M0 0C-14 -12 -11 -32 0 -44C11 -32 14 -12 0 0Z'
 const lotusFlower = (s: number) => `<g transform="scale(${s})">${[-74, 74, -50, 50, -26, 26, 0].map((a, i) => `<path d="${LOTUS}" class="${i % 4 < 2 ? 'a' : 'b'}" transform="rotate(${a})"/>`).join('')}<path d="${LOTUS}" class="a" transform="rotate(-14) scale(.7)"/><path d="${LOTUS}" class="a" transform="rotate(14) scale(.7)"/></g>`
 const lotus: Scene = {
+  loose: 'Dragonflies',
   crop: '0 590 610 407',
   frames:
     '@keyframes bob{from{transform:translateY(5px) rotate(-1.5deg)}to{transform:translateY(-5px) rotate(1.5deg)}}@keyframes ring{from{transform:scale(.1);opacity:.9}to{transform:scale(1);opacity:0}}@keyframes glide{from{transform:translate(-500px,40px)}20%{transform:translate(-120px,-40px)}35%{transform:translate(-90px,-30px)}65%{transform:translate(420px,50px)}75%{transform:translate(440px,40px)}to{transform:translate(1500px,-60px)}}@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(.35)}}@keyframes float{from{transform:translate(0,1060px) rotate(-30deg)}50%{transform:translate(100px,500px) rotate(80deg)}to{transform:translate(-40px,-80px) rotate(200deg)}}',
@@ -320,7 +332,7 @@ const lotus: Scene = {
     const bloom = (x: number, y: number, s: number, secs: number) => `<g transform="translate(${x} ${y})"><g style="${p.move('bob', secs, x % 9, 'ease-in-out infinite alternate')}">${lotusFlower(s)}</g></g>`
     const fly = (x: number, y: number, s: number, secs: number) => `<g transform="translate(${x} ${y})"><g style="${p.move('glide', secs, x % 40, 'ease-in-out infinite')}"><g transform="scale(${s})"><g style="${p.move('flap', 0.7, 0, 'ease-in-out infinite alternate')}"><path d="M4 0C-6 -26 -16 -34 -22 -30C-24 -20 -10 -6 4 0ZM8 0C10 -26 4 -40 -4 -38C-8 -26 0 -8 8 0ZM4 0C-6 26 -16 34 -22 30C-24 20 -10 6 4 0ZM8 0C10 26 4 40 -4 38C-8 26 0 8 8 0Z" class="line"/></g><path d="M20 0C16 -5 8 -4 2 -2L-44 -1V1L2 2C8 4 16 5 20 0Z" class="leaf"/></g></g></g>`
     return (
-      sheet(`<path class="far" d="M-20 800C400 770 1100 790 1640 760V1000H-20Z"/>${times(9, () => `<g transform="translate(${r(560, 1240)} ${r(830, 980)})"><ellipse rx="${r(60, 110)}" ry="${r(14, 24)}" class="ring" style="${p.move('ring', r(5, 8), r(0, 8), 'ease-out infinite')}"/></g>`).join('')}${fly(300, 240, 1.1, 34)}${fly(700, 560, 0.8, 47)}`) +
+      sheet(`<path class="far" d="M-20 800C400 770 1100 790 1640 760V1000H-20Z"/>${times(9, () => `<g transform="translate(${r(560, 1240)} ${r(830, 980)})"><ellipse rx="${r(60, 110)}" ry="${r(14, 24)}" class="ring" style="${p.move('ring', r(5, 8), r(0, 8), 'ease-out infinite')}"/></g>`).join('')}${p.loose(fly(300, 240, 1.1, 34) + fly(700, 560, 0.8, 47))}`) +
       corner('xMinYMax', 640, 420, 58, pad(70, 390, 130) + pad(330, 372, 118) + pad(200, 300, 90) + pad(500, 404, 80) + pad(430, 306, 56) + bloom(150, 292, 2.3, 6) + bloom(352, 366, 1.9, 7.5) + bloom(30, 384, 1.5, 6.8)) +
       corner('xMaxYMax', 520, 340, 42, pad(400, 300, 130) + pad(210, 316, 90) + pad(330, 226, 70) + bloom(410, 292, 2.1, 7) + bloom(236, 312, 1.3, 6.2))
     )
@@ -337,6 +349,7 @@ const lotus: Scene = {
 }
 
 const city: Scene = {
+  loose: 'Passing lights',
   crop: '0 560 660 440',
   frames:
     '@keyframes wink{from{opacity:.25}60%{opacity:.35}to{opacity:1}}@keyframes ride{from{transform:translateX(-700px)}to{transform:translateX(2300px)}}@keyframes data{from{transform:translateY(-260px)}to{transform:translateY(1060px)}}@keyframes hum{from{opacity:.6}to{opacity:1}}',
@@ -354,7 +367,7 @@ const city: Scene = {
     }).join('')
     const sign = (x: number, y: number, h: number, tone: string, secs: number) => `<g style="${p.move('hum', secs, x % 5, 'ease-in-out infinite alternate')}"><rect x="${x}" y="${y}" width="26" height="${h}" rx="5" class="${tone}"/>${times(Math.floor(h / 26), i => `<path d="M${x + 7} ${y + 12 + i * 25}h12M${x + 13} ${y + 8 + i * 25}v12" class="mark"/>`).join('')}</g>`
     const ride = (y: number, secs: number, tone: string) => `<g style="${p.move('ride', secs, y % 13)}"><rect y="${y}" width="360" height="5" rx="2.5" class="${tone}" opacity=".45"/><rect x="270" y="${y}" width="90" height="5" rx="2.5" class="${tone}"/></g>`
-    return `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice"><circle cx="1240" cy="210" r="104" class="sky"/><path d="M1130 232H1350M1138 258H1342M1154 284H1326" class="slit"/>${row(19, 960, 470, 'far', 2)}${ride(806, 17, 'c')}${row(13, 1000, 330, 'a', 4)}${sign(92, 720, 130, 'b', 3)}${sign(330, 800, 84, 'c', 4)}${sign(1490, 700, 150, 'c', 3.6)}${sign(1264, 806, 80, 'b', 2.8)}${ride(968, 11, 'b')}${ride(982, 14, 'c')}</svg>`
+    return `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice"><circle cx="1240" cy="210" r="104" class="sky"/><path d="M1130 232H1350M1138 258H1342M1154 284H1326" class="slit"/>${row(19, 960, 470, 'far', 2)}${p.loose(ride(806, 17, 'c'))}${row(13, 1000, 330, 'a', 4)}${sign(92, 720, 130, 'b', 3)}${sign(330, 800, 84, 'c', 4)}${sign(1490, 700, 150, 'c', 3.6)}${sign(1264, 806, 80, 'b', 2.8)}${p.loose(ride(968, 11, 'b') + ride(982, 14, 'c'))}</svg>`
   },
   // Columns of light run down the window.
   stir: p => {
@@ -371,19 +384,34 @@ const city: Scene = {
 
 const SCENES: Record<string, Scene> = { cherry, hydrangea, wisteria, marigold, pine, ink, maple, snow, lotus, city }
 export const SCENE_IDS = Object.keys(SCENES)
+/** What falls or flies in a scene, in words. */
+export const looseName = (id: string) => SCENES[id]?.loose ?? null
 
 const paint = (t: Tones) =>
   `.sky{fill:${t.sky}}.far{fill:${t.far}}.a{fill:${t.a}}.b{fill:${t.b}}.c{fill:${t.c}}.leaf{fill:${t.leaf}}.branch,.stem,.drop,.ring,.tassel,.cane,.enso,.sweep,.flake,.mast{fill:none;stroke:${t.line};stroke-linecap:round;stroke-linejoin:round}.cane{stroke:${t.leaf}}.enso{stroke:${t.a}}.sweep{stroke:${t.a}}.tassel{stroke:${t.c}}.flake{stroke:${t.a}}.line{fill:${t.line}}.slit,.mark{fill:none;stroke:${t.far};stroke-width:7}.mark{stroke:${t.sky};stroke-width:2.6}.dots{fill:none;stroke-linecap:round;stroke-dasharray:0 1}.as{stroke:${t.a}}.bs{stroke:${t.b}}.cs{stroke:${t.c}}`
 const WIDTHS = '.branch{stroke-width:9}.stem{stroke-width:4}.drop{stroke-width:2.6}.ring{stroke-width:3}.tassel{stroke-width:4}.cane{stroke-width:17;stroke-linecap:butt}.enso{stroke-width:30;stroke-dasharray:1}.sweep{stroke-dasharray:1}.flake{stroke-width:1.7}.mast{stroke-width:4}'
 const STIR = '@keyframes in{from{opacity:0}to{opacity:1}}@keyframes out{from{opacity:1}to{opacity:0}}'
 // A picture drawn anew starts its movements over, so each is told how far it has come: `at`, in seconds.
-const pen = (at: number, isStill: boolean): Pen => ({
+const pen = (at: number, isStill: boolean, hasLoose = true): Pen => ({
+  loose: body => (hasLoose ? body : ''),
   move: (name, secs, phase = 0, how = 'linear infinite') => (isStill ? '' : `animation:${name} ${secs}s ${how};animation-delay:-${((at + phase) % (secs * 2)).toFixed(2)}s`),
 })
 
 // A moving scene has the whole window painted again, on the processor where there is no strong graphics
-// card, and left alone it asks for that 60 times a second. So its parts move in one beat, `fps` times a
-// second: every round and every keyframe is cut to that beat, and all of them step at the same moments.
+// card, and left alone it asks for that as often as the screen can show it. So its parts move in one beat,
+// `fps` times a second: every round and every keyframe is cut to that beat, and all step at the same moments.
+const NUMBER = /-?\d*\.?\d+/g
+/** What stands between two keyframes, `t` of the way; null where they do not say the same things. */
+const between = (a: string, b: string, t: number) => {
+  // `rotate(0)` to `rotate(9deg)`: the bare nought takes the other's unit.
+  const like = (v: string) => v.replace(/(-?\d*\.?\d+)(?:deg|px)?/g, '#')
+  if (!a || like(a) !== like(b)) return null
+  const from = a.match(NUMBER) ?? []
+  let i = 0
+  const longer = b.length >= a.length && /deg|px/.test(b) ? b : a
+  const to = b.match(NUMBER) ?? []
+  return longer.replace(NUMBER, () => String(+(Number(from[i]) + (Number(to[i]) - Number(from[i++])) * t).toFixed(2)))
+}
 const paced = (svg: string, fps: number) => {
   const frames = new Map<string, [number, string][]>()
   for (const [, name, body] of svg.matchAll(/@keyframes (\w+)\{((?:[^{}]*\{[^{}]*\})*)\}/g)) {
@@ -392,21 +420,22 @@ const paced = (svg: string, fps: number) => {
     frames.set(name!, stops.sort((a, b) => a[0] - b[0]))
   }
   const cut = new Map<string, string>()
-  const pct = (v: number) => `${+(v * 100).toFixed(2)}%`
   const out = svg.replace(/animation:(\w+) ([\d.]+)s ([^;"]*)infinite( alternate)?;animation-delay:-([\d.]+)s/g, (_, name: string, secs: string, how: string, back = '', delay: string) => {
     // Rounds of a few lengths only, so that parts share their keyframes.
     const grain = Number(secs) < 3 ? 0.5 : Number(secs) < 6 ? 1 : 2
     const beats = Math.max(1, Math.round(Number(secs) / grain)) * grain * fps
-    const id = `${name}${beats}${back && how.startsWith('ease') ? 'e' : ''}`
+    const isSwing = Boolean(back) && how.startsWith('ease')
+    const id = `${name}${beats}${isSwing ? 'e' : ''}`
     if (!cut.has(id)) {
-      const stops = frames.get(name)!.map(([at, set]): [number, string] => [Math.round(at * beats), set])
+      // A swing slows towards its ends, told in four even stretches; whatever travels goes evenly.
+      const stops = frames.get(name)!.flatMap(([at, set], i, all): [number, string][] => {
+        const next = all[i + 1]
+        const turns = isSwing && next ? [0.25, 0.5, 0.75].map((j): [number, string | null] => [at + (next[0] - at) * j, between(set, next[1], (1 - Math.cos(Math.PI * j)) / 2)]) : []
+        return [[at, set], ...turns.filter((t): t is [number, string] => t[1] !== null)]
+      }).map(([at, set]): [number, string] => [Math.round(at * beats), set])
       cut.set(id, `@keyframes ${id}{${stops.map(([at, set], i) => {
         const n = (stops[i + 1]?.[0] ?? at) - at
-        // A swing slows towards its ends, in few steps, as it is small; whatever travels goes evenly.
-        const m = Math.min(n, 9)
-        const ease = (j: number) => +((1 - Math.cos((Math.PI * j) / m)) / 2).toFixed(2)
-        const pace = n < 1 ? '' : id.endsWith('e') && m > 1 ? `linear(${times(m, j => `${ease(j)} ${pct(Math.round((j * n) / m) / n)} ${pct(Math.round(((j + 1) * n) / m) / n)}`).join()},1)` : `steps(${n})`
-        return `${pct(at / beats)}{${set}${pace && `;animation-timing-function:${pace}`}}`
+        return `${+((at / beats) * 100).toFixed(3)}%{${set}${n < 1 ? '' : `;animation-timing-function:steps(${n})`}}`
       }).join('')}}`)
     }
     return `animation:${id} ${beats / fps}s -${+(Math.round(Number(delay) * fps) / fps).toFixed(4)}s infinite${back}`
@@ -415,24 +444,23 @@ const paced = (svg: string, fps: number) => {
   const used = [...frames.keys()].filter(name => out.includes(`animation:${name} `))
   return out.replace(/@keyframes (\w+)\{(?:[^{}]*\{[^{}]*\})*\}/g, (all, name: string) => (used.includes(name) ? all : '')).replace('</style>', `${[...cut.values()].join('')}</style>`)
 }
-const CALM_FPS = 12
-const STIR_FPS = 16
 
 // Where words stir the window: one side, then the other.
 const PLACES = [[20, 190], [900, 470], [60, 760]] as const
 
-/** The whole window's scene; `was` is what it showed before. */
-export const sceneSvg = (id: string, stir: Stir, at: number, was: Stir = 'calm'): string | null => {
+/** The whole window's scene; `was` is what it showed before, `fps` how often it is drawn: 12, a little more while stirred, and 0 as often as the screen can. Without `hasLoose` nothing falls or flies, so nothing stirs either. */
+export const sceneSvg = (id: string, stir: Stir, at: number, was: Stir = 'calm', fps = 12, hasLoose = true): string | null => {
   const s = SCENES[id]
   const tones = TONES[id]
   if (!s || !tones) return null
-  const p = pen(at, false)
+  const p = pen(at, false, hasLoose)
   const layer = (isOn: boolean, body: string) => `<g opacity="${isOn ? 1 : 0}" style="animation:${isOn ? 'in 1.6s ease-out' : 'out 2.4s ease-in'} both">${body}</g>`
   const isSaying = stir === 'say' || stir === 'hush' || (stir === 'busy' && was === 'say')
-  const extra =
+  const extra = !hasLoose ? '' :
     (stir === 'busy' || stir === 'ebb' ? layer(stir === 'busy', s.stir(p)) : '') +
     (isSaying ? layer(stir === 'say', sheet(PLACES.map(([x, y], i) => `<g transform="translate(${x} ${y}) scale(1.15)">${s.say((name, delay, more = '') => `opacity="0" style="animation:${name} 5.4s ease-out infinite;animation-delay:-${((at + i * 1.8 + 5.4 - delay * 2) % 5.4).toFixed(2)}s;${more}"`)}</g>`).join(''))) : '')
-  return paced(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><style>${paint(tones.light)}@media (prefers-color-scheme:dark){${paint(tones.dark)}}${WIDTHS}${s.frames}${extra ? STIR : ''}${isSaying ? s.sayFrames : ''}${stir === 'still' ? '*{animation-play-state:paused!important}' : ''}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>${s.calm(p)}${extra}</svg>`, extra ? STIR_FPS : CALM_FPS)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><style>${paint(tones.light)}@media (prefers-color-scheme:dark){${paint(tones.dark)}}${WIDTHS}${s.frames}${extra ? STIR : ''}${isSaying ? s.sayFrames : ''}${stir === 'still' ? '*{animation-play-state:paused!important}' : ''}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>${s.calm(p)}${extra}</svg>`
+  return fps ? paced(svg, fps === 12 && extra ? 16 : fps) : svg
 }
 
 /** How long a message's arrival plays, in seconds, with its last part's delay. */

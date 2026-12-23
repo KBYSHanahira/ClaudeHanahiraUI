@@ -1,6 +1,6 @@
 {
   "name": "hanahira-claude-ui",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Hanahira UI: a status band above the prompt (context, limits, spend, tokens per second, agents)",
   "author": {
     "name": "Hanahira"

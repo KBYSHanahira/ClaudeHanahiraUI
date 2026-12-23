@@ -4,7 +4,7 @@
 
 <h3>セッションのすべてをひと目で。Claude は、より少ない手数でより多くを。</h3>
 
-![Version](https://img.shields.io/badge/version-2.0.0-d97757?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.1.0-d97757?style=for-the-badge)
 ![Skills](https://img.shields.io/badge/skills-Version_39-b23a63?style=for-the-badge)
 ![Themes](https://img.shields.io/badge/themes-10-6d4ab5?style=for-the-badge)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-262624?style=for-the-badge)
@@ -81,8 +81,19 @@ Compose のボリュームの削除（`docker compose down -v` または `--volu
 
 選んだテーマは Claude のアカウントごとに記憶されるので、同じマシンを使う人もそれぞれのテーマを保てます。選ぶまでは Claude 本来の見た目のままです。
 
+**Settings → Effects** で細かく調整できます。
+
+| 効果 | 選択肢 |
+| :-- | :-- |
+| **Scene behind the chat**（背景の風景） | オン、またはオフ（配色だけ） |
+| **Falling petals**、**Rain**、**Flying leaves** など（舞うもの） | テーマの中で降ったり舞ったりするもの。オフにしても背景の絵は残ります。テーマごとに記憶 |
+| **Smoothness**（なめらかさ） | 毎秒 12、30、60、120 フレーム、または Unlimited（画面が表示できるだけ） |
+| **Rest when idle**（休止） | 90 秒間作業がなければ静止、または動き続ける |
+| **Answer as Claude writes**（反応） | 風景、新しい言葉、スピナーが反応する、または静かなまま |
+| **Message shapes**（メッセージの形） | テーマの形、またはアプリの形 |
+
 > [!TIP]
-> **性能の低いパソコンでは：** バンドの負荷はごくわずかです。風景の描き直しは毎秒 12〜16 回だけで、90 秒間作業がなければ静止します。それでも重いときは、システムの設定で動きを減らすか、Claude 本来の見た目に戻してください。
+> **性能の低いパソコンでは：** バンドの負荷はごくわずかです。風景の描き直しは、変更しないかぎり毎秒 12〜16 回だけで、90 秒間作業がなければ静止します。それでも重いときは **Settings → Effects** で風景をオフにしてください。配色はそのまま残ります。
 
 ## スキル
 
@@ -120,7 +131,7 @@ Compose のボリュームの削除（`docker compose down -v` または `--volu
 バンドの **Settings** を押します。
 
 - **使用量：** プロジェクト、セッション、日ごとの費用・時間・トークンを、7 日、30 日、90 日、全期間で表示します。Claude Code がこのマシンに残しているチャットからマシン上で集計し、外部には何も送りません。
-- **テーマ：** 上の 10 種類。
+- **テーマと Effects：** 上の 10 種類と、その動き方。
 - **レベル：** 使用中のレベルと、このプロジェクトの新しいチャットが始まるレベル。
 - **履歴の削除：** 確認のうえ、選んだプロジェクトのチャットをこのマシンから削除します。元には戻せません。プロジェクト自体のファイルは残ります。
 
@@ -152,7 +163,7 @@ scripts/install-ssh.sh
 
 その後、Desktop で **新しいセッション** を開きます。
 
-- このコピーが使われているときは、バンドのフッターに `v2.0.0` と `SSH` が表示されます。
+- このコピーが使われているときは、バンドのフッターに `v2.1.0` と `SSH` が表示されます。
 - スキルはこのクローンのもの（`hanahira-claude-ui-ssh:` の名前）になります。アカウントのコピーは、このホストでだけ無効になります。
 - スキルをアカウントのものに戻すには `HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh` を実行します。選択は記憶され、`HANAHIRA_SSH_SKILLS=1` で取り消せます。
 
@@ -180,6 +191,11 @@ curl -fsSL https://raw.githubusercontent.com/KBYSHanahira/ClaudeHanahiraUI/main/
 | SSH 接続先 | クローンで `git pull` のあと `scripts/install-ssh.sh` |
 
 </details>
+
+### 2.1.0 の新しい点
+
+- Effects：テーマの風景のなめらかさを選び、風景、その中で舞うもの（花びら、雨、葉など）、ほかの効果を一つずつオフにできます
+- 枝や花びらの揺れがよりなめらかに
 
 ### 2.0.0 の新しい点
 

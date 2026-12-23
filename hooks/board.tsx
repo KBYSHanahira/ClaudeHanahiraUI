@@ -1,10 +1,10 @@
 // The settings page: the mode's levels and the projects at the side, and what the work on this
 // machine came to. Drawn from what it is handed; the hooks that read and write are in register.tsx.
-import type { Board, Level } from '../types'
+import type { Board, Level, Look } from '../types'
 import { markSvg } from './bots'
 import { clip, fmtCost, fmtElapsed, fmtTokens, HUE, INK } from './chat'
 import { switchRow, type Kit as Controls } from './controls'
-import { sceneCard } from './scenes'
+import { looseName, sceneCard } from './scenes'
 import { THEMES } from './themes'
 import { activitySvg, dotSvg, makerSvg, projectNames, sparkSvg, stackSvg, summary, waitSvg, type Ledger, type Metric } from './ledger'
 import type { EngineInterface } from 'claude-code'
@@ -21,7 +21,7 @@ const METRICS: { key: Metric; word: string; title: string; show: (v: number) => 
   { key: 'ms', word: 'Time', title: 'Agent time', show: v => fmtElapsed(v / 1000) },
   { key: 'tok', word: 'Tokens', title: 'Tokens', show: fmtTokens },
 ]
-const TAB = { overview: 'Overview', sessions: 'Sessions', activity: 'Activity', projects: 'Projects', theme: 'Theme' } as const
+const TAB = { overview: 'Overview', sessions: 'Sessions', activity: 'Activity', projects: 'Projects', theme: 'Theme', effects: 'Effects' } as const
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const shortDay = (d: string) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`
 const stamp = (at: number) => {
@@ -54,6 +54,9 @@ export type BoardProps = {
   /** The theme this person wears, null for Claude's own; `known` when their account is, so that it is kept. */
   theme: { id: string | null; known: boolean }
   onTheme: (id: string | null) => void
+  /** How that theme behaves. */
+  look: Look
+  onLook: (change: Partial<Look>) => void
   onView: (v: Partial<Board>) => void
   onLevel: (l: Level | 'off') => void
   onSaved: (l: Level | 'off') => void
@@ -115,7 +118,7 @@ export const boardView = (kit: Kit, o: BoardProps) => {
       {cell(value, 9, picked !== p)}
     </Box>
   )
-  const tabs = (rows.length === 0 ? ['overview', 'theme'] : ['overview', 'sessions', ...(wide ? [] : ['activity', 'projects']), 'theme']) as Board['tab'][]
+  const tabs = (rows.length === 0 ? ['overview', 'theme', 'effects'] : ['overview', 'sessions', ...(wide ? [] : ['activity', 'projects']), 'theme', 'effects']) as Board['tab'][]
   const tab = tabs.includes(o.view.tab) ? o.view.tab : o.view.tab === 'activity' ? 'sessions' : 'overview'
   const side = (
     <Box flexDirection="column" rowGap={1} flexShrink={0} {...(wide ? { width: 38 } : {})}>
@@ -322,7 +325,7 @@ export const boardView = (kit: Kit, o: BoardProps) => {
         <Text size="title" weight="semibold">Theme</Text>
         <Text dimColor>
           {o.theme.known
-            ? 'Each has colours and a moving scene, by day and by night, that stirs in its own way as words arrive and as Claude writes code. Kept for your Claude account alone: others on this machine keep their own.'
+            ? 'Each has colours and a moving scene, by day and by night, that stirs in its own way as words arrive and as Claude writes code. Fine-tune it under Effects. Kept for your Claude account alone.'
             : 'Each has colours and a moving scene, by day and by night, that stirs in its own way as words arrive and as Claude writes code. Claude has not said which account this is, so a theme picked now lasts for this session.'}
         </Text>
       </Box>
@@ -332,7 +335,40 @@ export const boardView = (kit: Kit, o: BoardProps) => {
       </Box>
     </Box>
   )
-  const main = tab === 'theme' ? themes : !o.ledger || rows.length === 0 ? (
+  const FPS = [12, 30, 60, 120, 0] as const
+  // One effect: what it is and does at the left, its switch at the right. In a low window the names alone, as a page taller than it will not stay scrolled.
+  const isLow = o.bodyRows < (wide ? 34 : 44)
+  const effect = (key: string, title: string, about: string, control: ReturnType<typeof switchRow> | null) => (
+    <Box key={`fx-${key}`} flexDirection="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" columnGap={3} rowGap={0.5} {...card}>
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} width={36} minWidth={0}>
+        <Text weight="semibold">{title}</Text>
+        {isLow ? null : <Text dimColor>{about}</Text>}
+      </Box>
+      {control ?? <Text dimColor>Comes with the scene</Text>}
+    </Box>
+  )
+  const onOff = (key: string, title: string, isOn: boolean, set: (v: boolean) => void) =>
+    switchRow(kit, { seats: [true, false].map(v => ({ key: `fx-${key}-${v ? 'on' : 'off'}`, word: v ? 'On' : 'Off', title: `${title}: ${v ? 'on' : 'off'}` })), lit: isOn ? 0 : 1, quiet: !isOn, onPress: i => set(i === 0) })
+  const toggle = (key: 'scene' | 'react' | 'rest' | 'shapes', title: string) => onOff(key, title, o.look[key], v => o.onLook({ [key]: v }))
+  // Named after what the worn theme has, and kept for that theme alone.
+  const id = o.theme.id
+  const loose = (id && looseName(id)) || 'What falls and flies'
+  const others = o.look.off.filter(x => x !== id)
+  const effects = (
+    <Box flexDirection="column" flexGrow={1} flexShrink={1} width={0} minWidth={0} rowGap={1}>
+      <Box flexDirection="column">
+        <Text size="title" weight="semibold">Effects</Text>
+        <Text dimColor>{o.theme.id === null ? "How a theme behaves. You wear Claude's own look, which has none of these: pick a theme first." : `How your theme behaves${o.theme.known ? '. Kept for your Claude account alone.' : ', for this session.'}`}</Text>
+      </Box>
+      {effect('scene', 'Scene behind the chat', 'Off leaves the colours alone, and takes no work from the computer.', toggle('scene', 'Scene'))}
+      {effect('loose', loose, 'Off keeps the picture behind the chat, with nothing falling or flying over it, also while Claude writes. For this theme alone.', o.look.scene && id ? onOff('loose', loose, !o.look.off.includes(id), v => o.onLook({ off: v ? others : [...others, id] })) : null)}
+      {effect('fps', 'Smoothness', 'Frames a second. More is smoother and works the computer harder; 12 suits a slow one.', o.look.scene ? switchRow(kit, { seats: FPS.map(f => ({ key: `fx-fps-${f}`, word: f ? String(f) : 'Unlimited', title: f ? `${f} frames a second` : 'As many frames as the screen can show' })), lit: FPS.indexOf(o.look.fps), seat: 64, onPress: i => o.onLook({ fps: FPS[i]! }) }) : null)}
+      {effect('rest', 'Rest when idle', 'The scene stands still after 90 seconds with nobody at work.', o.look.scene ? toggle('rest', 'Rest when idle') : null)}
+      {effect('react', 'Answer as Claude writes', 'The scene stirs, new words arrive with an effect, and the spinner has a picture.', toggle('react', 'Answer as Claude writes'))}
+      {effect('shapes', 'Message shapes', "Messages and tool rows in the theme's own shapes.", toggle('shapes', 'Message shapes'))}
+    </Box>
+  )
+  const main = tab === 'theme' ? themes : tab === 'effects' ? effects : !o.ledger || rows.length === 0 ? (
     <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0} rowGap={1}>
       <Text size="title" weight="semibold">All projects</Text>
       <Text dimColor>
@@ -375,7 +411,7 @@ export const boardView = (kit: Kit, o: BoardProps) => {
     <Box flexDirection={wide ? 'row' : 'column'} flexShrink={0} columnGap={3} rowGap={1} paddingX={2} paddingY={1}>
       {wide || rows.length === 0 ? side : null}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} {...(wide ? { width: 0 } : {})} minWidth={0} rowGap={1}>
-        {switchRow(kit, { seats: tabs.map(t => ({ key: `tab-${t}`, word: TAB[t], title: `Show ${TAB[t].toLowerCase()}` })), lit: tabs.indexOf(tab), seat: 74, onPress: i => o.onView({ tab: tabs[i]!, asking: false }) })}
+        {switchRow(kit, { seats: tabs.map(t => ({ key: `tab-${t}`, word: TAB[t], title: `Show ${TAB[t].toLowerCase()}` })), lit: tabs.indexOf(tab), seat: wide ? 74 : 62, onPress: i => o.onView({ tab: tabs[i]!, asking: false }) })}
         <Box flexDirection="row">{main}</Box>
       </Box>
     </Box>

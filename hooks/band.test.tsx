@@ -22,6 +22,8 @@ const host = (on: On, over: { account?: string; store?: Record<string, unknown>;
   const toasts: string[] = []
   // Every theme the app was told to wear, by its name.
   const worn: string[] = []
+  // And whether each came with a scene, and with message shapes.
+  const parts: string[] = []
   const clock = mock.clock(on, { now: Date.parse('2027-01-15T05:00:00.000Z') })
   mock.store(on, over.store ?? {})
   on('session.root', () => ({ value: ROOT }))
@@ -32,7 +34,7 @@ const host = (on: On, over: { account?: string; store?: Record<string, unknown>;
   on('session.usage', () => ({ value: USAGE }) as never)
   on('session.authorize', () => ({ value: null }) as never)
   on('session.identity', () => ({ value: { kind: 'oauth-token', ...(over.account ? { accountId: over.account } : {}) } }) as never)
-  on('theme.set', (_, e) => (worn.push((e as { colors?: { label: string } }).colors?.label ?? '?'), { value: { isDrawn: true, requestId: 'theme' } }) as never)
+  on('theme.set', (_, e) => (parts.push(`${'backdrop' in e ? 'scene' : '-'} ${'style' in e ? 'shapes' : '-'}`), worn.push((e as { colors?: { label: string } }).colors?.label ?? '?'), { value: { isDrawn: true, requestId: 'theme' } }) as never)
   on('theme.clear', () => (worn.push('own'), { value: { isDrawn: false, reason: 'cleared' } }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   // The kit has no conversation to swap: one that goes through is in handlers.spec.ts.
@@ -52,7 +54,7 @@ const host = (on: On, over: { account?: string; store?: Record<string, unknown>;
     return { value: undefined }
   })
   on('ui.log', () => ({ value: undefined }))
-  return { clock, sent, toasts, worn }
+  return { clock, sent, toasts, worn, parts }
 }
 /** Whether the drawing says `what`, in words or in a picture's alt. */
 const shows = async (ui: { drawn: () => Promise<unknown> }, what: string) => JSON.stringify(await ui.drawn()).includes(what)
@@ -165,6 +167,42 @@ describe('the band in the engine', () => {
     expect(await shows(page, 'Cherry blossom, in use')).toBe(true)
     await page.press({ key: 'theme-own' })
     expect(worn).toEqual(['Cherry blossom', 'own'])
+  })
+  test('the effects: each is worn at once, kept for the account, and read again by a new session', async ($, on) => {
+    const { parts } = host(on, { account: 'me', store: { 'theme:me': 'pine', 'look:me': { fps: 60, shapes: false, scene: 'odd' } } })
+    await $.session.start(start)
+    expect(parts).toEqual(['scene -'])
+    const scene = async () => {
+      const drawn = await $.ui.mount({ plugin: 'hanahira-claude-ui', component: 'Backdrop', requestId: 'x', surface: 'desktop', props: { scene: 'pine', plugin: 'hanahira-claude-ui', glass: false } } as never)
+      const has = await shows(drawn, 'steps(')
+      await drawn.unmount()
+      return has
+    }
+    const page = await $.ui.mount(PAGE)
+    await page.press({ key: 'tab-effects' })
+    expect(await shows(page, '60, in use')).toBe(true)
+    await page.press({ key: 'fx-fps-0' })
+    expect([await shows(page, 'Unlimited, in use'), await scene()]).toEqual([true, false])
+    await page.press({ key: 'fx-fps-30' })
+    expect(await scene()).toBe(true)
+    // The petals, rain or here the fireflies alone: gone from the picture, which stays; another theme keeps its own.
+    const flies = async (scene = 'pine') => {
+      const drawn = await $.ui.mount({ plugin: 'hanahira-claude-ui', component: 'Backdrop', requestId: 'x', surface: 'desktop', props: { scene, plugin: 'hanahira-claude-ui', glass: false } } as never)
+      const has = [await shows(drawn, scene === 'pine' ? 'animation:fly' : 'animation:rain'), await shows(drawn, '<svg')]
+      await drawn.unmount()
+      return has
+    }
+    expect([await flies(), await shows(page, 'Fireflies')]).toEqual([[true, true], true])
+    await page.press({ key: 'fx-loose-off' })
+    expect([await flies(), await flies('hydrangea'), parts.length]).toEqual([[false, true], [true, true], 1])
+    await page.press({ key: 'fx-loose-on' })
+    expect(await flies()).toEqual([true, true])
+    // The scene off: the colours stay, with no backdrop, and what only the scene has is not offered.
+    await page.press({ key: 'fx-scene-off' })
+    expect(parts).toEqual(['scene -', '- -'])
+    expect(await shows(page, 'fx-fps-30')).toBe(false)
+    await page.press({ key: 'fx-shapes-on' })
+    expect(parts.at(-1)).toBe('- shapes')
   })
   test('a new session wears what its account picked before', async ($, on) => {
     const { worn } = host(on, { account: 'you', store: { 'theme:you': 'pine' } })

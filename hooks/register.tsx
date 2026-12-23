@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Agent, Board, Info, Level, Outcome, Skill, Stats, Tokens, Usage } from '../types'
+import type { Agent, Board, Info, Level, Outcome, Skill, Stats, Tokens, Usage, Look } from '../types'
 import { agentChipParts, agentSpec, agentStats, kindLabel, prettyModel, settledStatus, shellFates, taskNotices, visibleAgents } from './agents'
 import {
   HUE,
@@ -28,7 +28,7 @@ import { crudeRisk, dangerous } from './guard'
 import { cellNeed, cellSvg, dividerSvg, fillSvg, headSvg, metaSvg, saveSvg, seamSvg, skillChipSvg, skillWord, settingsSvg, skillsLabelSvg, stateSvg } from './hud'
 import { readLedger, type Ledger } from './ledger'
 import { asLevel, asSkill, compactInstructions, defaultNote, fromPerson, hanahiraPart, levelIn, modeFrom, modeNote, modeSwitch, noteMode, skillCommand, summaryNoted, turnNote, type ModeRow } from './mode'
-import { ARRIVAL, arrivalSvg, sceneSvg, spriteSvg, STYLES, type Stir } from './scenes'
+import { ARRIVAL, arrivalSvg, SCENE_IDS, sceneSvg, spriteSvg, STYLES, type Stir } from './scenes'
 import { THEMES } from './themes'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from './version'
 
@@ -355,7 +355,7 @@ const startRest = async ($: EngineInterface) => {
   // The theme's scene holds still from then too, and costs nothing until Claude works again.
   const mine = idleSince
   $.clock.after(SLEEP_AFTER_MS, () => {
-    if (worn && mine === idleSince && !turnBeat) void update($, stir, now => (now === 'calm' ? 'still' : now)).catch(() => undefined)
+    if (worn && look.rest && mine === idleSince && !turnBeat) void update($, stir, now => (now === 'calm' ? 'still' : now)).catch(() => undefined)
   })
 }
 const wakeScene = async ($: EngineInterface) => {
@@ -495,18 +495,42 @@ const themeKey = async ($: EngineInterface): Promise<string | null> => {
   // A sign-in whose account is not told yet is nobody's: another's theme must not be shown for it.
   return accountId ? `theme:${accountId}` : ['claude.ai', 'console', 'oauth-token', 'none'].includes(String(kind)) ? null : `theme:${kind}`
 }
+// How the person wants their theme to behave, kept beside it by their account; told to the drawings by the atom.
+const LOOK: Look = { scene: true, fps: 12, react: true, rest: true, off: [], shapes: true }
+const asLook = (v: unknown): Look => {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<Look>
+  const on = (k: 'scene' | 'react' | 'rest' | 'shapes') => (typeof o[k] === 'boolean' ? o[k] : LOOK[k])
+  return { scene: on('scene'), fps: ([12, 30, 60, 120, 0] as const).find(f => f === o.fps) ?? LOOK.fps, react: on('react'), rest: on('rest'), off: SCENE_IDS.filter(id => Array.isArray(o.off) && o.off.includes(id)), shapes: on('shapes') }
+}
+const lookAtom = atom({ plugin: 'hanahira-claude-ui', key: 'look' } as const, LOOK)
+let look = LOOK
+const lookKey = (key: string) => key.replace(/^theme:/, 'look:')
+const lookNow = async ($: EngineInterface): Promise<Look> => {
+  const key = await themeKey($).catch(() => null)
+  // With no account told, it lasts as long as the session.
+  return asLook(await (key ? $.store.get(lookKey(key)) : read($, lookAtom)).catch(() => null))
+}
+const setLook = async ($: EngineInterface, to: Look) => {
+  look = to
+  await update($, lookAtom, () => to)
+}
 // The theme this copy of the plugin set; the engine takes it back when the plugin is loaded again.
 let worn: string | null = null
+let wornAs = ''
+/** Whether the worn theme's scene and messages answer as Claude writes: they do it with what falls and flies. */
+const isLively = () => worn !== null && look.react && !look.off.includes(worn)
+const wearing = (id: string | null) => `${id} ${look.scene} ${look.shapes}`
 const putOn = async ($: EngineInterface, id: string | null) => {
   const theme = THEMES.find(t => t.id === id)
   if (theme) {
     // No blur: over a moving scene it took four fifths of the work, a whole processor core without a strong graphics card.
-    const look = { colors: theme.colors, backdrop: { scene: theme.id, glass: { blur: 0, opacity: 0.55 } } }
+    const parts = { colors: theme.colors, ...(look.scene ? { backdrop: { scene: theme.id, glass: { blur: 0, opacity: 0.55 } } } : {}) }
     // An app that knows no `style` refuses the whole theme: it gets the rest.
-    await $.theme.set({ ...look, style: STYLES[theme.id] }).catch(() => $.theme.set(look))
+    await (look.shapes ? $.theme.set({ ...parts, style: STYLES[theme.id] }).catch(() => $.theme.set(parts)) : $.theme.set(parts))
   }
   else await $.theme.clear()
   worn = theme?.id ?? null
+  wornAs = wearing(worn)
 }
 /** The person's theme, null for Claude's own, and whether their account is known. */
 const themeNow = async ($: EngineInterface): Promise<{ id: string | null; known: boolean }> => {
@@ -518,7 +542,9 @@ const themeNow = async ($: EngineInterface): Promise<{ id: string | null; known:
 /** Has this session wear the theme its person picked, here or in another session. Another plugin's is left alone. */
 const wearTheme = async ($: EngineInterface) => {
   const { id } = await themeNow($)
-  if (id !== worn) await putOn($, id)
+  const kept = await lookNow($)
+  if (JSON.stringify(kept) !== JSON.stringify(look)) await setLook($, kept)
+  if (id !== worn || (id && wearing(id) !== wornAs)) await putOn($, id)
 }
 const stir = atom({ plugin: 'hanahira-claude-ui', key: 'stir' } as const, 'calm' as Stir)
 let stirred = 0
@@ -537,7 +563,7 @@ const settleScene = ($: EngineInterface) => {
   then(4000, now => (now === 'busy' ? 'ebb' : 'hush'), () => void then(2600, () => 'calm'))
 }
 // The scene last drawn: a redraw for any other reason hands back the same picture, or it would start again.
-let drawnScene: { scene: string; stir: Stir; svg: string | null } = { scene: '', stir: 'calm', svg: null }
+let drawnScene: { scene: string; stir: Stir; fps: number; hasLoose: boolean; svg: string | null } = { scene: '', stir: 'calm', fps: 0, hasLoose: true, svg: null }
 // How long the scene has moved, in seconds, as last drawn at `drawn`: it goes on from where it stood still.
 let sceneTime = { at: 0, drawn: 0 }
 // When words of a reply last came in, and what each message arrived with: null for one that was there before.
@@ -550,6 +576,17 @@ const pickTheme = async ($: EngineInterface, id: string | null) => {
   if (key) await (id ? $.store.set(key, id) : $.store.delete(key))
   await putOn($, id)
   // A theme just picked is seen moving, however long nobody was at work.
+  await quiet(async () => (await wakeScene($), await startRest($)))
+  await update($, counted, n => (n ?? 0) + 1)
+}
+/** One of the theme's effects changed on the settings page: worn at once, and kept for the account. */
+const pickLook = async ($: EngineInterface, change: Partial<Look>) => {
+  const to = asLook({ ...look, ...change })
+  const key = await themeKey($).catch(() => null)
+  if (key) await $.store.set(lookKey(key), to)
+  await setLook($, to)
+  if (worn && wearing(worn) !== wornAs) await putOn($, worn)
+  // Seen moving at once, as with a theme just picked.
   await quiet(async () => (await wakeScene($), await startRest($)))
   await update($, counted, n => (n ?? 0) + 1)
 }
@@ -1328,11 +1365,11 @@ export const register: Register = on => {
       for await (const c of stream) {
         yield c
         if (aid0) continue
-        if (c.kind === 'tool') writing.left = !worn ? Infinity : c.name === 'Bash' ? 400 : /^(Edit|MultiEdit|Write|NotebookEdit)$/.test(c.name) ? 0 : Infinity
+        if (c.kind === 'tool') writing.left = !isLively() ? Infinity : c.name === 'Bash' ? 400 : /^(Edit|MultiEdit|Write|NotebookEdit)$/.test(c.name) ? 0 : Infinity
         else if (c.kind === 'input' && !writing.isStirred && typeof c.json === 'string' && (writing.left -= c.json.length) < 0) {
           writing.isStirred = true
           void stirScene($, 'busy').catch(() => undefined)
-        } else if (c.kind === 'text' && worn) {
+        } else if (c.kind === 'text' && isLively()) {
           spokenAt = performance.now()
           if (!isSpeaking) void stirScene($, 'say').catch(() => undefined)
           isSpeaking = true
@@ -1798,11 +1835,13 @@ export const register: Register = on => {
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
     if ((e.surface !== 'desktop' && e.surface !== 'mobile') || e.props.plugin !== $.plugin.name) return next(e)
     const now = await read($, stir)
+    const { fps, off } = asLook(await read($, lookAtom))
     const { scene } = e.props
-    if (scene !== drawnScene.scene || now !== drawnScene.stir) {
+    const hasLoose = !off.includes(scene)
+    if (scene !== drawnScene.scene || now !== drawnScene.stir || fps !== drawnScene.fps || hasLoose !== drawnScene.hasLoose) {
       const drawn = performance.now() / 1000
       sceneTime = { at: sceneTime.at + (drawnScene.stir === 'still' ? 0 : drawn - sceneTime.drawn), drawn }
-      drawnScene = { scene, stir: now, svg: sceneSvg(scene, now, sceneTime.at, scene === drawnScene.scene ? drawnScene.stir : 'calm') }
+      drawnScene = { scene, stir: now, fps, hasLoose, svg: sceneSvg(scene, now, sceneTime.at, scene === drawnScene.scene ? drawnScene.stir : 'calm', fps, hasLoose) }
     }
     if (!drawnScene.svg) return next(e)
     const { Svg } = $.ui.resolve(e)
@@ -1811,7 +1850,7 @@ export const register: Register = on => {
 
   // A reply's words arrive with a thing of the theme behind their first lines. It plays once.
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
-    if (!worn || e.surface !== 'desktop' || !e.requestId) return next(e)
+    if (!worn || !isLively() || e.surface !== 'desktop' || !e.requestId) return next(e)
     if (!arrivals.has(e.requestId)) arrivals.set(e.requestId, performance.now() - spokenAt < 3000 ? (arrivalSvg(worn)?.svg ?? null) : null)
     const svg = arrivals.get(e.requestId)
     if (!svg) return next(e)
@@ -1831,7 +1870,7 @@ export const register: Register = on => {
 
   // Beside the words that say Claude is at work, a thing from the theme's scene.
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
-    const sprite = worn && e.surface === 'desktop' ? spriteSvg(worn) : null
+    const sprite = worn && look.react && e.surface === 'desktop' ? spriteSvg(worn) : null
     if (!sprite || e.surface !== 'desktop') return next(e)
     const { Box, Svg } = $.ui.resolve(e)
     return (
@@ -1843,13 +1882,14 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: BOARD }, async ($, e) => {
-    const [view, mode, where, now, saved, theme] = await Promise.all([
+    const [view, mode, where, now, saved, theme, kept] = await Promise.all([
       read($, board),
       read($, skill),
       read($, info),
       $.clock.now(),
       savedLevel($),
       themeNow($),
+      read($, lookAtom),
       read($, counted), // only to be redrawn with new figures
     ])
     void refreshHistory($).catch(() => undefined)
@@ -1872,6 +1912,8 @@ export const register: Register = on => {
       failed: history.failed,
       deleting: history.deleting,
       theme,
+      look: asLook(kept),
+      onLook: c => void pickLook($, c).catch(told('the effect could not be changed; press it again')),
       onTheme: id => void pickTheme($, id).catch(told('the theme could not be changed; press it again')),
       onView: v => void update($, board, old => ({ ...FIRST_VIEW, ...old, ...v })).catch(() => undefined),
       onLevel: l => void pressLevel($, l).catch(told('Claude could not be told; press the level again')),

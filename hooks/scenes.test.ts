@@ -18,26 +18,33 @@ describe('the scenes', () => {
     expect(new Set(SCENE_IDS.map(id => arrivalSvg(id)!.svg)).size).toBe(10)
     for (const { id } of THEMES) expect([id, !!TONES[id], !!spriteSvg(id), !!STYLES[id]]).toEqual([id, true, true, true])
     expect(sceneSvg('none', 'calm', 0)).toBe(null)
+    // With what falls and flies left out, the rest of the picture stays, and no stir brings it back.
+    for (const id of SCENE_IDS) {
+      const bare = sceneSvg(id, 'calm', 9, 'calm', 12, false)!
+      expect([id, bare.length < sceneSvg(id, 'calm', 9)!.length, bare.length > 4000, bare === sceneSvg(id, 'busy', 9, 'say', 12, false)]).toEqual([id, true, true, true])
+    }
   })
   // Past 55,000 characters, or with any of these in it, the app may leave a scene blank.
   test('each is within what the app draws, calm or stirred', () => {
     for (const id of SCENE_IDS)
-      for (const stir of ['still', 'calm', 'busy', 'ebb', 'say', 'hush'] as const) {
-        const svg = sceneSvg(id, stir, 1234.5, 'say')!
+      for (const [stir, fps] of (['still', 'calm', 'busy', 'ebb', 'say', 'hush'] as const).flatMap(s => ([12, 120, 0] as const).map(f => [s, f] as const))) {
+        const svg = sceneSvg(id, stir, 1234.5, 'say', fps)!
         expect([id, stir, svg.length < 55_000, /href|url\(|&|<!|NaN|undefined|<image|data:/.exec(svg)?.[0]]).toEqual([id, stir, true, undefined])
       }
   })
   // Free-running, one scene took a whole processor core.
   test('every endless movement keeps to one beat, and none runs while nobody is at work', () => {
     for (const id of SCENE_IDS) {
-      for (const [stir, fps] of [['calm', 12], ['busy', 16], ['say', 16]] as const) {
-        const svg = sceneSvg(id, stir, 1234.5)!
+      for (const [stir, fps] of [['calm', 12], ['busy', 16], ['say', 16], ['busy', 30], ['calm', 60], ['say', 120]] as const) {
+        const svg = sceneSvg(id, stir, 1234.5, 'calm', fps === 16 ? 12 : fps)!
         const moves = [...svg.matchAll(/animation:(\w+) ([\d.]+)s -([\d.]+)s infinite/g)]
         expect([id, stir, moves.length > 0, svg.split(/animation:[^;"}]*infinite/).length - 1]).toEqual([id, stir, true, moves.length])
         for (const [, name, secs, delay] of moves) {
           expect([id, name, svg.includes(`@keyframes ${name}{`), [secs, delay].every(v => Math.abs(Number(v) * fps - Math.round(Number(v) * fps)) < 0.01)]).toEqual([id, name, true, true])
         }
       }
+      // Unlimited: as the movements were written, at the screen's own rate.
+      expect(sceneSvg(id, 'busy', 9, 'calm', 0)).not.toContain('steps(')
       expect(sceneSvg(id, 'still', 9)).toContain('*{animation-play-state:paused!important}')
       expect(sceneSvg(id, 'calm', 9)).not.toContain('paused')
     }
