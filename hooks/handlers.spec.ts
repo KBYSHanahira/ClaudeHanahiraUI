@@ -140,6 +140,52 @@ describe('handlers against kept state', () => {
   // The kept state is this block's alone: no other test file may find it set.
   const done = () => void ((globalThis as { __bandState?: unknown }).__bandState = undefined)
 
+  test('the theme\'s scene stirs while code is written, then settles', async () => {
+    state.clear()
+    timers.length = 0
+    const $ = live()
+    const themed = engine({ ...$, session: { ...$.session, identity: async () => ({ kind: 'oauth-token', accountId: 'me' }) }, store: { get: async (k: string) => (k === 'theme:me' ? 'pine' : undefined) }, theme: { set: async () => ({ isDrawn: true }), clear: async () => ({ isDrawn: false }) } })
+    await one('session.start')(themed, {}, async () => 's')
+    const step = (name: string, json: string) => drain(one('turn.step')(themed, {}, () => stream([{ kind: 'tool', index: 0, id: 't', name }, { kind: 'input', index: 0, json }], null)))
+    await step('Read', '{"file_path":"/x"}')
+    await step('Bash', '{"command":"ls"}')
+    expect(state.get('stir') ?? 'calm').toBe('calm')
+    timers.length = 0
+    await step('Write', '{"content":"let a"}')
+    expect(state.get('stir')).toBe('busy')
+    const seen: unknown[] = []
+    for (let i = 0; i < 2; i++) {
+      for (const f of timers.splice(0)) await f()
+      await new Promise(r => setTimeout(r, 5))
+      seen.push(state.get('stir'))
+    }
+    expect(seen).toEqual(['ebb', 'calm'])
+    // Nobody at work for a while: it stands still, and a new turn sets it moving again.
+    timers.length = 0
+    await one('turn.complete')(themed, { reason: 'end', durationMs: 5 }, async () => 'c')
+    for (const f of timers.splice(0)) await f()
+    await new Promise(r => setTimeout(r, 5))
+    expect(state.get('stir')).toBe('still')
+    await one('turn.start')(themed, {}, async () => 't')
+    expect(state.get('stir')).toBe('calm')
+    // Words stir it in their own way, and code in the same answer goes before them.
+    const words = { kind: 'text', index: 0, text: 'Hello there' }
+    await drain(one('turn.step')(themed, {}, () => stream([words], null)))
+    expect(state.get('stir')).toBe('say')
+    // The reply just said arrives with the theme's effect behind its words, which stay whole.
+    const g = globalThis as unknown as { h: unknown }
+    const had = g.h
+    g.h = (type: unknown, props: unknown, ...children: unknown[]) => ({ type, props, children })
+    const reply = await one('ui.render:{"component":"AssistantMessage"}')(engine({ ...themed, ui: { log() {}, resolve: () => ({ Box: 'Box', Svg: 'Svg' }) } }), { surface: 'desktop', requestId: 'new', props: { text: 'Hello there', isFirstOfReply: true } }, async () => 'THE WORDS')
+    g.h = had
+    expect([JSON.stringify(reply).includes('@keyframes y'), JSON.stringify(reply).includes('THE WORDS')]).toEqual([true, true])
+    await drain(one('turn.step')(themed, {}, () => stream([words, { kind: 'tool', index: 1, id: 't', name: 'Edit' }, { kind: 'input', index: 1, json: '{"a":1}' }, words], null)))
+    expect(state.get('stir')).toBe('busy')
+    // Back to the app's own look, for the tests that follow.
+    await one('session.start')(engine({ ...themed, store: { get: async () => undefined } }), {}, async () => 's')
+    done()
+  })
+
   test('a compaction keeps the mode: told to the summarizer, noted after the summary, read back by the band', async () => {
     state.clear()
     const $ = live()
@@ -207,6 +253,12 @@ describe('handlers against kept state', () => {
     expect(noteMode(text)).toEqual({ on: true, loaded: ['core', 'mcp'] })
     await submit($, { text: 'and again' }, async () => 'ok')
     expect(appended).toHaveLength(1)
+    // Told by the kept state alone, which a reload leaves and a new conversation does not have.
+    expect(String(state.get('noted'))).toContain('(u1)')
+    state.delete('noted')
+    await submit($, { text: 'elsewhere' }, async () => 'ok')
+    expect(appended).toHaveLength(2)
+    appended.pop()
     // Read back inside a reminder under the plugin's line, it still counts as the note.
     expect(noteMode(`<system-reminder>\nhanahira-claude-ui-ssh:\n${text}\n</system-reminder>`)).toEqual({ on: true, loaded: ['core', 'mcp'] })
     // A summary the hook already noted gets no second note; nor does one while the mode is OFF.
@@ -310,7 +362,7 @@ describe('handlers against kept state', () => {
     done()
   })
 
-  test('the band plays each one-shot once: a level picked springs its pill, the end of a turn makes the bot and the dot react', async () => {
+  test('the band plays each one-shot once: a level picked springs its pill, the end of a turn makes the octopus and the dot react', async () => {
     state.clear()
     const g = globalThis as { h?: unknown; Fragment?: unknown }
     const keep = { h: g.h, Fragment: g.Fragment }
@@ -340,24 +392,24 @@ describe('handlers against kept state', () => {
       expect(svgOf(await draw(), 'Ultra, in use')).toContain('class="pick"')
       // The clock moves on (500 ms a reading here): the pick has played and is not sent again.
       expect(svgOf(await draw(), 'Ultra, in use')).not.toContain('class="pick"')
-      // While Claude works the bot blinks, in a picture of its own that loops.
+      // While Claude works the octopus blinks, in a picture of its own that loops.
       await one('turn.start')(live(), {}, async () => 't')
       const working = await draw(true)
       expect(svgOf(working, 'Hanahira Claude UI')).toContain('class="blink"')
       expect(working.find(p => p.alt === 'Hanahira Claude UI')?.isInteractive).toBe(true)
-      // The turn ends well: the bot cheers and the dot pops, once, in plain pictures.
+      // The turn ends well: the octopus cheers and the dot pops, once, in plain pictures.
       state.set('outcome', 'done')
       const ended = await draw()
-      expect(svgOf(ended, 'Hanahira Claude UI')).toContain('class="cheer"')
+      expect(svgOf(ended, 'Hanahira Claude UI')).toContain('@keyframes cheer')
       expect(ended.find(p => p.alt === 'Hanahira Claude UI')?.isInteractive).toBeUndefined()
       expect(svgOf(ended, 'Success')).toContain('class="pop"')
       await draw()
       const later = await draw()
       expect(svgOf(later, 'Hanahira Claude UI')).not.toContain('cheer')
       expect(svgOf(later, 'Success')).not.toContain('@keyframes')
-      // The next turn ends the same way: it is a new end, and the bot cheers again.
+      // The next turn ends the same way: it is a new end, and the octopus cheers again.
       await one('turn.complete')(live(), { durationMs: 10, isAborted: false }, async () => 'ok')
-      expect(svgOf(await draw(), 'Hanahira Claude UI')).toContain('class="cheer"')
+      expect(svgOf(await draw(), 'Hanahira Claude UI')).toContain('@keyframes cheer')
 
       // A new turn: the coding crew types in the header and a light runs along the seam, both looping.
       // (The end of the turn read the mode again, from rows that hold no switch.)
@@ -365,30 +417,30 @@ describe('handlers against kept state', () => {
       await one('turn.start')(live(), {}, async () => 't')
       const busy = await draw(true)
       const crewOf = (ps: Record<string, unknown>[]) => ps.filter(p => String(p.alt).startsWith('Coding crew:'))
-      // One bot for the one skill loaded, at Ultra too.
+      // One octopus for the one skill loaded, at Ultra too.
       expect(crewOf(busy).map(p => [p.alt, p.isInteractive])).toEqual([['Coding crew: core', true]])
       // Idle, nobody stands there; the struts keep the line as tall, so nothing moves as a turn starts.
       expect(crewOf(ended)).toEqual([])
       for (const ps of [busy, ended]) expect(new Set(ps.filter(p => p.alt === 'Header strut').map(p => p.height))).toEqual(new Set([crewOf(busy)[0]!.height]))
       expect(busy.find(p => p.alt === 'seam')?.isInteractive).toBe(true)
-      // A tool that runs long: the bot keeps conducting through it, and after it.
+      // A tool that runs long: the octopus keeps working through it, and after it.
       let during = ''
       await one('tool.call')(live(), { tool: 'Bash', command: 'make test', tool_use_id: 't1' }, async () => {
         for (let i = 0; i < 4; i++) await draw(true)
         during = svgOf(await draw(true), 'Hanahira Claude UI')
         return { result: null }
       })
-      expect(during).toContain('<g class="baton">')
-      expect(svgOf(await draw(true), 'Hanahira Claude UI')).toContain('<g class="baton">')
+      expect(during).toContain('class="bubble b0"')
+      expect(svgOf(await draw(true), 'Hanahira Claude UI')).toContain('class="bubble b0"')
       // A skill loading pops its chip in, once.
       state.set('skill', { on: true, loaded: ['core', 'data'], level: 'ultra' })
       const loading = await draw(true)
       expect(svgOf(loading, 'skill data')).toContain('class="chip"')
-      // Its bot sits down beside the core's, whose picture stays the same.
+      // Its octopus sits down beside the core's, whose picture stays the same.
       expect(crewOf(loading).map(p => p.alt)).toEqual(['Coding crew: core', 'Coding crew: data'])
       expect(crewOf(loading)[0]!.source).toBe(crewOf(busy)[0]!.source)
       expect(svgOf(await draw(true), 'skill data')).not.toContain('class="chip"')
-      // The mode off: one bare bot, whatever was loaded.
+      // The mode off: one octopus, whatever was loaded.
       state.set('skill', { on: false, loaded: ['core', 'data'] })
       expect(crewOf(await draw(true)).map(p => p.alt)).toEqual(['Coding crew: Claude'])
       state.set('skill', { on: true, loaded: ['core', 'data'], level: 'ultra' })
@@ -399,7 +451,7 @@ describe('handlers against kept state', () => {
       expect(svgOf(await draw(true), 'Context')).toContain('class="alert"')
       for (let i = 0; i < 4; i++) await draw(true)
       expect(svgOf(await draw(true), 'Context')).not.toContain('class="alert"')
-      // The turn ends; left idle a while, the bot falls asleep (a loop), and no beams fire.
+      // The turn ends; left idle a while, the octopus falls asleep (a loop), and no beams fire.
       await one('turn.complete')(live(), { durationMs: 10, isAborted: false }, async () => 'ok')
       clock += 100_000
       const idle = await draw()
@@ -859,7 +911,7 @@ describe('handlers against kept state', () => {
     done()
   })
 
-  test('an agent that outlives its turn: the bot rests from the agent\'s end, and is not asleep at once', async () => {
+  test('an agent that outlives its turn: the octopus rests from the agent\'s end, and is not asleep at once', async () => {
     state.clear()
     const g = globalThis as { h?: unknown; Fragment?: unknown }
     const keep = { h: g.h, Fragment: g.Fragment }

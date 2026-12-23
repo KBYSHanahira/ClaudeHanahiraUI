@@ -17,9 +17,11 @@ const USAGE = {
   rateLimits: [{ kind: 'five_hour', percentUsed: 41, resetsAt: '2027-01-15T08:00:00.000Z' }],
 }
 /** What stands beneath the plugin, as a session has it. `sent` is every command the band ran. */
-const host = (on: On, over: { store?: Record<string, unknown>; rows?: unknown[] } = {}) => {
+const host = (on: On, over: { account?: string; store?: Record<string, unknown>; rows?: unknown[]; history?: string; ran?: string[] } = {}) => {
   const sent: string[] = []
   const toasts: string[] = []
+  // Every theme the app was told to wear, by its name.
+  const worn: string[] = []
   const clock = mock.clock(on, { now: Date.parse('2027-01-15T05:00:00.000Z') })
   mock.store(on, over.store ?? {})
   on('session.root', () => ({ value: ROOT }))
@@ -29,11 +31,17 @@ const host = (on: On, over: { store?: Record<string, unknown>; rows?: unknown[] 
   on('session.messages', () => ({ value: over.rows ?? [] }) as never)
   on('session.usage', () => ({ value: USAGE }) as never)
   on('session.authorize', () => ({ value: null }) as never)
+  on('session.identity', () => ({ value: { kind: 'oauth-token', ...(over.account ? { accountId: over.account } : {}) } }) as never)
+  on('theme.set', (_, e) => (worn.push((e as { colors?: { label: string } }).colors?.label ?? '?'), { value: { isDrawn: true, requestId: 'theme' } }) as never)
+  on('theme.clear', () => (worn.push('own'), { value: { isDrawn: false, reason: 'cleared' } }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   // The kit has no conversation to swap: one that goes through is in handlers.spec.ts.
   on('session.load', () => ({ skip: 'on hold' }))
   on('agent.list', () => ({ value: [] }))
-  on('process.run', (_, e) => ({ value: { exitCode: 0, stdout: JSON.stringify(e).includes('symbolic-ref') ? 'main\n' : '', stderr: '' } }) as never)
+  on('process.run', (_, e) => {
+    over.ran?.push(JSON.stringify(e))
+    return { value: { exitCode: 0, stdout: JSON.stringify(e).includes('usage.pl') ? (over.history ?? '') : JSON.stringify(e).includes('symbolic-ref') ? 'main\n' : '', stderr: '' } } as never
+  })
   on('command.run', (_, e) => {
     sent.push(JSON.stringify(e))
     return { text: '' }
@@ -44,7 +52,7 @@ const host = (on: On, over: { store?: Record<string, unknown>; rows?: unknown[] 
     return { value: undefined }
   })
   on('ui.log', () => ({ value: undefined }))
-  return { clock, sent, toasts }
+  return { clock, sent, toasts, worn }
 }
 /** Whether the drawing says `what`, in words or in a picture's alt. */
 const shows = async (ui: { drawn: () => Promise<unknown> }, what: string) => JSON.stringify(await ui.drawn()).includes(what)
@@ -133,6 +141,106 @@ describe('the band in the engine', () => {
     expect(JSON.stringify(refused)).toContain('blocked')
     await $.tool.call({ tool: 'Bash', command: 'docker compose down' } as never)
     expect(ran).toEqual(['docker compose down'])
+  })
+
+  const PAGE = { plugin: 'hanahira-claude-ui', component: 'Pane', requestId: 'hanahira-board', surface: 'desktop', props: { title: 'x', isFocused: true, bodyColumns: 160, placement: 'full', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never
+  test('a theme pressed is worn at once and kept for that account', async ($, on) => {
+    const { worn } = host(on, { account: 'me', store: { 'theme:you': 'pine' } })
+    await $.session.start(start)
+    // Another person's choice on the same machine is not this one's, and no theme of anybody's is cleared.
+    expect(worn).toEqual([])
+    const page = await $.ui.mount(PAGE)
+    await page.press({ key: 'tab-theme' })
+    await page.press({ key: 'theme-cherry' })
+    expect(worn).toEqual(['Cherry blossom'])
+    // A reply that was there before anybody spoke comes with nothing behind it.
+    const old = await $.ui.mount({ plugin: 'hanahira-claude-ui', component: 'AssistantMessage', requestId: 'm0', surface: 'desktop', props: { text: 'Said before', isFirstOfReply: true } } as never)
+    expect(await shows(old, '@keyframes')).toBe(false)
+    await old.unmount()
+    for (const [component, props] of [['Backdrop', { scene: 'cherry', plugin: 'hanahira-claude-ui', glass: false }], ['Spinner', { word: 'Working', message: null, suffix: '…', mode: 'thinking' }]] as const) {
+      const drawn = await $.ui.mount({ plugin: 'hanahira-claude-ui', component, requestId: 'x', surface: 'desktop', props } as never)
+      expect([component, await shows(drawn, '@keyframes')]).toEqual([component, true])
+      await drawn.unmount()
+    }
+    expect(await shows(page, 'Cherry blossom, in use')).toBe(true)
+    await page.press({ key: 'theme-own' })
+    expect(worn).toEqual(['Cherry blossom', 'own'])
+  })
+  test('a new session wears what its account picked before', async ($, on) => {
+    const { worn } = host(on, { account: 'you', store: { 'theme:you': 'pine' } })
+    await $.session.start(start)
+    expect(worn).toEqual(['Pine'])
+  })
+  test('with the account not told, a theme is for the session and says so', async ($, on) => {
+    const { worn } = host(on, { store: { 'theme:you': 'pine' } })
+    await $.session.start(start)
+    expect(worn).toEqual([])
+    const page = await $.ui.mount(PAGE)
+    await page.press({ key: 'tab-theme' })
+    expect(await shows(page, 'lasts for this session')).toBe(true)
+    await page.press({ key: 'theme-ink' })
+    expect(worn).toEqual(['Ink'])
+    expect(await shows(page, 'Ink, in use')).toBe(true)
+  })
+
+  test('Settings opens the page: both levels, and the machine\'s history by project', async ($, on) => {
+    const lines = [
+      'T\tc1\tFix the till',
+      'W\tc1\tMali',
+      'U\tc1\t/srv/shop\t2027-01-14\tclaude-opus-5-6\t1000000\t100000\t0\t0\t0\t120000\t3\t1799920800',
+      'T\tc2\tNew landing page',
+      'U\tc2\t/srv/site\t2027-01-15\tclaude-opus-5-6\t2000000\t0\t0\t0\t0\t60000\t1\t1799990000',
+    ].join('\n')
+    const ran: string[] = []
+    const { sent, toasts } = host(on, { history: `D\t1\t2\t0\n${lines}`, ran })
+    const opened: string[] = []
+    on('ui.open', (_, e) => {
+      opened.push(JSON.stringify(e))
+      return { value: { isPlaced: true } } as never
+    })
+    on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/p', CLAUDE_PLUGIN_DATA: '/d' } }) as never)
+    await $.session.start(start)
+    const band = await $.ui.mount({ ...(BAND as object), surface: 'desktop' } as never)
+    await band.press({ key: 'settings' })
+    await band.unmount()
+    expect(opened.join()).toContain('"placement":"full"')
+    const pane = { plugin: 'hanahira-claude-ui', component: 'Pane', requestId: 'hanahira-board', props: { title: 'x', isFocused: true, bodyColumns: 160, placement: 'full', scroll: { offset: 0, bodyRows: 40 }, view: {} } }
+    for (const surface of ['desktop', 'terminal'] as const) {
+      const ui = await $.ui.mount({ ...pane, surface } as never)
+      for (let i = 0; i < 20 && !(await shows(ui, 'Agent time by')) && !(await shows(ui, 'Cost by day')); i++) await Promise.resolve()
+      await ui.press({ key: 'tab-sessions' })
+      expect([surface, await shows(ui, 'Fix the till'), await shows(ui, 'New landing page'), await shows(ui, '≈$14.00'), await shows(ui, 'Mali')]).toEqual([surface, true, true, true, true])
+      await ui.press({ key: 'project-0' })
+      expect([await shows(ui, 'Fix the till'), await shows(ui, 'New landing page')]).toEqual([false, true])
+      // Deleting asks first, and Keep takes the question away.
+      await ui.press({ key: 'forget' })
+      expect([surface, await shows(ui, 'cannot be opened again')]).toEqual([surface, true])
+      await ui.press({ key: 'forget-no' })
+      expect(ran.some(r => r.includes('"c2"'))).toBe(false)
+      if (surface === 'terminal') {
+        await ui.press({ key: 'forget' })
+        await ui.press({ key: 'forget-yes' })
+        for (let i = 0; i < 20 && !toasts.join().includes('deleted'); i++) await Promise.resolve()
+        expect(ran.filter(r => r.includes('"c2"') && !r.includes('"c1"')).length).toBe(1)
+        expect(ran.at(-1)).toContain('"-s1"')
+        for (let i = 0; i < 20 && !(await shows(ui, '1 session deleted, 2 kept')); i++) await Promise.resolve()
+        expect(await shows(ui, '1 session deleted, 2 kept')).toBe(true)
+      }
+      await ui.press({ key: 'project-all' })
+      await ui.press({ key: 'tab-overview' })
+      expect(await shows(ui, 'Last active')).toBe(false)
+      await ui.press({ key: 'metric-newest' })
+      expect([surface, await shows(ui, 'Last active')]).toEqual([surface, true])
+      await ui.press({ key: 'metric-usd' })
+      expect(await shows(ui, 'Last active')).toBe(false)
+      await ui.unmount()
+    }
+    const ui = await $.ui.mount({ ...pane, surface: 'desktop' } as never)
+    await ui.press({ key: 'start-ultra' })
+    expect(toasts.join()).toContain('shop start at ULTRA')
+    await ui.press({ key: 'now-lite' })
+    expect(sent.join()).toContain('lite')
+    await ui.unmount()
   })
 
   test('a survey takes the band\'s place', async ($, on) => {

@@ -16,14 +16,14 @@ test('VERSION matches plugin.json', () => {
 // had fallen two releases and one companion behind.
 test('the READMEs name this version, every companion, and files that are there', () => {
   const companions = readdirSync(new URL('../skills', import.meta.url)).filter(n => n !== 'hanahira-claude-ui').map(n => n.replace('hanahira-claude-ui-', '')).sort()
-  const count = { 'README.md': `${companions.length} のコンパニオン`, 'README.en.md': `${['Eighteen', 'Nineteen', 'Twenty', 'Twenty-one'][companions.length - 18]} companions` }
+  const count = { 'README.md': `${companions.length} のコンパニオン`, 'README.en.md': `${['Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'][companions.length - 8]} companions` }
   for (const [name, said] of Object.entries(count)) {
     const text = file(name).toString()
     // Compared by name, not with toContain: a miss would print the whole README.
-    const wanted = [`badge/version-${VERSION}-`, `\`v${VERSION}\``, `badge/skills-Version_${SKILLS_VERSION}-`, `\`V${SKILLS_VERSION} · SSH\``, said]
+    const wanted = [`badge/version-${VERSION}-`, `\`v${VERSION}\``, `badge/skills-Version_${SKILLS_VERSION}-`, said]
     expect([name, wanted.filter(w => !text.includes(w))]).toEqual([name, []])
     const table = text.slice(text.search(/^\| (Companion|コンパニオン) \|/m)).split('\n\n')[0]!
-    const rows = [...table.matchAll(/^\| \*\*(.+?)\*\* \|/gm)].map(m => m[1]!.toLowerCase().replace(' ', '-').replace('languages', 'lang'))
+    const rows = [...table.matchAll(/^\| \*\*(.+?)\*\* \|/gm)].map(m => m[1]!.toLowerCase().replace(/[ /]/, '-'))
     expect([name, rows.sort()]).toEqual([name, companions])
     for (const m of text.matchAll(/`((?:hooks|scripts)\/[\w./-]+\.\w+)`/g)) expect([m[1], existsSync(new URL(`../${m[1]}`, import.meta.url))]).toEqual([m[1], true])
   }
@@ -33,7 +33,10 @@ test('the READMEs name this version, every companion, and files that are there',
 test('SKILLS_VERSION matches the core skill', () => {
   const core = file('skills/hanahira-claude-ui/SKILL.md').toString()
   expect(core).toContain(`\n# Hanahira Claude UI Version ${SKILLS_VERSION}\n`)
-  expect(core).toContain(`Hanahira Claude UI V${SKILLS_VERSION} · `)
+  // The opening line of each level the band can set, and the closing one.
+  for (const line of ['+ ✿ Hanahira V# · lite', '+ ✿✿ Hanahira V# · full', '+ ✿✿✿ Hanahira V# · ultra', '- ❀ Hanahira V# · off']) {
+    expect(core.split('\n')).toContain(line.replace('#', String(SKILLS_VERSION)))
+  }
 })
 
 // The READMEs show docs/preview.png, a picture drawn from docs/preview.svg by
@@ -45,26 +48,10 @@ test('the preview shows this version, and the PNG was drawn from that SVG', () =
   expect(file('docs/preview.png.sha256').toString().trim()).toBe(createHash('sha256').update(svg).digest('hex'))
 })
 
-// scripts/install-ssh.sh marks the SSH copy by rewriting these exact texts with sed; if they
-// change, the copy loses its marks without a word, so they are pinned here.
-test('the texts install-ssh.sh rewrites in the SSH copy are still there', () => {
-  const core = file('skills/hanahira-claude-ui/SKILL.md').toString()
-  expect(core).toMatch(/^\+ ╭─ -\(O\)- Hanahira Claude UI V\d+ · ● ACTIVE$/m)
-  const boxes = file('skills/hanahira-claude-ui/references/banners.md').toString()
-  expect(boxes.match(/┃ Version \d+ · SKILL  /g)?.length).toBe(2)
-  expect(core).toContain('references/banners.md')
+// scripts/install-ssh.sh marks the SSH copy by rewriting this exact text with sed; if it changes,
+// the copy loses its mark without a word, so it is pinned here.
+test('the text install-ssh.sh rewrites in the SSH copy is still there', () => {
   expect(file('hooks/version.ts').toString()).toMatch(/^export const SKILLS_FROM\b.*= 'Account'$/m)
-})
-
-// The full banner boxes are copied verbatim into replies: a row one character off breaks the
-// right border, so every box row (2-char prefix, border, 49 inside, border) is 53 wide.
-test('every full-box row in the banner boxes is 53 characters wide', () => {
-  const rows = file('skills/hanahira-claude-ui/references/banners.md')
-    .toString()
-    .split('\n')
-    .filter(l => /^[ +-] [│├╭╰].*[│┤╮╯]$/.test(l))
-  expect(rows.length).toBeGreaterThanOrEqual(10) // the ACTIVE box and the DEACTIVE box
-  for (const r of rows) expect([r, [...r].length]).toEqual([r, 53])
 })
 
 // Each skill is found by its folder, and the engine names it by the `name:` in its SKILL.md.
@@ -94,6 +81,8 @@ test('skill descriptions stay short enough for the listing budget', () => {
     const d = file(`skills/${name}/SKILL.md`).toString().match(/^description: (.*)$/m)?.[1] ?? ''
     expect(d.length).toBeGreaterThan(40)
     expect(d).not.toMatch(/: /)
+    // The app's skill menu cuts long names short, so each description opens with the skill's own.
+    expect(d).toMatch(/^\([A-Z][^)]*\) /)
     expect([name, d.length <= (name === 'hanahira-claude-ui' ? 800 : 240)]).toEqual([name, true])
     total += name.length + 4 + d.length
   }

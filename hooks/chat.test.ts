@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { base, fmtReset, liveSpeed, steadySpeed, fmtClock, fmtCost, fmtElapsed, fmtTokens, fmtSpeed, labelWidth, tokensPerSec, MOTION, oneShot, HUE } from './chat'
+import { base, fmtReset, liveSpeed, steadySpeed, fmtClock, fmtCost, fmtElapsed, fmtTokens, fmtSpeed, labelWidth, settledPeak, tokensPerSec, MOTION, oneShot, HUE } from './chat'
 import { CREW, crewMembers, crewSvg, markSvg } from './bots'
 import { cellSvg, seamSvg, skillChipSvg, stateSvg, switchSvgs, SEAM } from './hud'
 import { agentChipParts } from './agents'
@@ -97,6 +97,15 @@ describe('tokensPerSec', () => {
     expect(tokensPerSec(500, -3)).toBeNull()
   })
 
+  test('text that came all at once is no speed, and leaves no peak behind', () => {
+    expect(tokensPerSec(110, 8)).toBeNull()
+    // Held back, then sent over a second: the response's own average gives it away.
+    expect(settledPeak(13750, 168, 121)).toBe(168)
+    expect(settledPeak(150, 0, 121)).toBe(150)
+    expect(settledPeak(13750, 13750, 121)).toBe(121)
+    expect(settledPeak(900, 168, null)).toBe(168)
+  })
+
   test('fmtSpeed keeps one decimal only under 10', () => {
     expect(fmtSpeed(8.46)).toBe('8.5')
     expect(fmtSpeed(42.4)).toBe('42')
@@ -120,10 +129,12 @@ describe('band pictures', () => {
   test('a burst sets no peak: one piece over half the window is not a steady rate', () => {
     const steady: Array<[number, number]> = [[0, 0], [400, 160], [800, 320], [1200, 480]]
     expect(cents(steadySpeed(steady, 1200, { windowMs: 1200, minMs: 1000 }))).toBe(100)
-    // Quiet for a second, then 10,000 characters at once: liveSpeed reads ~2000 tok/s.
-    const burst: Array<[number, number]> = [[0, 0], [100, 40], [1150, 10040]]
-    expect(liveSpeed(burst, 1150, { windowMs: 1200, minMs: 1000 })).toBeGreaterThan(2000)
+    // Quiet for a second, then 2,000 characters at once: liveSpeed reads over 400 tok/s.
+    const burst: Array<[number, number]> = [[0, 0], [100, 40], [1150, 2040]]
+    expect(liveSpeed(burst, 1150, { windowMs: 1200, minMs: 1000 })).toBeGreaterThan(400)
     expect(steadySpeed(burst, 1150, { windowMs: 1200, minMs: 1000 })).toBeNull()
+    // Faster than any model writes: no reading at all, however many pieces it came in.
+    expect(liveSpeed([[0, 0], [500, 24000], [1100, 48000]], 1100, { windowMs: 1200, minMs: 1000 })).toBeNull()
     expect(steadySpeed([], 0)).toBeNull()
     expect(steadySpeed([[0, 0], [1100, 440]], 1100, { windowMs: 1200, minMs: 1000 })).toBeNull()
   })
@@ -235,7 +246,7 @@ describe('motion', () => {
     expect(working).not.toContain('cheer')
   })
 
-  test('the crew: one bot for each skill loaded, the core first, whatever the level', () => {
+  test('the crew: one octopus for each skill loaded, the core first, whatever the level', () => {
     expect(crewMembers(false, ['core', 'design'])).toEqual([null])
     expect(crewMembers(true, [])).toEqual(['core'])
     expect(crewMembers(true, ['design'])).toEqual(['design'])

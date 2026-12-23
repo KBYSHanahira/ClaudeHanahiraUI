@@ -17,6 +17,11 @@ export type Skill = { on: boolean; loaded: string[]; level?: Level }
 // How the latest main turn ended: the band's status chip and bar show it until the next starts.
 export type Outcome = 'done' | 'error' | 'stopped'
 
+// What the settings page shows: how many days back (0: all), the figure it ranks and draws by (`newest`: projects by last use instead), the
+// project picked (its folder; null: all), what is searched for, the part shown (`tab`), the table's page, the first project listed (`from`), and whether
+// the page is asking if the project's history should go; `note` says what came of that.
+export type Board = { days: 7 | 30 | 90 | 0; metric: 'usd' | 'ms' | 'tok'; newest: boolean; project: string | null; find: string; tab: 'overview' | 'sessions' | 'activity' | 'projects' | 'theme'; page: number; from: number; asking: boolean; note: string }
+
 export type Tokens = { input: number; output: number; cacheRead: number; cacheWrite: number }
 
 export type Agent = {
@@ -52,6 +57,8 @@ declare module 'claude-code' {
       runMs: number
       speed: { tps: number | null; peak: number }
       tick: number
+      /** Goes up when the settings page has new figures to show. */
+      counted: number
       agents: Agent[]
       seconds: number | null
       info: Info | null
@@ -60,7 +67,14 @@ declare module 'claude-code' {
       begun: Level | null
       // The version `begun` stood at when another chat took over: until it moves on, it is the last chat's.
       begunLeft: number | null
+      // The compaction summary the mode's note was last added after.
+      noted: string | null
+      /** The theme's scene: still while nobody has been at work for a while, calm, stirred while Claude writes code or words, or settling again after either. */
+      stir: 'still' | 'calm' | 'busy' | 'ebb' | 'say' | 'hush'
       outcome: Outcome | null
+      board: Board
+      /** Goes up when a message's arrival has played. */
+      landed: number
     }
   }
 }

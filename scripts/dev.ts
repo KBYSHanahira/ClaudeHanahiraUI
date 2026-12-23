@@ -46,7 +46,7 @@ const sync = () => {
   const changed: string[] = []
 
   const hooks = readdirSync(join(SRC, 'hooks')).filter(
-    f => (/\.tsx?$/.test(f) && !/\.(?:test|spec)\.tsx?$/.test(f)) || f === 'hooks.json',
+    f => (/\.tsx?$/.test(f) && !/\.(?:test|spec)\.tsx?$/.test(f)) || f === 'hooks.json' || f === 'usage.pl',
   )
   for (const f of hooks) {
     const text = readFileSync(join(SRC, 'hooks', f), 'utf8')

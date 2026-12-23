@@ -8,13 +8,13 @@
 [![Language: English](https://img.shields.io/badge/lang-English-9b8cf7?style=for-the-badge)](README.en.md)
 
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-9b8cf7?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.20.0-d97757?style=flat-square)
-![Skills](https://img.shields.io/badge/skills-Version_38-e8825f?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.0.0-d97757?style=flat-square)
+![Skills](https://img.shields.io/badge/skills-Version_39-e8825f?style=flat-square)
 ![Interface mod](https://img.shields.io/badge/type-interface_mod-4aa3f0?style=flat-square)
 
 [🇯🇵 日本語](README.md) ｜ **🇬🇧 English (this page)**
 
-<img src="docs/preview.png" alt="Hanahira Claude UI status band: agent cards, the level switch, the context meter, the ledger of figures" width="900">
+<img src="docs/preview.png" alt="Hanahira Claude UI status band: agent cards, the octopus, the level switch, and a row of figures" width="900">
 
 </div>
 
@@ -22,8 +22,8 @@
 
 One plugin, two parts:
 
-- **🖥️ The interface** — a status band above the prompt (context, usage limits, cost, tokens, speed, agents). Always on, nothing to configure.
-- **🧠 The skills** — *Hanahira Claude UI mode*, an opt-in way of working: Claude sizes each task, asks only when it must, checks before it claims "done", and answers short without dropping facts. Nineteen companions add rules for data, design, frontend, backend, security, debugging, performance, APIs, DevOps, remote machines, networking, Windows, automation, AI, MCP, mobile, the browser, remote Claude and programming languages.
+- **🖥️ The interface** — a status band above the prompt (context, usage limits, cost, tokens, speed, agents), a settings page that shows where your usage went, and ten themes. The band is always on, with nothing to configure.
+- **🧠 The skills** — *Hanahira Claude UI mode*, an opt-in way of working: the smallest change that does the whole job, checked once, told briefly. Nine companions cover design, UX/UI, security, bugs, networks, speed, data, releases and outside services, for any type of program. Claude picks the one a task needs.
 
 ## 🚀 Quick start
 
@@ -45,15 +45,14 @@ Other ways to install, SSH hosts included: [📦 Installation](#-installation).
 
 | | Part | What it shows |
 | :-: | :-- | :-- |
-| 📊 | **Header** | One line: the Claude bot (it conducts while Claude works), the project in a serif with its git branch after it, and at the right the turn's state (`Working` in clay, `Success` in moss, `Error` in brick), the level switch (`Off` `Lite` `Full` `Ultra`; the one in use is a clay key) and Save (`Saved` once it is the saved default). |
-| ▮▮▮ | **Context** | The context used, the largest figure on the band, with what is left, the window size and a meter under it. Figure and meter turn sand at 60% and brick from 85%; until then the figure is plain ink. |
-| ▬ | **Gauges** | 5-hour limit, 7-day limit and model speed (tok/s), each with a meter under its words. The limits say when they reset (`resets 3h 20m`) and appear only when the account reports rate limits. When the account also reports a week counted for one model (`seven_day_fable`), the 7-day column shows it as a second meter, named after a dot of the same colour (`● Fable 41%`). |
-| 💰 | **Totals** | Cost (as the engine reports it), tokens, time spent working, model. Gauges and totals are columns of one ledger under a hairline, their captions, figures and lines on shared baselines; every column keeps the width its words need, and on a narrow pane columns wrap onto the next line, under a hairline of their own, rather than being cut or shrunk. |
-| ✦ | **Foot** | The skills in use at the left; at the right the plugin's version, the skills' version and which copy of the skills runs. |
-| 🤖 | **Agent cards** | Background subagents and commands as two-line cards in columns. At the left a small stage: an agent is a helper bot in the colour of its effort, dressed for its trade (read from its type, then its name), before a low pixel sun; a background command is a terminal. Then the name, and under it model, effort and speed; at the right a ring that turns while it runs, over what it is (`Agent` or `Bg app`). Once it ends the stage takes the colour of how. Tools, tokens and estimated cost ride on its alt text. A finished card shows its check for about three seconds, then leaves. |
+| 🐙 | **Header** | The octopus, the project and its git branch; at the right the turn's state (`Working`, `Success`, `Error`), the level switch (`Off` `Lite` `Full` `Ultra`), Save (`Saved` once it is the default) and Settings. |
+| ▮▮▮ | **Context** | The context used, what is left, the window size and a meter. Figure and meter turn sand at 60% and brick from 85%. |
+| ▬ | **Limits and speed** | The 5-hour and 7-day limits, each with its reset time, and the model's speed with its peak (tok/s). Limits appear only when the account reports them. A week counted for one model alone shows as a second meter under the 7-day one. |
+| 💰 | **Totals** | Cost (as the engine reports it), tokens, time spent working, model. On a narrow pane the columns wrap onto the next line; nothing is cut or shrunk. |
+| ✦ | **Foot** | The skills in use at the left; at the right the plugin's version, the skills' version and which copy of the skills runs: `Account` (synced from your claude.ai account) or `SSH` (installed on an SSH host by `scripts/install-ssh.sh`). |
+| 🤖 | **Agent cards** | Background agents and commands, each with its name, model, effort and speed. An agent is a small octopus with the tool of its trade; a command is a terminal. A finished card shows its check for about three seconds, then leaves. |
 
-
-The band is drawn from Claude's own look: one clay orange (`#d97757`, a darker `#b5532f` on light) on warm charcoal or paper, moss, sand, brick and sky only where a value means it, no boxes, only a hairline over the figures, a serif for names and figures and the system sans for the rest (Thai and Japanese faces included). It follows the app's light and dark theme. The foot names which copy of the skills is in use: `Account` (synced from your claude.ai account) or `SSH` (installed on an SSH host by `install-ssh.sh`).
+It is set like a page of a printed book: slanted figures in a book face under a double rule, one clay orange for what is live, and the window's own ground behind. It follows the app's light and dark theme.
 
 > **Honesty rule:** every word on an agent card is a real value. The model is what the API reported, the effort is what the engine sent; anything unknown is left out or reads `model pending`, never guessed. A per-agent cost is an **estimate** from the price table in `hooks/agents.ts`, marked `≈`.
 
@@ -61,7 +60,23 @@ The band is drawn from Claude's own look: one clay orange (`#d97757`, a darker `
 
 ### Motion
 
-Calm, and only to say something happened. While Claude works the pixel bot, as it is, conducts: a baton in its right hand beats a four-count while its left hand keeps time, and it blinks; the state dot breathes and sends out a soft ping, and each running agent card turns its ring while its bot works (a background command's terminal prints); in the header a crew of Claude's bots works beside it, and a light runs along the seam under them. One bot for each skill loaded, whatever the level (just one while the mode is OFF; those the header has no room for stay out of sight), each in its trade's hat and at its trade's work: the designer in a beret at an easel, the security guard with a shield, the debugger with a bug under a lens, the AI wizard at a crystal ball; the core, the programmer, is the plain mascot at a screen of code. It conducts until the turn ends or is stopped, and left idle a while it falls asleep with a rising z. When a turn ends the bot cheers (or winces on an error) and the dot pops, shakes or fades in by how it went; a level you pick springs into place; an agent card slides in as it arrives and draws its check once when it finishes; a skill chip pops in as its skill loads; a Context or limit meter crossing 80% pulses three times; the end's colour runs once along the seam. Figures never move: they change at once. All of it is CSS inside each picture, played at the screen's frame rate; a redraw mid-motion carries on from where it is, nothing replays after a reload, and it all stops when the system asks for reduced motion.
+Calm, and only to say something happened. While Claude works the octopus ripples its arms, with one more octopus beside it for each skill loaded, holding that skill's tool. It cheers when a turn ends well, winces on an error, and falls asleep after a while idle. Figures never move: they change at once. All of it stops when the system asks for reduced motion.
+
+### Settings page
+
+Press **Settings** on the band.
+
+- **Usage** — cost, time and tokens by project, session and day, over 7, 30 or 90 days or all time. It is added up from the chats Claude Code keeps on this machine, and nothing leaves the machine. Costs are estimates (`≈`). The first look reads your whole history, which takes a few seconds for each gigabyte, and later ones only what changed. This page needs `perl`, which macOS and most Linux systems have.
+- **Delete history** — removes one project's chats from this machine, after asking. They cannot be brought back. The project's own files stay.
+- **Level** — the level now, and the one new chats in this project start at.
+
+### Themes
+
+Ten looks under **Settings → Theme**, each with its own colours, message style and a drawn scene behind the conversation: Cherry blossom, Hydrangea, Wisteria, Marigold, Pine, Ink, Maple, Snow camellia, Lotus pond and Night city. The scene moves slowly, and stirs while Claude writes. Each person's choice is kept by their Claude account, so people who share a machine keep their own. Claude's own look is the default.
+
+### On a slower computer
+
+The band costs next to nothing. A theme's moving scene costs more, so it is drawn 12 times a second (16 while Claude writes) and stands still after 90 seconds with nobody at work. If a theme still feels heavy, turn on *reduce motion* in your system's settings: the scene stays, without moving. Or go back to Claude's own look, which has no scene.
 
 ### Safety guard
 
@@ -75,49 +90,35 @@ The mode is **opt-in**: it never switches itself on because of the task, a file,
 
 | Command | What it does |
 | :-- | :-- |
-| `/Hanahira Claude UI on` | Switch on, standard level. "Turn on Hanahira Claude UI" in any language works too, as does the skill's own slash command (`/hanahira-claude-ui`). |
-| `/Hanahira Claude UI ultra` | Switch on at ultra level: answers cut down to the payload, never below what you need to act. |
-| `/Hanahira Claude UI lite` | Switch on at lite level: the safety rules stay whole; it builds what you describe without trimming it, and helpers and companions are used sparingly. |
-| Band buttons **OFF · Lite · Full · Ultra · Save** | Pick the level with one press (it is sent as the command in your name). **Save** makes the level showing the one every new chat in **this project** starts at (each project keeps its own); save it at OFF to go back to switching on by hand. |
+| `/Hanahira Claude UI on` | Switch on at **full**: the smallest change that does the whole job, and a reply of eight lines or fewer. "Turn on Hanahira Claude UI" in any language works too, as does the skill's own slash command (`/hanahira-claude-ui`). |
+| `/Hanahira Claude UI ultra` | The same, minus any part that costs more than it gives (named in a few words), and a reply of two or three sentences. |
+| `/Hanahira Claude UI lite` | Built as you describe it, explained as usual. |
+| Band buttons **Off · Lite · Full · Ultra · Save** | Pick the level with one press (it is sent as the command in your name). **Save** makes the level showing the one every new chat in **this project** starts at; save it at Off to go back to switching on by hand. |
 | `/Hanahira Claude UI status` | Show whether it is on, and at which level. |
 | `/Hanahira Claude UI off` | Switch off. |
-| `/Hanahira Claude UI review` | Switch on and review the current change (or the branch, pull request or files you name): the verdict first, then a numbered table of what goes wrong and when, where, and the smallest fix. Changes nothing until you pick. |
-| `/Hanahira Claude UI audit` | The health of the whole repository (or a folder): it reads the places where a mistake costs most in full and says what to fix first. |
-| `/Hanahira Claude UI debt` | Lists the limits accepted on purpose (`DEFERRED(…)` comments), measures each against today and says which are overdue. Changes nothing until you pick. |
 
 **What changes while it is on**
 
-- **Effort where it changes the result** — the real goal, the proof, the plain report. No ceremony: a quick question gets the answer, and nothing has to be read or planned before work that does not need it.
-- **Asks only when it must** — reads and requested edits just happen, and an instruction that names the action and its target ("restart nginx on web-1") is the yes for exactly that. It asks first only when an irreversible or outward step was its own idea, or when what it found is not what the request assumed; a doubtful match is left alone and named.
-- **The whole change, and only it** — it finds everything that relies on what it edits before the first edit, uses what the project already has before writing anything new, and leaves the rest alone. Checks on outside input, access control, data safety and accessibility stay; logic that could go wrong unseen gets a test; a limit accepted on purpose is marked `DEFERRED(<when it is due>): <the limit>`.
-- **Done means verified** — no "fixed" or "should work now" without a check run after the last change.
-- **Short, not vague** — the answer first, edits as `file:line — what — why`, exact values verbatim.
-- **Your language** — every line you read, task lists and recaps included, follows the language you write in.
-- **Your model, your effort** — the work runs on the model and effort you picked for the session. Helper agents are the default for anything past a truly small task: a scout maps unfamiliar code first (even a system that looks small), independent pieces run side by side, and a fresh reviewer checks every real change. The companions a task touches load before its first step. A helper runs on low effort with an exact, step-by-step brief: the same result, faster and cheaper.
+- **Two steps** — look at everything needed in one go, then edit and check in one go.
+- **Less code** — change or delete before adding, and use what the language and the project already have.
+- **Never cut** — checks on outside input, access rules, accessibility, and errors that would lose someone's work.
+- **Asks before what cannot be taken back** — deleting, sending or deploying happens only if you named it.
+- **Checked** — one check after the last change, and what was not checked is said.
+- **Your language** — replies follow the language you write in.
 
-**Companions** load while the mode is on, whenever a task past the small ones touches their field:
+**Companions** load by themselves while the mode is on, when a task needs one. They work for any type of program: web, mobile, desktop, terminal, server, games, scripts.
 
 | Companion | Covers |
 | :-- | :-- |
-| **Data** | MySQL, PostgreSQL, SQLite, SQL Server, MongoDB — queries, schema design, migrations, backups, indexes, bulk updates |
-| **Design** | Visual direction, palette, type (Thai typography included), responsive layout from phone to TV, accessibility, design tokens, CSS, render checks |
-| **Security** | TLS and certificates, firewall and ports, SSH, auth and sessions, secrets, headers, unstable or slow connections |
-| **Frontend** | React, Vue, Svelte, Angular, Next and Nuxt: components, state, routing, data fetching, forms, SSR and hydration, bundlers, component and end-to-end tests |
-| **Backend** | Handlers and services, background jobs and queues, concurrency, caching, WebSockets, chat bots, config, a clean shutdown |
-| **Debug-Test** | Reproducing bugs, proving root causes, logs and traces, writing tests, flaky tests, proving a fix |
-| **Perf** | Measuring before changing, CPU and memory profiling, Core Web Vitals, slow endpoints and queries, caching, load tests |
-| **API** | REST and GraphQL design, status codes, pagination, versioning, idempotency, retries, webhooks, third-party APIs and SDKs |
-| **DevOps** | CI/CD, Docker and Compose, Kubernetes and Helm, Terraform, deploys and rollbacks, logs, metrics and alerts |
-| **Remote** | Commands on servers over SSH, checking the host first, long jobs in tmux, rsync, tunnels and jump hosts, Ansible, Windows hosts |
-| **Network** | DNS, addressing and routing, NAT, reverse proxies and load balancers, VPNs, container networking, dig/mtr/ss/tcpdump |
-| **Windows** | PowerShell, services and scheduled tasks, IIS, event logs, registry, ACLs, Windows networking, WSL |
-| **Automation** | Unattended scripts, cron and systemd timers, Task Scheduler, idempotent jobs, locking, alerts, backups and cleanup |
-| **AI** | The Claude API and other model APIs, prompts, tool use and agents, structured output, RAG, evals, caching, cost |
-| **MCP** | Building MCP servers (SDKs, stdio and Streamable HTTP, tool design), connecting them to Claude Code and other clients, scopes and `.mcp.json`, auth, a server that shows no tools |
-| **Mobile** | React Native and Expo, Flutter, iOS and Android, builds and signing, push, deep links, store releases |
-| **Browser** | Claude in Chrome and the built-in browser: reading pages, forms, checking a web app, console and network, approvals, a browser on another machine |
-| **Claude Remote** | Remote Control, cloud sessions and teleport, Desktop SSH sessions, Claude Code in tmux, headless `claude -p`, permissions and sandbox |
-| **Languages** | TypeScript and JavaScript, Python, Java and Kotlin, C# and .NET, Rust: the project's pinned toolchain, idioms, common pitfalls, packages and lock files, builds and tests |
+| **Design** | Layout, colour, type (Thai and Japanese too), motion, states, accessibility, restyling |
+| **UX/UI** | Flows, screens, state, forms, input, errors, UI tests |
+| **Cyber Security** | Security review, logins, permissions, secrets, outside input, hardening, leaks and break-ins |
+| **Bug Hunter** | Errors, crashes, wrong results, freezes, failing tests, hunting for unknown bugs |
+| **Infrastructure** | Routing, DNS, VPN, firewalls, proxies, Wi-Fi, cloud and container networks, slow or failed connections |
+| **Performance** | Slow starts, screens, queries, jobs and builds, memory growth, stutter, cost, profiling |
+| **Data Analysis** | Database design, indexes, moving and cleaning data, imports, reports, statistics |
+| **Release** | Versions, packaging, installers, updates that keep data, deploys, rollback, release notes |
+| **Integration** | APIs, webhooks, payments, sign-in with others, queues, timed jobs, syncing, retries, duplicates |
 
 ---
 
@@ -144,7 +145,7 @@ scripts/install-ssh.sh
 Then open a **new session** in Desktop.
 
 - **Skills come from this clone** (named `hanahira-claude-ui-ssh:`), so SSH sessions run the version you are developing. The script switches off the account's synced copy (`hanahira-claude-ui@inline`) on this host only, so every skill is listed once; sessions on your local machine keep the account's copy.
-- **You can tell which copy is in use** — the band's foot shows `v1.20.0` with `SSH`, and the skill's banner reads `V38 · SSH`.
+- **You can tell which copy is in use** — the band's foot shows `v2.0.0` with `SSH`.
 - **`HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh`** goes back to hooks only here, with the skills from your account. The choice is remembered for later runs and updates; `HANAHIRA_SSH_SKILLS=1` takes it back.
 
 On your local machine none of this is needed; Option 1 works as is.
@@ -168,6 +169,13 @@ By hand, and for the other two ways:
 
 Open a **new session** afterwards; open sessions do not pick up changes. If nothing changes, quit and reopen Claude Code once. The installed version is `version` in `.claude-plugin/plugin.json`.
 
+### What changed in 2.0.0
+
+**If you used these, change them:** the skills were written anew, and the nineteen companions became nine. The commands `review`, `audit` and `debt` are gone; ask in your own words instead ("review this change"), and the right companion loads. If a prompt or a script of yours names an old companion (such as `hanahira-claude-ui-frontend`), use one from the table above. Nothing else is needed: the levels you saved for your projects stay.
+
+- New: the settings page, ten themes, the octopus, and a new look for the band.
+- Mended: a burst of held-back text no longer sets an impossible peak speed.
+
 ---
 
 ## 🎛️ Customise
@@ -176,7 +184,8 @@ Open a **new session** afterwards; open sessions do not pick up changes. If noth
 | :-- | :-- |
 | Colours and motion | `HUE`, `INK` and the keyframes in `hooks/chat.ts` |
 | The band's pictures (header, figures, meters, level switch, foot) | `hooks/hud.ts` |
-| The bots, their hats and tools | `hooks/bots.ts` |
+| The octopuses and their tools | `hooks/bots.ts` |
+| A theme's scene and message style | `hooks/scenes.ts` |
 | Agent cards and the price table | `hooks/agents.ts` |
 | How many agent cards show, and how long a finished one stays | `THEME` in `hooks/register.tsx` |
 | Blocked commands | `hooks/guard.ts` |
@@ -185,7 +194,8 @@ Open a **new session** afterwards; open sessions do not pick up changes. If noth
 
 ## 🧪 Requirements
 
-- A Claude Code build that supports interface mods (`modules` in `hooks/hooks.json`).
+- A Claude Code build that supports interface mods (`modules` in `hooks/hooks.json`). Validated on 2.1.353 to 2.1.355.
+- `perl` for the usage figures on the settings page; the rest works without it.
 - A change hot-reloads when a turn ends; in a Desktop session over SSH, type `/reload-plugins`. If it does not load, look for a `reload failed` line in the transcript.
 
 ## 🛠️ Development
@@ -217,8 +227,14 @@ To stop, remove the two `env` keys and turn `-ssh` back on.
 hooks/
   hooks.json        module registration
   register.tsx      the hooks: what the engine calls, and the band's layout
-  hud.ts            the band's pictures: header, ledger, foot, level switch
-  bots.ts           the pixel bots: the header's, its crew, the agents' helpers
+  hud.ts            the band's pictures: header, figures, foot, level switch
+  bots.ts           the octopuses: the header's, its crew, the agents'
+  board.tsx         the settings page
+  controls.tsx      the buttons the band and the settings page share
+  ledger.ts         the usage figures and charts
+  usage.pl          reads the chats kept on this machine, deletes a project's
+  themes.ts         the ten themes' colours (written by scripts/themes.ts)
+  scenes.ts         the themes' scenes and message styles
   agents.ts         agent cards, price table
   chat.ts           palette, motion, number formats
   icons.ts          the line-icon set
@@ -235,6 +251,7 @@ scripts/
   update.sh         one-command update
   dev.ts            live renamed copy for hot reload (systemd/ keeps it running)
   preview.ts        draws docs/preview.svg / .png and the plugin's icon
+  themes.ts         works out the themes' colours
   test-preload.ts   engine stand-ins for bun test
   *.spec.ts         tests of the repository's files and scripts
   bench/            the core skill with and without, side by side (spends tokens)

@@ -412,8 +412,6 @@ export const defaultNote = (level: Level): string =>
 /** What the model reads beside each of the person's prompts while the mode is ON. */
 export const turnNote = (s: Skill): string =>
   `<hanahira-claude-ui-mode state="on" level="${s.level ?? 'full'}" source="turn">\n` +
-  `The plugin records Hanahira Claude UI mode as ON at the ${s.level ?? 'full'} level. ` +
-  "The user's own words decide: if they switched it off since (in any language), it is off and this note is void. " +
-  'Otherwise it is still ON for this prompt: if the hanahira-claude-ui skill text is not in this conversation (never loaded, or dropped by a summary), load it through the Skill tool as the first tool call of this turn, before any other tool. ' +
-  'Load the companion skills for every field this task touches before its first step, not midway. Open the reply with the banner line and follow the skill.\n' +
+  `Hanahira Claude UI mode is ON at the ${s.level ?? 'full'} level, unless the user switched it off since in any words. ` +
+  'If the hanahira-claude-ui skill text is not in this conversation, loading it is the first tool call. Open the reply with its line, and pick the skills this task needs before the first step.\n' +
   '</hanahira-claude-ui-mode>'

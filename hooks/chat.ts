@@ -63,6 +63,14 @@ export const LIGHT: Record<string, string> = {
   [HUE.sand]: '#996a0c',
   [HUE.brick]: '#c0383f',
   [HUE.plum]: '#7a52b5',
+  // The projects' colours on the settings page (SERIES in ledger.ts), in its order.
+  '#338ced': '#257de0',
+  '#e76624': '#f47230',
+  '#00a888': '#00b894',
+  '#d28e05': '#f2a600',
+  '#e24d8b': '#ee7fac',
+  '#0aac23': '#008a17',
+  '#9887ef': '#6a4ce2',
 }
 
 /** The light swap as a picture's own `<style>`: only the colours the picture draws with. */
@@ -87,7 +95,7 @@ export const themed = (svg: string) => svg.replace(/<\/svg>$/, `${themeStyle(svg
  * once. Every motion is CSS in the picture's own `<style>` (`motionStyle`), so the surface plays it
  * at its frame rate with no redraw, and the still markup is where each motion rests: a surface that
  * plays none, or a person who asks for reduced motion, sees the right picture.
- * - A loop (the bot walking, the state dot breathing, an agent's ring) runs only in an
+ * - A loop (the octopus at work, the state dot breathing, an agent's ring) runs only in an
  *   `isInteractive` picture whose source holds while it plays: a picture that changes, a figure
  *   beside the loop or a time in it, starts the loop over.
  * - A one-shot plays from its age (`oneShot`, a negative `animation-delay`), so a picture drawn
@@ -96,18 +104,17 @@ export const themed = (svg: string) => svg.replace(/<\/svg>$/, `${themeStyle(svg
  */
 export const MOTION = {
   haloMs: 2400, // the state dot's breath and its ping, once
-  blinkMs: 5400, // the bot's blink, once per round while Claude works
-  conductMs: 1600, // the bot conducting while Claude works: one bar of four beats
+  blinkMs: 5400, // the octopus's blink, once per round while Claude works
+  conductMs: 1600, // the octopus while Claude works: one ripple of its arms
   spinMs: 1100, // a running agent card's ring, once round
   checkMs: 420, // a finished agent card's check, drawn in once
-  endMs: 760, // the turn's end: the state dot's pop (or shake), the bot's hop
+  endMs: 760, // the turn's end: the state dot's pop (or shake), the octopus's hop
   pickMs: 380, // a level picked: its pill springs in
   enterMs: 420, // an agent card coming in
-  tapMs: 420, // the crew at work: a hand down and up
-  codeMs: 2400, // a crew bot's round, in the header and on an agent's card: its bob, what it holds, the lights, needle and sparks of its tools
+  codeMs: 2400, // a crew member's round, in the header and on an agent's card: its arms, its bob, what it holdss
   sweepMs: 2600, // half a round of the light along the band's seam while Claude works: it passes for 70% of the round, then rests
   endSweepMs: 1200, // the turn's end: one pass of its colour along the seam
-  sleepMs: 3600, // the bot's breath, and a z rising, while it sleeps
+  sleepMs: 3600, // the octopus's breath, and a z rising, while it sleeps
   alertMs: 1800, // a meter crossing into warning or danger: three soft pulses
   chipMs: 420, // a skill chip coming in as its skill loads
 }
@@ -171,18 +178,31 @@ export const fmtTokens = (n: number) => {
   return s + units[u]
 }
 
+/** No model writes this fast, in tokens a second: over it, text held back somewhere came all at once. */
+export const TOP_SPEED = 1000
+
+/**
+ * The peak once a response has ended: the live one if the response's own average (`tps`) bears it
+ * out, else what it was `before`. A long tool input can be held back and then sent in many pieces
+ * over a second, which looks like steady writing while it lasts.
+ */
+export const settledPeak = (live: number, before: number, tps: number | null) => {
+  const was = before <= TOP_SPEED ? before : 0
+  return Math.max(was, tps ?? 0, tps !== null && live <= Math.min(TOP_SPEED, tps * 3) ? live : 0)
+}
+
 /**
  * Output speed of one model response, in tokens per second. A reply too short to time
  * (a bare tool call) or with no usable clock gives null, so it never drags the figure down.
  */
 export const tokensPerSec = (outputTokens: number, ms: number, minTokens = 20) =>
-  outputTokens >= minTokens && ms > 0 ? outputTokens / (ms / 1000) : null
+  outputTokens >= minTokens && ms > 0 && outputTokens / ms <= TOP_SPEED / 1000 ? outputTokens / (ms / 1000) : null
 
 /**
  * Speed right now, from the pieces of a response as they stream: `samples` are
  * [time in ms, characters so far], oldest first. The rate over the last `windowMs`, turned
  * into tokens at `charsPerToken`; null until the window spans `minMs`, so the first burst of
- * a response does not read as a spike.
+ * a response does not read as a spike, and over `TOP_SPEED`.
  */
 export const liveSpeed = (samples: ReadonlyArray<readonly [number, number]>, now: number, opts: { windowMs?: number; minMs?: number; charsPerToken?: number } = {}) => {
   const { windowMs = 1500, minMs = 400, charsPerToken = 4 } = opts
@@ -191,7 +211,8 @@ export const liveSpeed = (samples: ReadonlyArray<readonly [number, number]>, now
   const first = samples.find(([at]) => now - at <= windowMs) ?? last
   const ms = now - first[0]
   if (ms < minMs) return null
-  return (last[1] - first[1]) / charsPerToken / (ms / 1000)
+  const tps = (last[1] - first[1]) / charsPerToken / (ms / 1000)
+  return tps <= TOP_SPEED ? tps : null
 }
 
 /**

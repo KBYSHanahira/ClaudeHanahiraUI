@@ -197,7 +197,7 @@ describe('the card as drawn', () => {
     expect(p.lead.width).toBe(stageW)
   })
 
-  test('an agent is a helper bot in its effort colour; a background command is a terminal', () => {
+  test('an agent is an octopus in its effort colour; a background command is a terminal', () => {
     const lead = (o: Partial<Agent>) => agentChipParts(mk(o)).lead.svg
     expect(lead({ effort: 'low' })).toContain('class="blink"')
     expect(lead({ effort: 'low' })).toContain(`<path fill="${HUE.sky}"`)
@@ -273,11 +273,11 @@ describe('the card as drawn', () => {
     expect(done).not.toContain('class="spin"')
   })
 
-  test('a running card\'s bot works in a picture of its own, the same whatever the figures do', () => {
+  test('a running card\'s octopus works in a picture of its own, the same whatever the figures do', () => {
     const at = (tools: number, tps: number) => agentChipParts(mk({ tools, tps, input: tools * 1000 }), { motion: true })
     expect(at(1, 20).leadLoop).toBe(true)
     expect(at(1, 20).lead.svg).toBe(at(9, 140).lead.svg)
-    expect(at(1, 20).lead.svg).toContain('.bob{animation')
+    expect(at(1, 20).lead.svg).toContain('.hold{transform-origin')
     // No loop while it comes in (a one-shot never sits in a looping picture), nor once it has finished.
     expect(agentChipParts(mk(), { motion: true, entered: 10 }).leadLoop).toBe(false)
     expect(agentChipParts(mk({ status: 'done', endedAt: 5 }), { motion: true }).leadLoop).toBe(false)

@@ -1,6 +1,6 @@
 // Renders docs/preview.svg / preview.png: the Detail band drawn by the plugin's own SVG
 // builders (hud.ts, agents.ts) with sample numbers; and the plugin's icon, docs/icon.svg /
-// .claude-plugin/icon.png: the band's bot with a flower of petals. Run: bun scripts/preview.ts
+// .claude-plugin/icon.png: the band's octopus with a flower of petals. Run: bun scripts/preview.ts
 // The PNG (what the READMEs show) is drawn from the SVG by a headless Chromium: PREVIEW_CHROME,
 // else Playwright's, else one on the PATH. docs/preview.png.sha256 names the SVG it was drawn
 // from, so scripts/repo.spec.ts fails while the PNG shows an older band.
@@ -98,7 +98,7 @@ cols.forEach((c, i) => {
 // the foot: the skills in use, and at the right the versions
 const ry = ty + CELL.height
 let sx = X0
-for (const c of [skillsLabelSvg(), ...['core', 'design', 'debug-test', 'frontend', 'backend', 'data', 'perf', 'security'].map(n => skillChipSvg(n))]) {
+for (const c of [skillsLabelSvg(), ...['core', 'design', 'ux-ui', 'data-analysis', 'cyber-security', 'bug-hunter', 'release', 'integration'].map(n => skillChipSvg(n))]) {
   parts.push(nest(dark(c.svg), sx, ry))
   sx += c.width + 8
 }
@@ -144,12 +144,11 @@ const shoot = (from: string, to: string, width: number, height: number, scale: n
 shoot(doc('preview.svg'), doc('preview.png'), W, H, 2)
 writeFileSync(doc('preview.png.sha256'), `${createHash('sha256').update(svg).digest('hex')}\n`)
 
-// The icon, on a 64 grid: the bot as the header draws it (48 by 33, its feet on the last row), and a
-// flower of five petals on its head, for the name (hanahira, a petal).
-const petals = [[4, 0], [8, 3], [7, 8], [1, 8], [0, 3]].map(([x, y]) => `<rect x="${x}" y="${y}" width="4" height="4" fill="#f2b3bd"/><rect x="${x! + 1}" y="${y}" width="2" height="1" fill="#fbd9de"/>`).join('')
+// The icon, on a 64 grid: the octopus as the header draws it, and a flower of five petals on its
+// head, for the name (hanahira, a petal).
+const petals = Array.from({ length: 5 }, (_, i) => `<ellipse cy="-4.6" rx="3" ry="4" fill="#f2b3bd" transform="rotate(${i * 72})"/>`).join('')
 const icon =
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512" shape-rendering="crispEdges"><rect width="64" height="64" fill="#262624"/>` +
-  nest(dark(mark.svg), 8, 19) +
-  `<g transform="translate(40 12)">${petals}<rect x="4" y="4" width="4" height="4" fill="#edb95e"/></g></svg>`
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512"><rect width="64" height="64" fill="#262624"/>` +
+  `<g transform="translate(2.5 10.5) scale(1.23)">${dark(mark.svg)}</g><g transform="translate(45 16) rotate(12)">${petals}<circle r="2.6" fill="#edb95e"/></g></svg>`
 writeFileSync(doc('icon.svg'), icon)
 shoot(doc('icon.svg'), fileURLToPath(new URL('../.claude-plugin/icon.png', import.meta.url)), 512, 512, 2)

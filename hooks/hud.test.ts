@@ -12,7 +12,7 @@ const followsLight = (svg: string) => {
 const fable = { percent: 12, color: HUE.sky, name: 'fable' }
 const ys = (svg: string) => [...svg.matchAll(/<text x="[^"]*" y="([\d.]+)"/g)].map(m => Number(m[1]))
 /** The filled part of each meter: the rects in `fill`, as [x, width]. */
-const filled = (svg: string, fill: string) => [...svg.matchAll(new RegExp(`<rect x="0" y="[\\d.]+" width="([\\d.]+)" height="[\\d.]+" rx="[\\d.]+" fill="${fill}"`, 'g'))].map(m => Number(m[1]))
+const filled = (svg: string, fill: string) => [...svg.matchAll(new RegExp(`<rect x="0" y="[\\d.]+" width="([\\d.]+)" height="[\\d.]+" fill="${fill}"`, 'g'))].map(m => Number(m[1]))
 
 describe('cellSvg', () => {
   test('a caption, the figure and its line, escaped; a meter only for a gauge', () => {
@@ -56,7 +56,7 @@ describe('cellSvg', () => {
   })
 
   test('the figure is ink until its meter is careful or in danger', () => {
-    const figure = (color?: string, value = '18%') => cellSvg('Context', value, { percent: 18, bars: true, color }).svg.match(/font-weight="500" fill="([^"]+)">(?:18%|—)</)?.[1]
+    const figure = (color?: string, value = '18%') => cellSvg('Context', value, { percent: 18, bars: true, color }).svg.match(/font-style="italic" fill="([^"]+)">(?:18%|—)</)?.[1]
     expect(figure(HUE.clay)).toBe(INK.value)
     expect(figure(HUE.sand)).toBe(HUE.sand)
     expect(figure(HUE.brick)).toBe(HUE.brick)
@@ -101,15 +101,11 @@ describe('cellNeed', () => {
 
 describe('switchSvgs and saveSvg', () => {
   const LEVELS = ['Off', 'Lite', 'Full', 'Ultra']
-  test('one frame cut in pieces that lie edge to edge: every seat as wide, the strips as wide as all of them', () => {
+  test('one row cut in pieces that lie edge to edge: every seat as wide, the strips as wide as all of them', () => {
     const s = switchSvgs(LEVELS, 2)
     expect(s.seats.map(k => [k.width, k.height])).toEqual(LEVELS.map(() => [CTRL.seat, CTRL.key]))
     expect([s.top.width, s.bottom.width]).toEqual([CTRL.seat * 4, CTRL.seat * 4])
-    const frame = (svg: string) => svg.match(/<rect x=".5" y=".5"[^>]*>/)?.[0]
-    for (const p of [s.top, ...s.seats, s.bottom]) {
-      expect(frame(p.svg)).toBe(frame(s.top.svg))
-      followsLight(p.svg)
-    }
+    for (const p of [s.top, ...s.seats, s.bottom]) followsLight(p.svg)
     const box = (svg: string) => svg.match(/viewBox="([^"]+)"/)![1]!.split(' ').map(Number)
     expect(s.seats.map(k => box(k.svg)[0])).toEqual([0, 50, 100, 150])
     // The strip above ends where the seats start, and the seats end where the strip below starts.
@@ -117,12 +113,12 @@ describe('switchSvgs and saveSvg', () => {
     expect(box(s.seats[0]!.svg)[1]! + CTRL.key).toBe(box(s.bottom.svg)[1])
   })
 
-  test('only the level in use has a key; a thin line parts the levels', () => {
+  test('only the level in use is slanted, coloured and underlined', () => {
     const s = switchSvgs(LEVELS, 2)
-    expect(s.seats.map(k => k.svg.includes(`rx="${CTRL.keyR}" fill="${HUE.clay}"`))).toEqual([false, false, true, false])
-    expect(s.seats.map(k => k.svg.includes('width="1" height="12"'))).toEqual([false, true, true, true])
+    expect(s.seats.map(k => k.svg.includes('font-style="italic"'))).toEqual([false, false, true, false])
+    expect(s.seats.map(k => k.svg.includes(`height="1.5" fill="${HUE.clay}"`))).toEqual([false, false, true, false])
     LEVELS.forEach((l, i) => expect(s.seats[i]!.svg).toContain(`>${l}<`))
-    expect(switchSvgs(LEVELS, 0, { litColor: INK.detail }).seats[0]!.svg).toContain(`rx="${CTRL.keyR}" fill="${INK.detail}"`)
+    expect(switchSvgs(LEVELS, 0, { litColor: INK.detail }).seats[0]!.svg).toContain(`height="1.5" fill="${INK.detail}"`)
   })
 
   test('Save is clay print to press, and a quiet "Saved" once the level is the default; its marks are strokes', () => {
@@ -136,7 +132,7 @@ describe('switchSvgs and saveSvg', () => {
 })
 
 describe('stateSvg and metaSvg', () => {
-  test('the state is a dot and its word in one colour, escaped; the dot moves only while Claude works', () => {
+  test('the state is a diamond and its word in one colour, escaped; it moves only while Claude works', () => {
     const still = stateSvg('Working', HUE.clay)
     expect(still.svg).toContain(`fill="${HUE.clay}">Working<`)
     expect(still.height).toBe(CTRL.key)
@@ -156,7 +152,7 @@ describe('stateSvg and metaSvg', () => {
 })
 
 describe('headSvg', () => {
-  test('the project in the serif, the branch after it; escaped; wider for longer names', () => {
+  test('the project slanted, the branch after it; escaped; wider for longer names', () => {
     const a = headSvg('a<b', 'main')
     expect(a.svg).toContain('a&lt;b')
     expect(a.svg).toContain('>main<')
@@ -167,13 +163,15 @@ describe('headSvg', () => {
 })
 
 describe('skillChipSvg', () => {
-  test("a square in its bot's hat colour and the name, escaped; longer names make wider chips; the colours follow the light theme", () => {
+  test("a diamond in its octopus's colour and the name, escaped; longer names make wider chips; the colours follow the light theme", () => {
     const a = skillChipSvg('data')
     expect(a.svg).toContain('>data<')
     expect(a.svg).toContain(`fill="${HUE.sky}"`)
     expect(skillChipSvg('core').svg).toContain(`fill="${HUE.clay}"`)
     expect(skillChipSvg('debug-test').width).toBeGreaterThan(a.width)
     expect(skillChipSvg('a<b').svg).toContain('a&lt;b')
+    expect(skillChipSvg('ux-ui').svg).toContain('UX/UI')
+    expect(skillChipSvg('cyber-security').svg).toContain('Cyber Security')
     followsLight(a.svg)
   })
 })

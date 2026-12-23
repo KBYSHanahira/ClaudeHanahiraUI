@@ -204,43 +204,30 @@ const ENDED = {
   stopped: { color: HUE.sand, icon: 'ban' },
 } as const
 
-/** A pixel disc, 23 across, as the runs of its rows: [from the left, how wide]. */
-const DISC = Array.from({ length: 23 }, (_, y) => {
-  const half = Math.round(Math.sqrt(11.5 ** 2 - (y - 11) ** 2) - 0.5)
-  return [11 - half, half * 2 + 1] as const
-})
-
 /**
- * The stage a card's character stands on, its backdrop, `w` wide inside the card's left edge: an
- * evening in the card's own colour. The sky deepens towards the ground in three tones, each change
- * broken up pixel by pixel as pixel art does it; a low sun stands behind the character, cut by the
- * haze near the ground (none behind a terminal, which would hide all but its rim); the right edge
- * comes apart into the card. All on whole pixels.
+ * The stage a card's character sits on, its backdrop, `w` wide inside the card's left edge: under
+ * water, in the card's own colour. Two swells deepen towards the sea floor, a light stands behind the
+ * character and bubbles rise beside it (none behind a terminal).
  */
-const stage = (w: number, color: string, sunny: boolean) => {
+const stage = (w: number, color: string, isWet: boolean) => {
   const { H, R } = AGENT_CHIP
   const r = R - 1
   const ground = H - 4
   const inset = +(R - Math.sqrt(r * r - (ground - (H - R)) ** 2)).toFixed(2)
   const paint = `fill="${color}"`
-  // Every other pixel of a row (or a column): a dash of one and a gap of `gap`.
-  const dots = (d: string, o: number, gap = 1, from = 0) => `<path d="${d}" stroke="${color}" stroke-opacity="${o}" stroke-dasharray="1 ${gap}" stroke-dashoffset="${from}"/>`
-  const tone = (y: number, o: number) =>
-    dots(`M1 ${y + 0.5}H${w}`, o, 3) + dots(`M1 ${y + 1.5}H${w}`, o, 1, 1) + dots(`M1 ${y + 2.5}H${w}`, o) + `<rect x="1" y="${y + 3}" width="${w - 1}" height="${ground - y - 3}" ${paint} fill-opacity="${o}"/>`
-  const edge = (x: number, o: number, gap: number, from: number) => dots(`M${w + x + 0.5} 1V${H - 1}`, o, gap, from)
-  // Behind the character's shoulder; the haze takes a row out of it, then every other one.
-  const sun = !sunny ? '' : DISC.map(([x, n], y) => (y > 21 || [13, 16, 18, 20].includes(y) ? '' : `M${w - 28 + x} ${7 + y}h${n}v1h-${n}z`)).join('')
+  const swell = (y: number, o: number) => `<path d="M1 ${y}C${w * 0.3} ${y - 6} ${w * 0.6} ${y + 5} ${w} ${y - 2}V${ground}H1z" ${paint} fill-opacity="${o}"/>`
+  const lights = isWet ? `<circle cx="${w - 17}" cy="17" r="12" ${paint} fill-opacity="0.16"/>${[[6, 11, 1.8], [10.5, 6.5, 1.2], [w - 5, 25, 1.4]].map(([x, y, n]) => `<circle cx="${x}" cy="${y}" r="${n}" ${paint} fill-opacity="0.45"/>`).join('')}` : ''
   return (
     `<path d="M${R} 1H${w}V${H - 1}H${R}A${r} ${r} 0 0 1 1 ${H - R}V${R}A${r} ${r} 0 0 1 ${R} 1z" ${paint} fill-opacity="0.13"/>` +
-    `<g shape-rendering="crispEdges">${tone(12, 0.09)}${tone(25, 0.12)}${sun ? `<path d="${sun}" ${paint} fill-opacity="0.3"/>` : ''}${edge(0, 0.3, 1, 0)}${edge(1, 0.24, 3, 1)}${edge(3, 0.18, 5, 4)}</g>` +
+    `<g>${swell(17, 0.08)}${swell(28, 0.12)}${lights}</g>` +
     `<path d="M${inset} ${ground}H${w}V${H - 1}H${R}A${r} ${r} 0 0 1 ${inset} ${ground}z" ${paint} fill-opacity="0.55"/>`
   )
 }
 
 /**
  * One agent as a card in the level switch's own frame, in three pictures laid edge to edge: `lead`,
- * its character at work on a small stage (`stage`): an agent is a helper bot in the colour of its
- * effort, dressed for its trade (`helperArt`), a background command a terminal (`terminalArt`);
+ * its character at work on a small stage (`stage`): an agent is an octopus in the colour of its
+ * effort, with the tool of its trade (`helperArt`), a background command a terminal (`terminalArt`);
  * they move only while the card runs, a loop in a picture with no figure (`leadLoop`); `body`, the
  * name in the serif, and under it what it runs on (model, then the effort in the accent, then the
  * speed); `mark`, the state (a ring turning while it runs, then how it ended) over what it is
@@ -265,7 +252,7 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
   const leadLoop = motion && !enter
   const art = shell ? terminalArt(accent) : helperArt(a, accent)
   const character =
-    `<g transform="translate(${Math.round((stageW - CREW.seat) / 2)} ${H - 4 - CREW.height})" shape-rendering="crispEdges">${art.body}</g>` + (leadLoop ? motionStyle(art.css) : '')
+    `<g transform="translate(${Math.round((stageW - CREW.seat) / 2)} ${H - 4 - CREW.height})">${art.body}</g>` + (leadLoop ? motionStyle(art.css) : '')
 
   // The words: the name, then what it runs on, each cut to the room between the stage and the state.
   const x = stageW + 10

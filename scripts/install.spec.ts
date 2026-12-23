@@ -47,7 +47,7 @@ describe('install-ssh.sh', () => {
     expect(readFileSync(join(h.copy, 'types/index.d.ts'), 'utf8')).toContain("'hanahira-claude-ui-ssh': {")
     // The note after a compaction names skills by their own names, which no copy renames.
     expect(readFileSync(join(h.copy, 'hooks/mode.ts'), 'utf8')).toBe(readFileSync(join(REPO, 'hooks/mode.ts'), 'utf8'))
-    expect(readFileSync(join(h.copy, 'skills/hanahira-claude-ui/SKILL.md'), 'utf8')).toMatch(/^\+ ╭─ -\(O\)- Hanahira Claude UI V\d+ · SSH · ● ACTIVE$/m)
+    expect(readFileSync(join(h.copy, 'skills/hanahira-claude-ui/SKILL.md'), 'utf8')).toBe(readFileSync(join(REPO, 'skills/hanahira-claude-ui/SKILL.md'), 'utf8'))
     expect(readFileSync(join(h.copy, 'hooks/version.ts'), 'utf8')).toContain("= 'SSH'")
     expect(left(h)).toEqual(['hanahira-ssh'])
     expect(h.calls().slice(-3)).toEqual([`plugin marketplace add ${h.dest}`, 'plugin install hanahira-claude-ui-ssh@hanahira-ssh --scope user', 'plugin disable hanahira-claude-ui@inline --scope user'])
@@ -169,7 +169,7 @@ describe('install-ssh.sh', () => {
     expect(mac.install(shims(mac.dir, { sed: bsd }))).toMatchObject({ code: 0, err: '' })
     const files = (h: ReturnType<typeof home>) => readdirSync(h.copy, { recursive: true }).map(String).sort()
     expect(files(mac)).toEqual(files(here))
-    for (const f of ['hooks/register.tsx', 'hooks/version.ts', 'types/index.d.ts', 'skills/hanahira-claude-ui/SKILL.md', 'skills/hanahira-claude-ui/references/banners.md']) {
+    for (const f of ['hooks/register.tsx', 'hooks/version.ts', 'types/index.d.ts', 'skills/hanahira-claude-ui/SKILL.md']) {
       expect([f, readFileSync(join(mac.copy, f), 'utf8') === readFileSync(join(here.copy, f), 'utf8')]).toEqual([f, true])
     }
   })

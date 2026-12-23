@@ -1,61 +1,34 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { HATS, MARK, NAMED_PARTS, PROPS, CREW, crewSvg, hatTint, helperArt, markSvg, terminalArt } from './bots'
+import { CREW, crewSvg, helperArt, MARK, markSvg, NAMED_PARTS, partTint, terminalArt, TOOLS } from './bots'
 import { HUE, LIGHT } from './chat'
 
-describe('the Claude bot', () => {
-  test('at rest: two arms, four legs, two eyes, and nothing moves', () => {
+describe('the octopus', () => {
+  test('at rest: five arms, two eyes, nothing moves, and its colour follows the light theme', () => {
     const rest = markSvg()
-    expect(rest.svg.match(new RegExp(`fill="${HUE.clay}" |fill="${HUE.clay}"/>`, 'g'))!.length).toBe(1 + 2 + 4)
+    expect(rest.svg.match(/class="arm/g)!.length).toBe(5)
+    expect(rest.svg.match(/class="eye"/g)!.length).toBe(2)
     expect(rest.svg).not.toContain('@keyframes')
-    expect(rest.svg).toContain(`[fill="${HUE.clay}"]{fill:${LIGHT[HUE.clay]}}`)
+    for (const by of ['fill', 'stroke']) expect(rest.svg).toContain(`[${by}="${HUE.clay}"]{${by}:${LIGHT[HUE.clay]}}`)
     expect([rest.width, rest.height]).toEqual([MARK.width, MARK.height])
   })
 
-  test('while Claude works it conducts and blinks, the note unseen at rest', () => {
+  test('while Claude works its arms ripple and it blinks, the bubbles unseen at rest', () => {
     const cast = markSvg('cast')
-    for (const part of ['<g class="baton">', '<g class="keep">', '<g class="note" opacity="0">', 'prefers-reduced-motion: reduce']) expect(cast.svg).toContain(part)
+    for (const part of ['.arm{animation', 'class="bubble b0" opacity="0"', 'prefers-reduced-motion: reduce']) expect(cast.svg).toContain(part)
     expect(cast.svg.match(/class="blink"/g)!.length).toBe(2)
     expect([cast.width, cast.height]).toEqual([MARK.width, MARK.height])
   })
 })
 
 describe('the crew', () => {
-  const known = /^[.WKkGgasmyrpCTlt]+$/
-  test('every drawing is whole: rows of one width, known letters, inside the picture', () => {
-    for (const [name, hat] of Object.entries(HATS)) {
-      for (const row of hat.rows) {
-        expect([name, row.length]).toEqual([name, name === 'ninja' ? 25 : 22])
-        expect(row).toMatch(known)
-      }
-      expect(hat.y).toBeGreaterThanOrEqual(1)
-    }
-    for (const [name, prop] of Object.entries(PROPS)) {
-      for (const row of prop.rows) {
-        expect([name, row.length]).toEqual([name, 14])
-        expect(row).toMatch(known)
-      }
-      // A held one is lifted 2 px, a spark rises up to 9: both must fit over it.
-      expect(prop.rows.length).toBeLessThanOrEqual('spark' in prop ? 23 : 30)
-    }
-  })
-
-  test('a light lies on one colour of its drawing, never over an edge', () => {
-    for (const [name, prop] of Object.entries(PROPS)) {
-      for (const [x, y, w, h] of 'lights' in prop ? prop.lights : []) {
-        const under = new Set(prop.rows.slice(y, y + h).flatMap(row => [...row.slice(x, x + w)]))
-        expect([name, x, y, under.size]).toEqual([name, x, y, 1])
-      }
-    }
-  })
-
   test('each named skill has a look of its own; an unknown one, whatever its name, gets a steady one', () => {
     const looks = NAMED_PARTS.map(p => crewSvg(p).svg)
     expect(new Set(looks).size).toBe(NAMED_PARTS.length)
     for (const p of ['zzz', 'toString', 'ภาษา', '']) {
       expect(crewSvg(p).svg).toBe(crewSvg(p).svg)
       expect(crewSvg(p).width).toBe(CREW.seat)
-      expect(Object.keys(LIGHT)).toContain(hatTint(p))
+      expect(Object.keys(LIGHT)).toContain(partTint(p))
     }
     for (const svg of looks) {
       expect(svg).not.toContain('undefined')
@@ -76,16 +49,11 @@ describe('the characters on the cards', () => {
     for (const name of ['latest author', 'Perfect the planet', 'Ready it']) expect(art({ name })).toBe(art({ name: 'x' }))
     expect(art({ type: 'code_reviewer' })).toBe(art({ name: 'Review the diff' }))
   })
-  test('with no trade to read, the same agent always looks the same and some differ', () => {
-    expect(art({ id: 'k' })).toBe(art({ id: 'k' }))
-    expect(new Set(['a', 'b', 'c', 'd', 'e'].map(id => art({ id }))).size).toBeGreaterThan(1)
-  })
-  test('a hat never takes the colour of the body under it', () => {
-    for (const skin of [HUE.sky, HUE.sand, HUE.clay, HUE.brick])
-      for (const name of ['security', 'review', 'design', 'data', 'perf', 'deploy', 'search', 'plan']) {
-        const others = new Set([...art({ name }, skin).matchAll(/fill="(#[0-9a-f]{6})"/g)].map(m => m[1]!).filter(c => Object.hasOwn(LIGHT, c) && c !== skin))
-        expect([skin, name, others.size]).toEqual([skin, name, 1])
-      }
+  test('with no trade to read it has a laptop, and two agents move out of step', () => {
+    expect(art({ id: 'k' })).toContain(TOOLS.laptop)
+    const css = (id: string) => helperArt({ id, type: 'general-purpose', name: 'x' }, HUE.sky).css
+    expect(css('a')).toBe(css('a'))
+    expect(css('a')).not.toBe(css('b'))
   })
   test('the terminal keeps every line in sight at rest', () => {
     const t = terminalArt(HUE.plum)

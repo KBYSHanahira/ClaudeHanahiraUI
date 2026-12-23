@@ -5,7 +5,7 @@
 //   bun scripts/bench/run.ts [--runs 3] [--model <id>] [--budget 0.5] [--tasks dedupe,pagecount]
 // Both arms run with --bare, so hooks, memory and CLAUDE.md of this machine do not leak into either;
 // --bare reads only ANTHROPIC_API_KEY, so set it. The skill arm gets the core SKILL.md only: no
-// companions, no helpers, no banner. It measures rules 1 to 5, not the whole mode.
+// companions, no helpers, no banner. It measures how the work is done, not the whole mode.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { grade, prompt, taskNames, workdir } from './grade'

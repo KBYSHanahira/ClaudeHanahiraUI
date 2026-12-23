@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Agent, Info, Level, Outcome, Skill, Stats, Tokens, Usage } from '../types'
+import type { Agent, Board, Info, Level, Outcome, Skill, Stats, Tokens, Usage } from '../types'
 import { agentChipParts, agentSpec, agentStats, kindLabel, prettyModel, settledStatus, shellFates, taskNotices, visibleAgents } from './agents'
 import {
   HUE,
@@ -17,13 +17,19 @@ import {
   liveSpeed,
   steadySpeed,
   themed,
+  settledPeak,
   tokensPerSec,
 } from './chat'
 export { clip }
 import { CREW, crewMembers, crewSvg, markSvg, type Mood } from './bots'
+import { boardView } from './board'
+import { pictureButton, plateButton, switchRow } from './controls'
 import { crudeRisk, dangerous } from './guard'
-import { cellNeed, cellSvg, dividerSvg, fillSvg, headSvg, metaSvg, saveSvg, seamSvg, skillChipSvg, skillsLabelSvg, stateSvg, switchSvgs } from './hud'
+import { cellNeed, cellSvg, dividerSvg, fillSvg, headSvg, metaSvg, saveSvg, seamSvg, skillChipSvg, skillWord, settingsSvg, skillsLabelSvg, stateSvg } from './hud'
+import { readLedger, type Ledger } from './ledger'
 import { asLevel, asSkill, compactInstructions, defaultNote, fromPerson, hanahiraPart, levelIn, modeFrom, modeNote, modeSwitch, noteMode, skillCommand, summaryNoted, turnNote, type ModeRow } from './mode'
+import { ARRIVAL, arrivalSvg, sceneSvg, spriteSvg, STYLES, type Stir } from './scenes'
+import { THEMES } from './themes'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from './version'
 
 const remember = <V,>(m: Map<string, V>, k: string, v: V) => {
@@ -214,6 +220,9 @@ const outcome = atom({ plugin: 'hanahira-claude-ui', key: 'outcome' } as const, 
 const efforts = new Map<string, string>()
 
 const tick = atom({ plugin: 'hanahira-claude-ui', key: 'tick' } as const, 0)
+// The settings page's own signal: the band's `tick` beats every second while Claude works, and a
+// page redrawn under the person's scrolling jumps.
+const counted = atom({ plugin: 'hanahira-claude-ui', key: 'counted' } as const, 0)
 
 const runMs = atom({ plugin: 'hanahira-claude-ui', key: 'runMs' } as const, 0)
 const seconds = atom({ plugin: 'hanahira-claude-ui', key: 'seconds' } as const, null)
@@ -336,13 +345,21 @@ const stopTurnClock = async ($: EngineInterface, ranMs: number | null = null) =>
   await update($, tick, n => (n ?? 0) + 1)
 }
 
-// The bot's rest starts now (`idleSince`). Nothing redraws an idle band, so a redraw is asked for
-// when the bot is due to fall asleep.
+// The octopus's rest starts now (`idleSince`). Nothing redraws an idle band, so a redraw is asked for
+// when the octopus is due to fall asleep.
 const SLEEP_AFTER_MS = 90_000
 let idleSince = 0
 const startRest = async ($: EngineInterface) => {
   idleSince = await $.clock.now()
   redrawAfter($, SLEEP_AFTER_MS + 200)
+  // The theme's scene holds still from then too, and costs nothing until Claude works again.
+  const mine = idleSince
+  $.clock.after(SLEEP_AFTER_MS, () => {
+    if (worn && mine === idleSince && !turnBeat) void update($, stir, now => (now === 'calm' ? 'still' : now)).catch(() => undefined)
+  })
+}
+const wakeScene = async ($: EngineInterface) => {
+  if ((await read($, stir)) === 'still') await update($, stir, () => 'calm')
 }
 /** One redraw, `ms` from now: for a change that only time brings. */
 const redrawAfter = ($: EngineInterface, ms: number) => $.clock.after(ms, () => void update($, tick, n => (n ?? 0) + 1).catch(() => undefined))
@@ -471,6 +488,71 @@ export const savedLevel = async ($: EngineInterface): Promise<Level | 'off'> => 
     return 'off'
   }
 }
+// The theme each person picked for the app, by their Claude account: people who share this machine,
+// or its one login on a server, each see their own.
+const themeKey = async ($: EngineInterface): Promise<string | null> => {
+  const { kind, accountId } = await $.session.identity()
+  // A sign-in whose account is not told yet is nobody's: another's theme must not be shown for it.
+  return accountId ? `theme:${accountId}` : ['claude.ai', 'console', 'oauth-token', 'none'].includes(String(kind)) ? null : `theme:${kind}`
+}
+// The theme this copy of the plugin set; the engine takes it back when the plugin is loaded again.
+let worn: string | null = null
+const putOn = async ($: EngineInterface, id: string | null) => {
+  const theme = THEMES.find(t => t.id === id)
+  if (theme) {
+    // No blur: over a moving scene it took four fifths of the work, a whole processor core without a strong graphics card.
+    const look = { colors: theme.colors, backdrop: { scene: theme.id, glass: { blur: 0, opacity: 0.55 } } }
+    // An app that knows no `style` refuses the whole theme: it gets the rest.
+    await $.theme.set({ ...look, style: STYLES[theme.id] }).catch(() => $.theme.set(look))
+  }
+  else await $.theme.clear()
+  worn = theme?.id ?? null
+}
+/** The person's theme, null for Claude's own, and whether their account is known. */
+const themeNow = async ($: EngineInterface): Promise<{ id: string | null; known: boolean }> => {
+  const key = await themeKey($).catch(() => null)
+  if (!key) return { id: worn, known: false }
+  const saved = await $.store.get(key).catch(() => null)
+  return { id: THEMES.find(t => t.id === saved)?.id ?? null, known: true }
+}
+/** Has this session wear the theme its person picked, here or in another session. Another plugin's is left alone. */
+const wearTheme = async ($: EngineInterface) => {
+  const { id } = await themeNow($)
+  if (id !== worn) await putOn($, id)
+}
+const stir = atom({ plugin: 'hanahira-claude-ui', key: 'stir' } as const, 'calm' as Stir)
+let stirred = 0
+/** Claude writes code or words: the scene stirs, each in its own way, until four seconds after the last of it. Code goes before words. */
+const stirScene = async ($: EngineInterface, to: 'busy' | 'say') => {
+  stirred++
+  const now = await read($, stir)
+  if (now !== to && now !== 'busy') await update($, stir, () => to)
+}
+const settleScene = ($: EngineInterface) => {
+  const mine = stirred
+  const then = (ms: number, next: (now: Stir) => Stir, after?: () => void) =>
+    $.clock.after(ms, () => {
+      if (mine === stirred) void update($, stir, next).then(after).catch(() => undefined)
+    })
+  then(4000, now => (now === 'busy' ? 'ebb' : 'hush'), () => void then(2600, () => 'calm'))
+}
+// The scene last drawn: a redraw for any other reason hands back the same picture, or it would start again.
+let drawnScene: { scene: string; stir: Stir; svg: string | null } = { scene: '', stir: 'calm', svg: null }
+// How long the scene has moved, in seconds, as last drawn at `drawn`: it goes on from where it stood still.
+let sceneTime = { at: 0, drawn: 0 }
+// When words of a reply last came in, and what each message arrived with: null for one that was there before.
+let spokenAt = -Infinity
+const arrivals = new Map<string, string | null>()
+// Goes up when an arrival has played: read only by a message still showing one, so no other is drawn again.
+const landed = atom({ plugin: 'hanahira-claude-ui', key: 'landed' } as const, 0)
+const pickTheme = async ($: EngineInterface, id: string | null) => {
+  const key = await themeKey($).catch(() => null)
+  if (key) await (id ? $.store.set(key, id) : $.store.delete(key))
+  await putOn($, id)
+  // A theme just picked is seen moving, however long nobody was at work.
+  await quiet(async () => (await wakeScene($), await startRest($)))
+  await update($, counted, n => (n ?? 0) + 1)
+}
 // The saved level the model is still to be told, beside this chat's first prompt.
 let pendingDefault: Level | null = null
 /** A new chat (no rows yet) starts at the saved level, unless that is OFF. */
@@ -522,10 +604,10 @@ export const pressLevel = async ($: EngineInterface, to: Level | 'off') => {
     throw err
   })
 }
-/** The band's Save: the level showing now becomes where every new chat starts. */
-export const saveDefault = async ($: EngineInterface) => {
+/** The band's Save: the level showing now, or the one picked on the settings page, becomes where every new chat starts. */
+export const saveDefault = async ($: EngineInterface, picked?: Level | 'off') => {
   const s = asSkill(await read($, skill))
-  const value: Level | 'off' = s.on ? (s.level ?? 'full') : 'off'
+  const value: Level | 'off' = picked ?? (s.on ? (s.level ?? 'full') : 'off')
   const root = await projectRoot($)
   // Every project's level is one stored map: a failed read must not be written back as an empty
   // one, nor a level another session saves meanwhile be lost. So it is read again until it holds.
@@ -535,64 +617,16 @@ export const saveDefault = async ($: EngineInterface) => {
     if (tries >= 5) throw new Error('the saved levels kept changing; press Save again')
   }
   const where = root ? ` in ${root.split(/[\\/]/).filter(Boolean).pop() ?? root}` : ''
-  $.ui.toast(value === 'off' ? `Hanahira Claude UI: new chats${where} start OFF` : `Hanahira Claude UI: new chats${where} start at ${LEVEL_LABEL[value]}`)
+  $.ui.toast(value === 'off' ? `Hanahira Claude UI: new sessions${where} start OFF` : `Hanahira Claude UI: new sessions${where} start at ${LEVEL_LABEL[value]}`)
   await update($, tick, n => (n ?? 0) + 1)
 }
-// Every control on the band is a real Button, so the pointer, the focus and the press need no
-// picture laid over them. On a surface that draws pictures a control is a picture (the level
-// switch's segments, Save) with a chromeless Button of blanks laid over it (a Button holds text
-// alone); elsewhere it is plain text: quiet at rest, clay under the pointer, the one in use a lit
-// plate.
-type Kit = Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Button' | 'Text'> & {
-  Svg: ReturnType<EngineInterface['ui']['resolve']> extends infer T ? (T extends { Svg: infer S } ? S : never) | null : never
-}
-const PLATE = { lit: HUE.clay, litHover: HUE.sand, text: '#d9d7cf' } as const
-type PressArg = Parameters<Parameters<Kit['Button']>[0]['onPress']>[0]
-// The app sizes its hover box by the Button's text, not by the picture under it: 35 px for four
-// blanks, measured on Desktop on 2026-12-22, a blank about 3.6 px. So as many blanks as fill the
-// picture but for 2 px a side; the Button is centred, so what the estimate misses is even.
-const blanksFor = (width: number) => '\u00a0'.repeat(Math.max(1, Math.floor((width - 4 - 20.6) / 3.6)))
-const pictureButton = (
-  { Box, Button, Text, Svg }: Kit,
-  o: { key: string; title: string; alt: string; art: { svg: string; width: number; height: number }; onPress: (press: PressArg) => void },
-) =>
-  Svg ? (
-    <Box key={`${o.key}-plate`} position="relative" flexShrink={0}>
-      <Svg source={o.art.svg} alt={o.alt} width={o.art.width} height={o.art.height} />
-      <Box position="absolute" top={0} left={0} right={0} bottom={0} justifyContent="center" overflow="hidden">
-        <Button key={o.key} label={o.title} plain onPress={o.onPress}>
-          <Text color="#00000000">{blanksFor(o.art.width)}</Text>
-        </Button>
-      </Box>
-    </Box>
-  ) : null
-const plateButton = (
-  { Box, Button, Text }: Kit,
-  o: { key: string; label: string; title: string; lit?: boolean; litColor?: string; tone?: string; onPress: (press: PressArg) => void },
-) => {
-  const plate = o.lit ? (o.litColor ?? PLATE.lit) : null
-  return (
-    <Box key={`${o.key}-plate`} flexShrink={0}>
-      <Button key={o.key} label={o.title} plain onPress={o.onPress}>
-        <Text
-          color={plate ? HUE.night : (o.tone ?? PLATE.text)}
-          bold={Boolean(plate)}
-          {...(plate ? { backgroundColor: plate } : {})}
-          hover={plate ? { backgroundColor: PLATE.litHover } : { color: HUE.clay }}
-        >
-          {` ${o.label} `}
-        </Text>
-      </Button>
-    </Box>
-  )
-}
-
 const LEVEL_LABEL: Record<Level | 'off', string> = { off: 'OFF', lite: 'LITE', full: 'FULL', ultra: 'ULTRA' }
 // The words on the level buttons: sentence case.
 const LEVEL_WORD: Record<Level | 'off', string> = { off: 'Off', lite: 'Lite', full: 'Full', ultra: 'Ultra' }
 
-// The summaries already given a note by this process, so one compaction gets one note.
-const notedSummaries = new Set<string>()
+// The summary last given a note, so one compaction gets one note. Kept with the conversation: a note
+// appended is no row of `messages()`, so after a reload nothing else would tell.
+const NOTED = { plugin: 'hanahira-claude-ui', key: 'noted' } as const
 /**
  * The fallback for a compaction this plugin's hook never saw: while the mode is ON and the
  * newest summary has no note after it, the note is appended, to ride the next request.
@@ -604,11 +638,12 @@ const noteAfterSummary = async ($: EngineInterface) => {
   if (!Array.isArray(rows)) return
   const found = summaryNoted(rows)
   if (!found) return
-  const key = rows[found.at]!.uuid ?? rows[found.at]!.text ?? ''
-  if (notedSummaries.has(key)) return
+  const { uuid, text = '' } = rows[found.at]!
+  const key = uuid ?? `${text.length}:${text.slice(-200)}`
+  if ((await $.state.get(NOTED)).value === key) return
   // Marked only once a note is there: a failed append is tried again on the next prompt.
   if (!found.noted) await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: modeNote(s) }] } })
-  notedSummaries.add(key)
+  await $.state.set(NOTED, key, { lasts: 'transcript' })
 }
 
 // The folder and its branch. Read again after every turn: a turn can switch the branch.
@@ -733,7 +768,7 @@ const restAgentBeat = async ($: EngineInterface) => {
   agentTicker?.cancel()
   agentTicker = null
   // The main turn ended while this card still ran: its clock stops now, with the agent's time in,
-  // and the bot's rest starts now, not back when the turn ended.
+  // and the octopus's rest starts now, not back when the turn ended.
   if (trailing) {
     await stopTurnClock($)
     await startRest($)
@@ -814,6 +849,58 @@ const changeChat = async ($: EngineInterface, isSameWork: boolean) => {
   await quiet(() => update($, tick, n => (n ?? 0) + 1))
 }
 
+// The settings page: a pane of the plugin's own, opened by the band's Settings.
+const BOARD = 'hanahira-board'
+const FIRST_VIEW: Board = { days: 30, metric: 'usd', newest: false, project: null, find: '', tab: 'overview', page: 0, from: 0, asking: false, note: '' }
+const board = atom({ plugin: 'hanahira-claude-ui', key: 'board' } as const, FIRST_VIEW)
+// The machine's history as usage.pl last added it up; held here, not in the state, for its size.
+let history: { text: string; ledger: Ledger | null; failed: boolean; at: number; busy: boolean; deleting: boolean } = { text: '', ledger: null, failed: false, at: -Infinity, busy: false, deleting: false }
+const HISTORY_MS = 30_000
+/** Runs usage.pl, which deletes the chats named and then adds up the rest. */
+const runUsage = async ($: EngineInterface, forget: string[] = []) => {
+  const env = await $.process.hookEnv()
+  const run = await $.process.run(
+    ['sh', '-c', 'p=$1 c=$2; shift 2; exec nice -n 10 perl "$p" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" "$c" "$@"', 'sh', `${env.CLAUDE_PLUGIN_ROOT}/hooks/usage.pl`, `${env.CLAUDE_PLUGIN_DATA}/usage.tsv`, ...forget],
+    { timeoutMs: 180_000 },
+  )
+  if (run.exitCode !== 0) throw new Error(run.stderr.slice(0, 300) || `perl ended with ${run.exitCode}`)
+  const isNew = run.stdout !== history.text || history.failed
+  if (isNew) history = { ...history, text: run.stdout, ledger: readLedger(run.stdout), failed: false }
+  return { text: run.stdout, isNew }
+}
+/** Deletes a project's chats and says what came of it. */
+const forgetChats = async ($: EngineInterface, chats: string[]) => {
+  if (history.busy) return $.ui.toast('Hanahira Claude UI: the history is being read; press Delete again in a moment')
+  history = { ...history, busy: true, deleting: true }
+  try {
+    await update($, counted, n => (n ?? 0) + 1)
+    const [, gone = 0, open = 0, left = 0] = (/^D\t(\d+)\t(\d+)\t(\d+)$/m.exec((await runUsage($, [`-${await $.session.id()}`, ...chats])).text) ?? []).map(Number)
+    const note = `${gone} session${gone === 1 ? '' : 's'} deleted${open ? `, ${open} kept because Claude is working there or it is this session` : ''}${left ? `, ${left} could not be deleted` : ''}.`
+    $.ui.toast(`Hanahira Claude UI: ${note}`)
+    await update($, board, old => ({ ...FIRST_VIEW, ...old, asking: false, note }))
+  } finally {
+    history = { ...history, busy: false, deleting: false }
+    await update($, counted, n => (n ?? 0) + 1)
+  }
+}
+/** Reads the history again, once at a time and HISTORY_MS apart, then has the page drawn. */
+const refreshHistory = async ($: EngineInterface) => {
+  const now = await $.clock.now()
+  if (history.busy || now - history.at < HISTORY_MS) return
+  history.busy = true
+  let isNew = true
+  try {
+    isNew = (await runUsage($)).isNew
+  } catch (err) {
+    $.ui.log(`history: ${err instanceof Error ? err.message : String(err)}`)
+    // What was read before still stands.
+    history = { ...history, failed: true }
+  } finally {
+    history = { ...history, busy: false, at: await $.clock.now().catch(() => now) }
+  }
+  if (isNew) await update($, counted, n => (n ?? 0) + 1)
+}
+
 export const register: Register = on => {
   // What the running turn's clock shows: set on each beat alone, so it moves once a second
   // whenever else the band redraws. Every other figure shows its value as it comes, on its own.
@@ -826,9 +913,21 @@ export const register: Register = on => {
   // The live speed's latest reading, waiting for the next beat to be drawn (null: nothing new).
   let pendingSpeed: { tps: number; held: number } | null = null
 
+  // The account may be told only after the start, and a theme picked in another session comes along
+  // with the next turn here.
+  on('session.attach', async ($, e, next) => {
+    await quiet(() => wearTheme($))
+    return next(e)
+  })
+
   on('session.start', async ($, e, next) => {
+    await quiet(() => wearTheme($))
+    // A stir cut short by a reload.
+    await quiet(async () => {
+      if ((await read($, stir)) !== 'calm') await update($, stir, () => 'calm' as const)
+    })
     await quiet(() => locate($))
-    // The bot falls asleep after a while idle from here too, not only after a turn.
+    // The octopus falls asleep after a while idle from here too, not only after a turn.
     await quiet(() => startRest($))
     await quiet(() => reconcileMode($))
     await quiet(() => applyDefault($))
@@ -998,6 +1097,7 @@ export const register: Register = on => {
       })
       return next(e)
     }
+    await quiet(() => wearTheme($))
     await quiet(async () => {
     if (asList(await read($, agents)).some(a => a.status === 'running')) agentBeat($)
     // The last turn's clock was still running on for its agents: it is counted up to now first.
@@ -1030,6 +1130,7 @@ export const register: Register = on => {
     // Only once the beat exists: with none, the agents' own beat must keep redrawing.
     turnBeat = true
     })
+    await quiet(() => wakeScene($))
     await quiet(() => update($, stats, () => EMPTY))
     await quiet(() => update($, outcome, () => null))
     return next(e)
@@ -1195,6 +1296,7 @@ export const register: Register = on => {
     // as it passes and the gauge is redrawn a few times a second. Writes are not awaited, so
     // the stream never waits on the band.
     const stream = next(e)
+    const peakBefore = aid0 ? 0 : ((await read($, speed).catch(() => null))?.peak ?? 0)
     const samples: Array<[number, number]> = []
     let chars = 0
     // A piece that came without its text (thinking a model keeps to itself): its tokens are
@@ -1205,6 +1307,9 @@ export const register: Register = on => {
     // its last reading. While it is quiet, the same reading is taken on a beat, and falls as the
     // window empties, to 0 once a whole window has passed with nothing.
     let stall: { cancel: () => void } | null = null
+    // Code being written: an edit, or a command long enough to hold some.
+    const writing = { left: Infinity, isStirred: false }
+    let isSpeaking = false
     try {
       stall = aid0
       ? null
@@ -1223,6 +1328,15 @@ export const register: Register = on => {
       for await (const c of stream) {
         yield c
         if (aid0) continue
+        if (c.kind === 'tool') writing.left = !worn ? Infinity : c.name === 'Bash' ? 400 : /^(Edit|MultiEdit|Write|NotebookEdit)$/.test(c.name) ? 0 : Infinity
+        else if (c.kind === 'input' && !writing.isStirred && typeof c.json === 'string' && (writing.left -= c.json.length) < 0) {
+          writing.isStirred = true
+          void stirScene($, 'busy').catch(() => undefined)
+        } else if (c.kind === 'text' && worn) {
+          spokenAt = performance.now()
+          if (!isSpeaking) void stirScene($, 'say').catch(() => undefined)
+          isSpeaking = true
+        }
         const n = streamChars(c)
         if (n === null) continue
         if (c.kind === 'thinking' && typeof (c as { text?: unknown }).text !== 'string') blind = true
@@ -1243,6 +1357,9 @@ export const register: Register = on => {
       }
     } finally {
       stall?.cancel()
+      if (writing.isStirred || isSpeaking) await quiet(() => settleScene($))
+      // Drawn once more without its arrival, so that scrolling back does not play it again.
+      if (isSpeaking) await quiet(() => $.clock.after(ARRIVAL * 1000 + 200, () => void update($, landed, n => (n ?? 0) + 1).catch(() => undefined)))
     }
     const r = await stream.result
     // The response's end, read before any of the band's own writes: their time is not the model's.
@@ -1263,10 +1380,8 @@ export const register: Register = on => {
     if (!aid && typeof u?.model === 'string') await quiet(() => update($, model, () => u.model))
     // The response's own average settles the needle once it ends; a live reading still waiting
     // for the beat is older than it, so it is dropped.
-    if (tps !== null) {
-      pendingSpeed = null
-      await quiet(() => update($, speed, s => ({ tps, peak: Math.max(s?.peak ?? 0, tps) })))
-    }
+    if (tps !== null) pendingSpeed = null
+    if (!aid) await quiet(() => update($, speed, s => ({ tps: tps ?? s?.tps ?? null, peak: settledPeak(s?.peak ?? 0, peakBefore, tps) })))
     // A subagent's own speed: its latest response's output over the time that response took.
     const agentTps = aid && u && took !== null ? tokensPerSec(u.output_tokens, took) : null
     if (aid) await quiet(() =>
@@ -1411,7 +1526,7 @@ export const register: Register = on => {
     type Status = 'working' | Outcome | 'idle'
     const STATUS_INK: Record<Status, string> = { working: THEME.working, done: THEME.done, error: HUE.brick, stopped: INK.label, idle: INK.label }
     const status: Status = e.props.isWorking ? 'working' : (endedAs ?? 'idle')
-    // The turn's end, once per turn: the state dot and the bot react to how it went.
+    // The turn's end, once per turn: the state dot and the octopus react to how it went.
     if (status !== 'working' && status !== 'idle' && endKey !== `${turnsEnded}:${status}`) {
       endKey = `${turnsEnded}:${status}`
       endSeen = bandDrawn ? nowMs : -Infinity
@@ -1452,35 +1567,31 @@ export const register: Register = on => {
     const saved = levelSaved === levelNow
     const doSave = () => void saveDefault($).catch(failed('save', 'the level could not be saved; press Save again'))
     const LEVELS = ['off', 'lite', 'full', 'ultra'] as const
-    const toggle = switchSvgs(LEVELS.map(l => LEVEL_WORD[l]), LEVELS.indexOf(levelNow), { litColor: levelNow === 'off' ? INK.detail : undefined, picked: nowMs - levelSeen })
+    const levels = switchRow(kit, {
+      seats: LEVELS.map(l => ({ key: `level-${l}`, word: LEVEL_WORD[l], title: `Hanahira Claude UI ${LEVEL_LABEL[l]}` })),
+      lit: LEVELS.indexOf(levelNow),
+      quiet: levelNow === 'off',
+      picked: nowMs - levelSeen,
+      onPress: i => press(LEVELS[i]!)(),
+    })
+    // Opened without the focus: a focused control brought back into view at a redraw undoes a scroll.
+    const openBoard = () => void $.ui.open({ id: BOARD, title: 'Hanahira Claude UI', placement: 'full', closeOnEscape: true }).catch(failed('settings', 'the settings page could not be opened'))
     const modeRow = Svg ? (
       // Held whole on its line: the header wraps before this gives way.
       <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={1} flexShrink={0}>
-        <Box flexDirection="column" flexShrink={0}>
-          <Svg source={toggle.top.svg} alt="level switch" width={toggle.top.width} height={toggle.top.height} />
-          <Box flexDirection="row" flexWrap="nowrap" flexShrink={0}>
-            {LEVELS.map((l, i) =>
-              pictureButton(kit, {
-                key: `level-${l}`,
-                title: `Hanahira Claude UI ${LEVEL_LABEL[l]}`,
-                alt: levelNow === l ? `${LEVEL_WORD[l]}, in use` : LEVEL_WORD[l],
-                art: toggle.seats[i]!,
-                onPress: press(l),
-              }),
-            )}
-          </Box>
-          <Svg source={toggle.bottom.svg} alt="level switch edge" width={toggle.bottom.width} height={toggle.bottom.height} />
-        </Box>
+        {levels}
         {saved ? (
           <Svg source={saveSvg(true).svg} alt={`Saved: ${LEVEL_LABEL[levelNow]} is the default for new chats in this project`} width={saveSvg(true).width} height={saveSvg(true).height} />
         ) : (
           pictureButton(kit, { key: 'level-save', title: `Save ${LEVEL_LABEL[levelNow]} for new chats in this project (this project now ${LEVEL_LABEL[levelSaved]})`, alt: 'Save as default', art: saveSvg(false), onPress: doSave })
         )}
+        {pictureButton(kit, { key: 'settings', title: 'Settings and usage', alt: 'Settings', art: settingsSvg(), onPress: openBoard })}
       </Box>
     ) : (
       <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={1} flexShrink={0}>
-        {LEVELS.map(l => plateButton(kit, { key: `level-${l}`, label: LEVEL_WORD[l], title: `Hanahira Claude UI ${LEVEL_LABEL[l]}`, tone: INK.detail, lit: levelNow === l, litColor: l === 'off' ? INK.detail : undefined, onPress: press(l) }))}
+        {levels}
         {saved ? <Text color={INK.detail}>{' ✓ saved'}</Text> : plateButton(kit, { key: 'level-save', label: '⤓ Save', title: `Save ${LEVEL_LABEL[levelNow]} for new chats in this project (this project now ${LEVEL_LABEL[levelSaved]})`, tone: HUE.clay, onPress: doSave })}
+        {plateButton(kit, { key: 'settings', label: 'Settings', title: 'Settings and usage', tone: INK.detail, onPress: openBoard })}
       </Box>
     )
     const crewEl = crewCards.length > 0 ? (
@@ -1538,7 +1649,7 @@ export const register: Register = on => {
     const cellOpts = (c: (typeof cols)[number]) => ({ sub: c.line ?? c.sub, bars: c.percent !== undefined, percent: c.percent, color: c.color, more: c.more, lead: c.key === 'context' })
     const needOf = (c: (typeof cols)[number]) => cellNeed(c.label, c.value, cellOpts(c))
     const working = status === 'working'
-    // The bot's mood: conducting the whole time Claude works, until the turn ends or is stopped; asleep once idle a while.
+    // The octopus's mood: at work the whole time Claude is, until the turn ends or is stopped; asleep once idle a while.
     const mood: Mood = working
       ? 'cast'
       : !trailing && idleSince > 0 && nowMs - idleSince >= SLEEP_AFTER_MS
@@ -1558,7 +1669,7 @@ export const register: Register = on => {
     for (const k of [...chipSeen.keys()]) if (!chips.includes(k)) chipSeen.delete(k)
     // From here on, a change the band shows is new: its one-shot plays.
     bandDrawn = true
-    // A thin nothing as tall as the bots: it holds a line of the header at their height, whatever is on it.
+    // A thin nothing as tall as the octopuses: it holds a line of the header at their height, whatever is on it.
     const strut = Svg ? <Svg source={`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="${CREW.height}" viewBox="0 0 1 ${CREW.height}"/>`} alt="Header strut" width={1} height={CREW.height} /> : null
     return (
       <Box flexDirection="column">
@@ -1575,14 +1686,14 @@ export const register: Register = on => {
                 {Svg ? (() => { const c = headSvg(title, branch); return <Svg source={c.svg} alt={branch ? `${title}, branch ${branch}` : title} width={c.width} height={c.height} /> })() : <Text bold color={INK.value}>{branch ? `${title} // ${branch}` : title}</Text>}
               </Box>
             </Box>
-            {/* The open middle: Claude's crew works in it while Claude does, one bot for each skill loaded, in its trade's hat and at its trade's work. */}
+            {/* The open middle: Claude's crew works in it while Claude does, one octopus for each skill loaded, in its colour and with its tool. */}
             {/* It is laid over the middle, not in it, so it takes no room: the line is as tall and wraps as if it were
                 not there, and a bot with no room left falls to a row out of sight. */}
             <Box position="relative" flexGrow={1} flexShrink={1} width={0} minWidth={0} overflow="hidden">
               {strut}
               {Svg && working ? (
                 <Box position="absolute" top={0} left={0} right={0} bottom={0} flexDirection="row" flexWrap="wrap" alignItems="flex-start" overflow="hidden">
-                  {/* First on the line, so that even the first bot falls out of sight where it does not fit. */}
+                  {/* First on the line, so that even the first octopus falls out of sight where it does not fit. */}
                   {strut}
                   {crewMembers(levelNow !== 'off', sk.loaded).map(m => {
                     const p = crewSvg(m)
@@ -1664,9 +1775,9 @@ export const register: Register = on => {
               {sk.on ? (Svg ? <Box flexShrink={0}>{(() => { const c = skillsLabelSvg(); return <Svg source={c.svg} alt="Skills in use" width={c.width} height={c.height} /> })()}</Box> : <Text color={INK.detail}>Skills</Text>) : null}
               {chips.map(name =>
                 Svg ? (
-                  <Box key={`skill-${name}`} flexShrink={0}>{(() => { const c = skillChipSvg(name, firstAge(chipSeen, name, nowMs)); return <Svg source={c.svg} alt={`skill ${name}`} width={c.width} height={c.height} /> })()}</Box>
+                  <Box key={`skill-${name}`} flexShrink={0}>{(() => { const c = skillChipSvg(name, firstAge(chipSeen, name, nowMs)); return <Svg source={c.svg} alt={`skill ${skillWord(name)}`} width={c.width} height={c.height} /> })()}</Box>
                 ) : (
-                  <Text key={`skill-${name}`} color={INK.label}>{name}</Text>
+                  <Text key={`skill-${name}`} color={INK.label}>{skillWord(name)}</Text>
                 ),
               )}
             </Box>
@@ -1681,6 +1792,92 @@ export const register: Register = on => {
       $.ui.log(`band: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`)
       return next(e)
     }
+  })
+
+  // The scene behind the conversation, of this plugin's own themes.
+  on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
+    if ((e.surface !== 'desktop' && e.surface !== 'mobile') || e.props.plugin !== $.plugin.name) return next(e)
+    const now = await read($, stir)
+    const { scene } = e.props
+    if (scene !== drawnScene.scene || now !== drawnScene.stir) {
+      const drawn = performance.now() / 1000
+      sceneTime = { at: sceneTime.at + (drawnScene.stir === 'still' ? 0 : drawn - sceneTime.drawn), drawn }
+      drawnScene = { scene, stir: now, svg: sceneSvg(scene, now, sceneTime.at, scene === drawnScene.scene ? drawnScene.stir : 'calm') }
+    }
+    if (!drawnScene.svg) return next(e)
+    const { Svg } = $.ui.resolve(e)
+    return <Svg source={drawnScene.svg} alt="The theme's scene" isInteractive />
+  })
+
+  // A reply's words arrive with a thing of the theme behind their first lines. It plays once.
+  on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+    if (!worn || e.surface !== 'desktop' || !e.requestId) return next(e)
+    if (!arrivals.has(e.requestId)) arrivals.set(e.requestId, performance.now() - spokenAt < 3000 ? (arrivalSvg(worn)?.svg ?? null) : null)
+    const svg = arrivals.get(e.requestId)
+    if (!svg) return next(e)
+    if (performance.now() - spokenAt < ARRIVAL * 1000) await read($, landed)
+    const { Box, Svg } = $.ui.resolve(e)
+    return (
+      <Box position="relative" flexDirection="column">
+        {performance.now() - spokenAt < ARRIVAL * 1000 ? (
+          <Box position="absolute" top={0} left={0} right={0} overflow="hidden">
+            <Svg source={svg} alt="The words arrive" width={640} height={56} />
+          </Box>
+        ) : null}
+        <Box position="relative" flexDirection="column">{await next(e)}</Box>
+      </Box>
+    )
+  })
+
+  // Beside the words that say Claude is at work, a thing from the theme's scene.
+  on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
+    const sprite = worn && e.surface === 'desktop' ? spriteSvg(worn) : null
+    if (!sprite || e.surface !== 'desktop') return next(e)
+    const { Box, Svg } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="row" alignItems="center" columnGap={1}>
+        <Svg source={sprite.svg} alt="At work" width={sprite.width} height={sprite.height} />
+        {await next(e)}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'Pane', requestId: BOARD }, async ($, e) => {
+    const [view, mode, where, now, saved, theme] = await Promise.all([
+      read($, board),
+      read($, skill),
+      read($, info),
+      $.clock.now(),
+      savedLevel($),
+      themeNow($),
+      read($, counted), // only to be redrawn with new figures
+    ])
+    void refreshHistory($).catch(() => undefined)
+    const table = $.ui.resolve(e)
+    const { Box, Button, Input, Text } = table
+    const sk = asSkill(mode)
+    const told = (what: string) => (err: unknown) => {
+      $.ui.log(`settings: ${err instanceof Error ? err.message : String(err)}`)
+      $.ui.toast(`Hanahira Claude UI: ${what}`)
+    }
+    return boardView({ Box, Button, Input, Text, Svg: e.surface !== 'terminal' && 'Svg' in table ? table.Svg : null }, {
+      view: { ...FIRST_VIEW, ...view },
+      level: sk.on ? (sk.level ?? 'full') : 'off',
+      saved,
+      project: where?.name ?? 'this project',
+      now,
+      columns: e.props.bodyColumns,
+      bodyRows: e.props.scroll?.bodyRows ?? 40,
+      ledger: history.ledger,
+      failed: history.failed,
+      deleting: history.deleting,
+      theme,
+      onTheme: id => void pickTheme($, id).catch(told('the theme could not be changed; press it again')),
+      onView: v => void update($, board, old => ({ ...FIRST_VIEW, ...old, ...v })).catch(() => undefined),
+      onLevel: l => void pressLevel($, l).catch(told('Claude could not be told; press the level again')),
+      onSaved: l => void saveDefault($, l).catch(told('the level could not be saved; press it again')),
+      onForget: chats => void forgetChats($, chats).catch(told('the history could not be deleted')),
+    })
   })
 
   // A `Client` that failed on a surface says why in the log; the engine draws the site again.

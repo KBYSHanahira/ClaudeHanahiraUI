@@ -121,15 +121,13 @@ rewrite() { sed "$1" "$2" > "$2.tmp" && mv "$2.tmp" "$2"; }
 # A real copy, not links: the CLI refuses a plugin whose files resolve outside its folder.
 rm -rf "$STAGE"
 mkdir -p "$P/.claude-plugin" "$P/hooks" "$P/types" "$STAGE/.claude-plugin"
-cp "$SRC"/hooks/*.ts "$SRC"/hooks/*.tsx "$SRC"/hooks/hooks.json "$P/hooks/"
+cp "$SRC"/hooks/*.ts "$SRC"/hooks/*.tsx "$SRC"/hooks/*.pl "$SRC"/hooks/hooks.json "$P/hooks/"
 rm -f "$P"/hooks/*.test.ts "$P"/hooks/*.test.tsx "$P"/hooks/*.spec.ts "$P"/hooks/*.spec.tsx
 cp "$SRC/types/index.d.ts" "$P/types/"
 cp "$SRC/LICENSE" "$P/"
 if [ "$SKILLS" = 1 ]; then
   cp -r "$SRC/skills" "$P/"
-  # The banner names the copy too, so a reply shows where its rules came from. Same widths.
-  rewrite 's/^\(+ ╭─ -(O)- Hanahira Claude UI V[0-9]*\) · ● ACTIVE/\1 · SSH · ● ACTIVE/' "$P/skills/$NAME/SKILL.md"
-  rewrite 's/┃ Version \([0-9]*\) · SKILL  /┃ Version \1 · SSH    /' "$P/skills/$NAME/references/banners.md"
+  # The band's foot names the copy in use; the skills themselves are copied as they are.
   rewrite "/SKILLS_FROM/s/= 'Account'/= 'SSH'/" "$P/hooks/version.ts"
 fi
 # Values in $.state belong to the plugin by name, so the name inside the code follows it. Only
