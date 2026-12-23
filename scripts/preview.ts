@@ -3,16 +3,19 @@
 // .claude-plugin/icon.png: the band's octopus with a flower of petals. Run: bun scripts/preview.ts
 // The PNG (what the READMEs show) is drawn from the SVG by a headless Chromium: PREVIEW_CHROME,
 // else Playwright's, else one on the PATH. docs/preview.png.sha256 names the SVG it was drawn
-// from, so scripts/repo.spec.ts fails while the PNG shows an older band.
+// from, so scripts/repo.spec.ts fails while the PNG shows an older band. Also the READMEs' other
+// pictures: docs/banner.png, docs/themes.png and an octopus for each skill in docs/crew/.
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AGENT_CHIP, agentChipParts, prettyModel } from '../hooks/agents'
 import { HUE, INK, fmtClock, fmtElapsed } from '../hooks/chat'
-import { CELL, FOOT, SANS, cellNeed, cellSvg, dividerSvg, fillSvg, headSvg, metaSvg, saveSvg, skillChipSvg, skillsLabelSvg, stateSvg, switchSvgs } from '../hooks/hud'
-import { markSvg } from '../hooks/bots'
+import { CELL, FOOT, SANS, SERIF, cellNeed, cellSvg, dividerSvg, fillSvg, headSvg, metaSvg, saveSvg, skillChipSvg, skillsLabelSvg, stateSvg, switchSvgs } from '../hooks/hud'
+import { CREW, crewSvg, markSvg } from '../hooks/bots'
+import { sceneCard, sceneSvg } from '../hooks/scenes'
+import { THEMES } from '../hooks/themes'
 import { SKILLS_FROM, SKILLS_VERSION, VERSION } from '../hooks/version'
 import type { Agent } from '../types'
 
@@ -152,3 +155,48 @@ const icon =
   `<g transform="translate(2.5 10.5) scale(1.23)">${dark(mark.svg)}</g><g transform="translate(45 16) rotate(12)">${petals}<circle r="2.6" fill="#edb95e"/></g></svg>`
 writeFileSync(doc('icon.svg'), icon)
 shoot(doc('icon.svg'), fileURLToPath(new URL('../.claude-plugin/icon.png', import.meta.url)), 512, 512, 2)
+
+// The READMEs' own pictures. Each drawing goes in as a picture of its own, so that the scenes' styles stay apart.
+const pasted = (art: string, x: number, y: number, w: number, h: number) =>
+  `<image x="${x}" y="${y}" width="${w}" height="${h}" href="data:image/svg+xml;base64,${Buffer.from(art).toString('base64')}"/>`
+// Without the button in the theme's colour, which covers the art at this size.
+const scene = (...of: Parameters<typeof sceneCard>) => sceneCard(...of).svg.replace(/<rect [^>]*rx="3.5"[^>]*\/>/, '')
+const still = (art: string) => art.replace(/<style>[\s\S]*?<\/style>/g, '')
+const drawn = (name: string, w: number, h: number, body: string) => {
+  const from = doc(`${name}.tmp.svg`)
+  writeFileSync(from, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${body}</svg>`)
+  shoot(from, doc(`${name}.png`), w, h, 2)
+  rmSync(from)
+}
+const serif = `font-family="${SERIF}" font-style="italic" font-weight="600"`
+
+const crew = readdirSync(new URL('../skills', import.meta.url)).map(n => n.replace(/^hanahira-claude-ui-?/, '') || 'core').sort((a, b) => Number(b === 'core') - Number(a === 'core') || a.localeCompare(b))
+rmSync(doc('crew'), { recursive: true, force: true })
+mkdirSync(doc('crew'))
+for (const name of crew) writeFileSync(doc(`crew/${name}.svg`), still(crewSvg(name).svg))
+
+// The banner: the cherry theme by night, and the whole crew along its foot.
+{
+  const [w, h] = [1200, 380]
+  const night = sceneSvg('cherry', 'still', 40)!.replace('@media (prefers-color-scheme:dark){', '@media all{').replace('<svg ', `<svg width="${w}" height="750" `)
+  const seat = CREW.seat * 1.9
+  const gap = (w - 120 - seat * crew.length) / (crew.length - 1)
+  drawn('banner', w, h,
+    `<clipPath id="r"><rect width="${w}" height="${h}" rx="22"/></clipPath><g clip-path="url(#r)"><rect width="${w}" height="${h}" fill="${THEMES[0]!.dark.page}"/>${pasted(night, w - 690, -24, 720, 450)}` +
+      `<g transform="translate(60 72) scale(2.6)">${still(mark.svg)}</g><text x="236" y="154" ${serif} font-size="60" fill="${THEMES[0]!.dark.ink}">Hanahira Claude UI</text>` +
+      `<rect x="60" y="${h - 32}" width="${w - 120}" height="1.5" fill="${THEMES[0]!.dark.quiet}" opacity=".5"/>` +
+      crew.map((name, i) => `<g transform="translate(${60 + i * (seat + gap)} ${h - 33 - CREW.height * 1.9}) scale(1.9)">${still(crewSvg(name).svg)}</g>`).join('') + '</g>')
+}
+
+// The ten themes, each by day over by night.
+{
+  const [tw, th, gap, pad] = [204, 136, 18, 28]
+  const w = pad * 2 + tw * 5 + gap * 4
+  const row = th * 2 + 52
+  const h = pad + row * 2 + 6
+  drawn('themes', w, h, `<rect width="${w}" height="${h}" rx="22" fill="#262624"/>` + THEMES.map((t, i) => {
+    const [x, y] = [pad + (i % 5) * (tw + gap), pad + Math.floor(i / 5) * row]
+    return `<clipPath id="t${i}"><rect x="${x}" y="${y}" width="${tw}" height="${th * 2}" rx="12"/></clipPath><g clip-path="url(#t${i})">${pasted(scene(t.id, 'light', t.light, t.accent, 4), x, y, tw, th)}${pasted(scene(t.id, 'dark', t.dark, t.accent, 4), x, y + th, tw, th)}</g>` +
+      `<text x="${x + 2}" y="${y + th * 2 + 25}" ${serif} font-size="18" fill="#faf9f5">${t.name}</text>`
+  }).join(''))
+}
