@@ -16,6 +16,8 @@ export type Pen = {
   /** What falls, flies or floats over the scene; a person can have it left out. */
   loose: (body: string) => string
 }
+/** A scene's colours in one mode, by name. */
+export type Tones = Record<string, string>
 /** `loose` names what falls or flies in it. */
 export type Scene = { loose: string; frames: string; calm: (p: Pen) => string; stir: (p: Pen) => string; crop: string; sayFrames: string; say: (t: Once) => string }
 /** How one part of a message's arrival plays: its keyframes, when it starts, and what else its style sets. At rest it is unseen. */

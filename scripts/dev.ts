@@ -65,16 +65,17 @@ const sync = () => {
 
   // Skills are copied as they are: their names are the skills' own, not the plugin's.
   const skills = filesIn(join(SRC, 'skills'))
-  for (const f of skills) {
-    mkdirSync(dirname(join(DEST, 'skills', f)), { recursive: true })
-    if (put(join(DEST, 'skills', f), readFileSync(join(SRC, 'skills', f), 'utf8'))) changed.push(`skills/${f}`)
-  }
+  // What is gone goes first: a file replaced by a folder of its name would stop the copy.
   for (const f of filesIn(join(DEST, 'skills'))) {
     if (skills.includes(f)) continue
     rmSync(join(DEST, 'skills', f))
     changed.push(`-skills/${f}`)
     // The folders it was the last file of go too.
     for (let dir = dirname(f); dir !== '.' && !readdirSync(join(DEST, 'skills', dir)).length; dir = dirname(dir)) rmdirSync(join(DEST, 'skills', dir))
+  }
+  for (const f of skills) {
+    mkdirSync(dirname(join(DEST, 'skills', f)), { recursive: true })
+    if (put(join(DEST, 'skills', f), readFileSync(join(SRC, 'skills', f), 'utf8'))) changed.push(`skills/${f}`)
   }
 
   const { version } = JSON.parse(readFileSync(join(SRC, '.claude-plugin', 'plugin.json'), 'utf8'))

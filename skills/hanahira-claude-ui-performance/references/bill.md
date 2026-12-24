@@ -4,7 +4,7 @@ Take one from the row that fits. Prefer what is already installed. Profile the r
 
 | Where | Working | Waiting and the rest |
 |---|---|---|
-| Any program on Linux | `perf record -g`, `perf top` | `strace -c -f`, `/usr/bin/time -v` (memory peak, waits), `pidstat -dru 1`, `iostat -x 1` |
+| Any program on Linux | `perf record -g`, `perf top` | `strace -c -w -f`, `/usr/bin/time -v` (memory peak, waits), `pidstat -dru 1`, `iostat -x 1` |
 | Windows, macOS | WPR and WPA; Instruments, `sample` | the same tools; Process Monitor, `fs_usage` |
 | Python | `python -m cProfile -s cumtime`, `py-spy record` | `py-spy dump`, `tracemalloc`, `-X importtime` for slow starts |
 | Node, Bun, Deno | `node --cpu-prof` | event loop delay from `perf_hooks`, heap snapshots |

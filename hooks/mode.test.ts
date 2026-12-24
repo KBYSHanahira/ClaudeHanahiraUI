@@ -358,3 +358,13 @@ describe('the mode across a compaction', () => {
     expect(compactInstructions('keep the plan', { on: true, loaded: ['core', 'api'] }).startsWith('keep the plan\n\nState')).toBe(true)
   })
 })
+
+test('switching one part of the plugin leaves the mode as it was', () => {
+  for (const t of ['turn off the Hanahira Claude UI band', 'switch off Hanahira Claude UI background', 'turn off Hanahira Claude UI theme motion', 'turn on Hanahira Claude UI notifications', 'turn on Hanahira Claude UI dark mode', 'ปิด Hanahira Claude UI ธีม', 'ปิด Hanahira Claude UI แจ้งเตือน']) expect([t, modeSwitch(t)]).toEqual([t, null])
+  for (const t of ['turn off Hanahira Claude UI', 'turn off Hanahira Claude UI mode', 'ปิด Hanahira Claude UI']) expect([t, modeSwitch(t)]).toEqual([t, 'off'])
+})
+
+test('everyday Japanese ways to ask are heard', () => {
+  for (const [t, on] of [['Hanahira Claude UI をつけて', true], ['Hanahira Claude UI を起動して', true], ['Hanahira Claude UI を使って', true], ['Hanahira Claude UI を解除して', false], ['Hanahira Claude UI、オフにして', false]] as const) expect([t, modeSwitch(t)]).toEqual([t, on ? 'on' : 'off'])
+  for (const t of ['Hanahira Claude UI を使ってみたら遅かった', 'Hanahira Claude UI を使っている']) expect([t, modeSwitch(t)]).toEqual([t, null])
+})

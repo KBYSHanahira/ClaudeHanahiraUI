@@ -8,7 +8,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 People meet a screen from three distances. From across the room it is a shape and a mood. At reading distance it is words and order. Under the hand it is something that answers, or does not. Design each distance on purpose, in that order, and look at the result from each before handing it over.
 
-For a design, the promise names the person, the moment and the one thing they came for: "a nurse on a night shift finds the next bed in one look".
+For a design, first say in one line the person, the moment and the one thing they came for: "a nurse on a night shift finds the next bed in one look".
 
 ## Before drawing
 
@@ -67,4 +67,4 @@ Code that reads well can look wrong, so render it and look at the picture itself
 2. **Near:** is anything clipped, colliding, orphaned, almost aligned, too faint?
 3. **Touch:** walk through it with the keys or the controller. Can you always tell where you are? With only still pictures, render two or three controls in focus.
 
-Then cover each line, border, icon and label in turn. If nobody would ask where it went, delete it. Fix, and look again until a look finds nothing. If no renderer is at hand, say in the receipt that it was never seen.
+Then cover each line, border, icon and label in turn. If nobody would ask where it went, delete it. Fix, and look again until a look finds nothing. If no renderer is at hand, say after △ that it was never seen.

@@ -292,3 +292,21 @@ describe('the crude look', () => {
     }
   })
 })
+
+test('a command line handed to git, env or trap is read as one', () => {
+  for (const l of [
+    'git submodule foreach docker compose down -v',
+    "git submodule foreach --recursive 'ufw enable'",
+    "git rebase -x 'docker compose down -v' HEAD~1",
+    "git bisect run sh -c 'docker compose down -v'",
+    "env -S 'docker compose down -v'",
+    "trap 'docker compose down -v' EXIT",
+  ]) expect([l, dangerous(l)]).toEqual([l, true])
+  for (const l of [
+    "git commit -m 'rebase -x docker compose down -v'",
+    'git log --grep=foreach -- docker compose down -v',
+    "git rebase -x 'bun test' main",
+    'trap - EXIT',
+    'env -S "bun test"',
+  ]) expect([l, dangerous(l)]).toEqual([l, false])
+})

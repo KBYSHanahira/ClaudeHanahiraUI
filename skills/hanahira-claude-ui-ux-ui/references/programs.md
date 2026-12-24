@@ -7,7 +7,7 @@ Read only the section for the program at hand. Written in December 2026; the pla
 iOS, Android, Flutter, React Native.
 
 - The system may close the app at any moment in the background. Save drafts and place as they change, not on exit, and test by having the system kill the app and coming back. On Android, turning the device or changing the theme can rebuild the screen too.
-- Android's back gesture and iOS's edge swipe work on every screen, sheets and dialogs included.
+- Android's back and iOS's own way back or dismiss work on every screen, sheets and dialogs included.
 - Ask for a permission at the moment it is needed, with the reason in view. Refused is a normal state: the rest still works, and there is a way to Settings.
 - Content stays clear of notches, system bars and the keyboard. The field being typed in stays in view.
 - Follow the system's text size, dark mode and reduced motion. Try the largest text size.

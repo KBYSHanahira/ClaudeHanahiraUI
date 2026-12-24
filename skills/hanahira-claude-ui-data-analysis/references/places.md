@@ -26,7 +26,7 @@
 
 ## Indexes and plans
 
-- `(customer, created)` serves one customer's newest; it does not serve a search by `created` alone.
+- `(customer, created)` serves one customer's newest; it serves a search by `created` alone poorly, if at all.
 - Foreign keys do not get an index by themselves in PostgreSQL or SQLite: deleting a parent then reads the whole child table.
 - A partial index for the few rows asked about (`where status = 'open'`), a covering one to spare the visit to the table.
 - An index on `lower(email)` serves only a question written the same way.
@@ -35,7 +35,7 @@
 
 ## Changing it while people use it
 
-Expand, then contract: add the new beside the old and empty; write to both; copy the old rows over in small batches; compare; read from the new; stop writing the old; remove it in a later release. Each step can be undone alone.
+Expand, then contract: add the new beside the old and empty; write to both; copy the old rows over in small batches; compare; read from the new; stop writing the old; remove it in a later release. Each step up to stopping the old writes can be undone alone; after that, going back means copying the new rows over, and the removal needs a backup.
 
 - Adding a column with a computed default, changing a type, or a plain index build can lock a large table. Set a short `lock_timeout`, and use the way that does not block.
 - A backup counts once it has been restored somewhere. Take one before, and time the restoring.

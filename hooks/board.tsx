@@ -71,6 +71,8 @@ export const boardView = (kit: Kit, o: BoardProps) => {
   const sum = summary(rows, o.now, o.view.days, metric.key, picked)
   const names = projectNames([...new Set(rows.map(r => r.p))])
   const wide = o.columns >= 110
+  // Activity stands beside the sessions only where the titles still have room.
+  const beside = o.columns >= 150
   const card = { borderStyle: 'round', borderColor: 'promptBorder', paddingX: 2, paddingY: 1 } as const
   const art = (c: { svg: string; width: number; height: number }, alt: string) => (Svg ? <Svg source={c.svg} alt={alt} width={c.width} height={c.height} /> : null)
   // A stretched chart's box, which gives it the width there is.
@@ -116,7 +118,7 @@ export const boardView = (kit: Kit, o: BoardProps) => {
       {cell(value, 9, picked !== p)}
     </Box>
   )
-  const tabs = (rows.length === 0 ? ['overview', 'theme', 'effects'] : ['overview', 'sessions', ...(wide ? [] : ['activity', 'projects']), 'theme', 'effects']) as Board['tab'][]
+  const tabs = (rows.length === 0 ? ['overview', 'theme', 'effects'] : ['overview', 'sessions', ...(beside ? [] : ['activity']), ...(wide ? [] : ['projects']), 'theme', 'effects']) as Board['tab'][]
   const tab = tabs.includes(o.view.tab) ? o.view.tab : o.view.tab === 'activity' ? 'sessions' : 'overview'
   const side = (
     <Box flexDirection="column" rowGap={1} flexShrink={0} {...(wide ? { width: 38 } : {})}>
@@ -185,13 +187,19 @@ export const boardView = (kit: Kit, o: BoardProps) => {
         {Svg ? stretch(stackSvg(sum.stacks, Math.max(90, Math.min(220, (o.bodyRows - (wide ? 24 : 36)) * 18))), `${metric.title}: ${totals.map((v, i) => (v > 0 ? `${shortDay(dayOfSlot(i))} ${metric.show(v)}` : '')).filter(Boolean).join(', ')}`) : (
           <Text>{totals.map(v => (v > 0 ? '▁▂▃▄▅▆▇█'[Math.min(7, Math.floor((v / top) * 7.99))] : ' ')).join('')}</Text>
         )}
-        <Box flexDirection="row">
+        {!Svg ? (
+          // Characters stand one to a slot, so only the ends are dated, no wider than the bars.
+          <Box flexDirection="row" justifyContent="space-between" width={Math.max(14, slots)}>
+            <Text dimColor>{shortDay(dayOfSlot(0))}</Text>
+            <Text dimColor>{shortDay(dayOfSlot(slots - 1))}</Text>
+          </Box>
+        ) : <Box flexDirection="row">
           {Array.from({ length: Math.ceil(slots / every) }, (_, i) => (
             <Box key={`day-${i}`} width={0} minWidth={0} flexGrow={Math.min(every, slots - i * every)} flexShrink={1}>
               <Text dimColor wrap="truncate-end">{shortDay(dayOfSlot(i * every))}</Text>
             </Box>
           ))}
-        </Box>
+        </Box>}
       </Box>
       {picked === null && Svg ? (
         <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
@@ -217,7 +225,7 @@ export const boardView = (kit: Kit, o: BoardProps) => {
   const page = Math.min(o.view.page, pages - 1)
   const most = Math.max(1e-9, ...sum.chats.map(c => c[metric.key]))
   const table = (
-    <Box key="chats" flexDirection="column" flexGrow={2} flexShrink={1} {...(wide ? { width: 0 } : {})} minWidth={0} {...card}>
+    <Box key="chats" flexDirection="column" flexGrow={2} flexShrink={1} {...(beside ? { width: 0 } : {})} minWidth={0} {...card}>
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" columnGap={2} rowGap={1}>
         <Text weight="semibold">{`Sessions ${chats.length}`}</Text>
         <Box width={26} flexShrink={1}>
@@ -261,7 +269,7 @@ export const boardView = (kit: Kit, o: BoardProps) => {
   )
   const a = sum.activity
   const activity = (
-    <Box key="activity" flexDirection="column" flexShrink={0} rowGap={1} {...(wide ? { width: 42 } : {})} {...card}>
+    <Box key="activity" flexDirection="column" flexShrink={0} rowGap={1} {...(beside ? { width: 42 } : {})} {...card}>
       <Box flexDirection="column">
         <Text weight="semibold">Activity</Text>
         <Text dimColor>{`${metric.title} per day, last 12 weeks`}</Text>
@@ -413,7 +421,7 @@ export const boardView = (kit: Kit, o: BoardProps) => {
       <Box key="head" flexDirection="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" columnGap={2} rowGap={1}>
         <Box flexDirection="column" flexShrink={1} minWidth={0}>
           <Text size="title" weight="semibold" wrap="truncate-end">{picked === null ? 'All projects' : (names.get(picked) ?? picked)}</Text>
-          <Text dimColor>{`${sum.total.chats} sessions since ${shortDay(sum.days[0]!)}, on this machine. Cost is worked out from tokens at list prices, not a bill.`}</Text>
+          <Text dimColor>{`${sum.total.chats} session${sum.total.chats === 1 ? '' : 's'} since ${shortDay(sum.days[0]!)}, on this machine. Cost is worked out from tokens at list prices, not a bill; a model with no listed price counts as $0.`}</Text>
         </Box>
         <Box flexDirection="row" alignItems="center" columnGap={2} flexShrink={0}>
         {picked !== null && !o.view.asking && !o.deleting ? <Button key="forget" label="Delete this project's history" onPress={() => o.onView({ asking: true, note: '' })}>Delete history</Button> : null}
@@ -428,9 +436,9 @@ export const boardView = (kit: Kit, o: BoardProps) => {
         {METRICS.map(m => figure(m.key, m.title, m.show(sum.total[m.key])))}
       </Box> : null}
       {tab === 'overview' ? chart : null}
-      {tab === 'sessions' || tab === 'activity' ? <Box key="lists" flexDirection={wide ? 'row' : 'column'} alignItems={wide ? 'flex-start' : 'stretch'} columnGap={1} rowGap={1}>
+      {tab === 'sessions' || tab === 'activity' ? <Box key="lists" flexDirection={beside ? 'row' : 'column'} alignItems={beside ? 'flex-start' : 'stretch'} columnGap={1} rowGap={1}>
         {tab === 'sessions' ? table : null}
-        {wide || tab === 'activity' ? activity : null}
+        {beside || tab === 'activity' ? activity : null}
       </Box> : null}
     </Box>
   )

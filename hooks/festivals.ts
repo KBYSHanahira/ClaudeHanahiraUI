@@ -49,6 +49,8 @@ export const FESTIVAL_TONES: Record<string, Record<'light' | 'dark', Tones>> = {
 const ALT = 'ease-in-out infinite alternate'
 // The app's side panels cover about a sixth of the window at each side, so a corner's art stands inside them.
 const inset: typeof corner = (at, w, h, share, body) => `<svg x="17%" width="66%" height="100%" overflow="visible">${corner(at, w, h, Math.round(share / 0.66), body)}</svg>`
+// The band and the prompt cover the bottom third of the middle: a subject stands on their top edge.
+const raised: typeof corner = (at, w, h, share, body) => `<svg y="-31%" width="100%" height="100%" overflow="visible">${inset(at, w, h, share, body)}</svg>`
 const whole = (body: string, at = 'xMidYMax') => `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="${at} slice">${body}</svg>`
 /** A group at its place, swinging or bobbing about a point of its own. */
 const sway = (p: Pen, name: string, x: number, y: number, secs: number, phase: number, body: string) => `<g transform="translate(${x} ${y})"><g style="${p.move(name, secs, phase, ALT)}">${body}</g></g>`
@@ -86,7 +88,7 @@ const shogatsu: Scene = {
     return (
       inset('xMaxYMin', 640, 440, 58, `<g transform="translate(450 190)"><g style="${p.move('ray', 90)}">${times(18, i => `<path d="M-13 -128L0 -250L13 -128Z" class="b" opacity=".55" transform="rotate(${i * 20})"/>`).join('')}</g><circle r="112" class="a"/><circle r="86" class="c" opacity=".55"/></g>`) +
       whole(`<path class="far" d="M180 1000C440 900 620 740 730 660C772 632 828 632 870 660C980 740 1160 900 1420 1000Z"/><path class="sky" d="M730 660C772 632 828 632 870 660L924 702L884 694L856 726L820 696L792 730L756 694L716 718L676 702Z"/><path class="far" d="M-20 920C260 880 480 940 800 946S1340 890 1640 920V1000H-20Z"/>`) +
-      inset('xMinYMax', 460, 640, 46, `<g style="transform-origin:200px 640px;${p.move('nod', 9, 0, ALT)}">${tuft(120, 420)}${tuft(280, 440)}${tuft(200, 350)}${bamboo(120, 330, 46)}${bamboo(180, 430, 52)}${bamboo(248, 270, 44)}<path d="M84 500H328L310 640H102Z" class="c"/><path d="M90 530H322M96 562H318M100 594H314" class="branch" style="stroke-width:6"/>${bloom(110, 494, 2, 'a')}${bloom(318, 498, 1.6, 'a')}</g>`) +
+      raised('xMinYMax', 460, 640, 46, `<g style="transform-origin:200px 640px;${p.move('nod', 9, 0, ALT)}">${tuft(120, 420)}${tuft(280, 440)}${tuft(200, 350)}${bamboo(120, 330, 46)}${bamboo(180, 430, 52)}${bamboo(248, 270, 44)}<path d="M84 500H328L310 640H102Z" class="c"/><path d="M90 530H322M96 562H318M100 594H314" class="branch" style="stroke-width:6"/>${bloom(110, 494, 2, 'a')}${bloom(318, 498, 1.6, 'a')}</g>`) +
       p.loose(sheet(sway(p, 'kite', 210, 190, 7, 1, kite(1.3, 'c')) + sway(p, 'kite', 430, 120, 9, 4, kite(0.8, 'a')) + sway(p, 'kite', 1340, 520, 8, 2, kite(0.9, 'b'))))
     )
   },
@@ -107,7 +109,7 @@ const setsubun: Scene = {
     const masu = `<path d="M-90 -40H90L74 70H-74Z" class="b"/><path d="M-90 -40L-60 -72H60L90 -40Z" class="line"/>${times(16, i => `<g transform="translate(${(i % 8) * 18 - 63} ${-50 - (i > 7 ? 12 : 0)})">${bean(0.8)}</g>`).join('')}<path d="M-82 -6H82M-78 30H78" class="ring"/>`
     return (
       whole(`<path class="far" d="M-20 850L110 790H470L600 850V1000H-20ZM1060 870L1180 815H1500L1640 870V1000H1060Z"/><path class="line" d="M90 790H490V806H90ZM1165 815H1515V829H1165Z"/>`) +
-      inset('xMinYMax', 640, 420, 52, sway(p, 'peek', 150, 270, 6, 0, `<g transform="scale(1.35)">${oni('a')}</g>`) + sway(p, 'peek', 385, 330, 7, 3, oni('c')) + `<g transform="translate(540 350)">${masu}</g>`) +
+      raised('xMinYMax', 640, 420, 52, sway(p, 'peek', 150, 270, 6, 0, `<g transform="scale(1.35)">${oni('a')}</g>`) + sway(p, 'peek', 385, 330, 7, 3, oni('c')) + `<g transform="translate(540 350)">${masu}</g>`) +
       inset('xMaxYMin', 520, 320, 34, `<path d="M520 30C420 70 330 60 220 40M400 62C390 100 360 130 320 140" class="branch"/>${([[230, 46], [290, 70], [350, 54], [412, 62], [470, 44], [322, 138], [368, 112]] as const).map(([x, y], i) => bloom(x, y, 1 + (i % 3) * 0.25, i % 2 ? 'a' : 'sky')).join('')}<g transform="translate(470 120)">${lantern(p, 'b', 2)}</g>`) +
       p.loose(sheet(many(p, 103, 34, 'fall', [9, 17], (_, r) => spun(p, r(2, 5), bean(r(0.8, 1.4))))))
     )
@@ -129,12 +131,12 @@ const hina: Scene = {
     const bonbori = `<path d="M-6 0V-70" class="branch"/><path d="M-22 -70L-32 -140H32L22 -70Z" class="sky"/><path d="M-32 -140L0 -166L32 -140Z" class="c"/><path d="M-22 -70H22" class="branch"/>${bloom(0, -106, 0.8, 'b')}`
     const small = (i: number) => `<path d="M-22 0C-18 -30 18 -30 22 0Z" class="${i % 2 ? 'b' : 'leaf'}"/><circle cy="-34" r="12" class="sky"/><path d="M-13 -34C-14 -52 14 -52 13 -34C6 -44 -6 -44 -13 -34Z" class="line"/>`
     return (
-      inset('xMinYMax', 720, 480, 56, `<path d="M60 260H600V340H660V420H700V480H0V420H30V340H60Z" class="a"/><path d="M60 260H600M30 340H660M0 420H700" class="tassel"/><rect x="100" y="80" width="460" height="180" class="b" opacity=".6"/><path d="M215 80V260M330 80V260M445 80V260" class="ring"/>${sway(p, 'nod', 230, 260, 7, 0, doll('c', 'a'))}${sway(p, 'nod', 430, 260, 8, 3, doll('b', 'leaf'))}${times(3, i => `<g transform="translate(${200 + i * 130} 340)">${small(i)}</g>`).join('')}${times(5, i => `<g transform="translate(${110 + i * 120} 420)"><path d="M-24 -16H24L16 0H-16Z" class="c"/><path d="M-20 -16h40v-9h-40z" class="leaf"/><path d="M-16 -25h32v-9h-32z" class="b"/></g>`).join('')}<g transform="translate(86 260)">${bonbori}</g><g transform="translate(574 260)">${bonbori}</g>`) +
-      inset('xMaxYMin', 620, 420, 52, `<g style="transform-origin:620px 40px;${p.move('sway', 10, 0, ALT)}"><path d="M640 50C520 90 420 70 300 100S180 120 100 90M470 84C450 150 420 200 370 230M330 96C300 140 260 160 230 210" class="branch"/>${([[110, 92], [160, 108], [222, 96], [290, 112], [348, 90], [410, 78], [480, 96], [548, 70], [452, 140], [430, 186], [382, 226], [292, 152], [250, 190], [232, 222], [580, 100]] as const).map(([x, y], i) => bloom(x, y, 1.2 + (i % 3) * 0.3, i % 3 ? 'b' : 'a')).join('')}</g>`) +
+      raised('xMinYMax', 720, 480, 56, `<path d="M60 260H600V340H660V420H700V480H0V420H30V340H60Z" class="a"/><path d="M60 260H600M30 340H660M0 420H700" class="tassel"/><rect x="100" y="80" width="460" height="180" class="b" opacity=".6"/><path d="M215 80V260M330 80V260M445 80V260" class="ring"/>${sway(p, 'nod', 230, 260, 7, 0, doll('c', 'a'))}${sway(p, 'nod', 430, 260, 8, 3, doll('b', 'leaf'))}${times(3, i => `<g transform="translate(${200 + i * 130} 340)">${small(i)}</g>`).join('')}${times(5, i => `<g transform="translate(${110 + i * 120} 420)"><path d="M-24 -16H24L16 0H-16Z" class="c"/><path d="M-20 -16h40v-9h-40z" class="leaf"/><path d="M-16 -25h32v-9h-32z" class="b"/></g>`).join('')}<g transform="translate(86 260)">${bonbori}</g><g transform="translate(574 260)">${bonbori}</g>`) +
+      inset('xMaxYMin', 620, 420, 38, `<g style="transform-origin:620px 40px;${p.move('sway', 10, 0, ALT)}"><path d="M640 50C520 90 420 70 300 100S180 120 100 90M470 84C450 150 420 200 370 230M330 96C300 140 260 160 230 210" class="branch"/>${([[110, 92], [160, 108], [222, 96], [290, 112], [348, 90], [410, 78], [480, 96], [548, 70], [452, 140], [430, 186], [382, 226], [292, 152], [250, 190], [232, 222], [580, 100]] as const).map(([x, y], i) => bloom(x, y, 1.2 + (i % 3) * 0.3, i % 3 ? 'b' : 'a')).join('')}</g>`) +
       p.loose(sheet(many(p, 109, 18, 'fall', [20, 32], (i, r) => spun(p, r(7, 12), bloom(0, 0, r(0.5, 0.9), i % 2 ? 'b' : 'a')))))
     )
   },
-  stir: p => sheet(many(p, 113, 34, 'rise', [5, 9], (i, r) => spun(p, r(3, 6), i % 4 ? `<path d="${BLOOM}" class="${i % 3 ? 'b' : 'a'}" transform="scale(${r(0.9, 1.8)})"/>` : bloom(0, 0, r(0.8, 1.3), 'a')))),
+  stir: p => sheet(many(p, 113, 28, 'rise', [5, 9], (i, r) => spun(p, r(3, 6), i % 4 ? `<path d="${BLOOM}" class="${i % 3 ? 'b' : 'a'}" transform="scale(${r(0.9, 1.8)})"/>` : bloom(0, 0, r(0.8, 1.3), 'a')))),
   sayFrames: POP,
   say: t => row(t, 9, 60, i => (i % 3 === 1 ? bloom(0, 0, 0.75, 'a') : `<circle r="11" class="${['b', 'leaf', 'c'][i % 3]}"/>`)),
 }
@@ -174,7 +176,7 @@ const tanabata: Scene = {
     return (
       sheet(`<path d="M-60 600C300 420 560 460 820 300S1300 60 1660 -20" class="sweep" stroke-width="150" opacity=".3"/><path d="M-60 560C300 400 560 420 820 270S1300 40 1660 -50" class="sweep" stroke-width="60" opacity=".35"/>${band}${times(10, () => `<g transform="translate(${r(60, 1540)} ${r(40, 480)})"><path d="M0 -13Q0 0 13 0Q0 0 0 13Q0 0 -13 0Q0 0 0 -13Z" class="c" style="${p.move('wink', r(2, 4), r(0, 4), ALT)}"/></g>`).join('')}`) +
       whole(`<path class="far" d="M-20 900C300 850 620 930 900 920S1340 860 1640 890V1000H-20Z"/>`) +
-      inset('xMinYMax', 560, 720, 52, `<g style="transform-origin:80px 720px;${p.move('bow', 9, 0, ALT)}"><path d="M70 720C90 520 80 340 130 100M100 380C200 300 300 280 420 300M108 260C180 180 250 150 350 160M88 520C180 470 250 460 330 490" class="cane"  style="stroke-width:11"/>${([[130, 110, -30], [140, 130, 20], [350, 160, -10], [330, 164, 40], [420, 300, 20], [400, 292, -30], [330, 490, 10], [300, 480, 50], [120, 180, 150], [230, 170, 100], [260, 292, -60], [220, 470, 120], [96, 400, 200], [190, 310, 30]] as const).map(l => leaf(...l)).join('')}${slip(190, 310, 'b', 3)}${slip(280, 286, 'c', 4)}${slip(390, 300, 'a', 3.5)}${slip(250, 168, 'c', 3.8)}${slip(340, 164, 'b', 4.2)}${slip(206, 470, 'a', 3.3)}${slip(316, 490, 'b', 3.9)}</g>`) +
+      inset('xMinYMax', 560, 720, 52, `<g style="transform-origin:80px 720px;${p.move('bow', 9, 0, ALT)}"><path d="M70 720C90 520 80 340 130 100M100 380C200 300 300 280 420 300M108 260C180 180 250 150 350 160M88 520C180 470 250 460 330 490" class="cane"  style="stroke-width:11"/>${([[130, 110, -30], [140, 130, 20], [350, 160, -10], [330, 164, 40], [420, 300, 20], [400, 292, -30], [330, 490, 10], [300, 480, 50], [120, 180, 150], [230, 170, 100], [260, 292, -60], [220, 470, 120], [96, 400, 200], [190, 310, 30]] as const).map(([x, y, turn]) => leaf(x, y, turn)).join('')}${slip(190, 310, 'b', 3)}${slip(280, 286, 'c', 4)}${slip(390, 300, 'a', 3.5)}${slip(250, 168, 'c', 3.8)}${slip(340, 164, 'b', 4.2)}${slip(206, 470, 'a', 3.3)}${slip(316, 490, 'b', 3.9)}</g>`) +
       p.loose(sheet(times(5, i => `<g transform="translate(${260 + i * 290} ${80 + (i % 3) * 130})"><g style="${p.move('shoot', 9 + i, i * 2.3)}"><path d="M0 0L90 -58" class="ring" style="stroke-width:4"/>${star(0, 0, 0.6, 'c')}</g></g>`).join('')))
     )
   },
@@ -199,8 +201,8 @@ const matsuri: Scene = {
     }).join('')}`
     return (
       whole(swag(-20, 520, 6, 0) + swag(520, 1080, 6, 1) + swag(1080, 1620, 6, 2), 'xMidYMin') +
-      inset('xMinYMax', 360, 340, 30, stall('a', 'c')) +
-      inset('xMaxYMax', 360, 340, 30, stall('c', 'b')) +
+      raised('xMinYMax', 360, 340, 30, stall('a', 'c')) +
+      raised('xMaxYMax', 360, 340, 30, stall('c', 'b')) +
       whole(`<path class="far" d="M-20 960H1640V1000H-20Z"/>`) +
       p.loose(sheet(sway(p, 'swing', 500, 860, 4, 1, balloon(0.9, 'c')) + many(p, 149, 9, 'rise', [30, 52], (i, r) => balloon(r(0.5, 0.9), ['a', 'c', 'leaf'][i % 3]!))))
     )
@@ -270,8 +272,8 @@ const tsukimi: Scene = {
     return (
       inset('xMaxYMin', 640, 460, 58, `<g transform="translate(420 210)"><circle r="190" class="b" style="${p.move('halo', 5, 0, ALT)}"/><circle r="140" class="sky"/><circle r="128" class="a"/><circle cx="-40" cy="-30" r="30" class="b"/><circle cx="44" cy="34" r="20" class="b"/><circle cx="20" cy="-62" r="12" class="b"/></g>`) +
       whole(`<path class="far" d="M-20 880C200 790 420 860 640 900S1060 830 1300 860S1540 840 1640 820V1000H-20Z"/>`) +
-      inset('xMinYMax', 560, 600, 48, `${times(9, i => grass(14 + i * 30, 260 + ((i * 89) % 260), 5 + (i % 4))).join('')}<g transform="translate(410 460)">${dango}</g>`) +
-      inset('xMaxYMax', 460, 420, 32, `<g transform="translate(0 -180)">${times(6, i => grass(250 + i * 38, 230 + ((i * 71) % 180), 6 + (i % 3))).join('')}</g>${sway(p, 'hop', 150, 340, 2, 0, rabbit)}`) +
+      raised('xMinYMax', 560, 600, 48, `${times(9, i => grass(14 + i * 30, 260 + ((i * 89) % 260), 5 + (i % 4))).join('')}<g transform="translate(410 460)">${dango}</g>`) +
+      raised('xMaxYMax', 460, 420, 32, `<g transform="translate(0 -180)">${times(6, i => grass(250 + i * 38, 230 + ((i * 71) % 180), 6 + (i % 3))).join('')}</g>${sway(p, 'hop', 150, 340, 2, 0, rabbit)}`) +
       p.loose(sheet(times(5, i => `<g transform="translate(0 ${110 + i * 97}) "><g style="${p.move('drift', 60 + i * 14, i * 17 + r(0, 9))}"><g transform="scale(${0.6 + (i % 3) * 0.3})" opacity=".8">${cloud}</g></g></g>`).join('')))
     )
   },

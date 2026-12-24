@@ -50,8 +50,9 @@ sub plain { my $s = shift; $s =~ s/\\u[0-9a-fA-F]{4}|\\./ /g; $s =~ s/[\t\r\n]/ 
 # Whether a text gives a password or a key: said to be one, in an address, or by its shape.
 sub secret {
   my $s = shift;
-  my $name = qr/pass(?:word|wd|phrase)?|secret|token|(?:api|access|private).?key|credentials?|รหัสผ่าน|รหัส|โทเคน/i;
+  my $name = qr/pass(?:word|wd|phrase)?|\bpwd|secret|token|(?:api|access|private).?key|credentials?|รหัสผ่าน|รหัส|โทเคน/i;
   return 1 if $s =~ /(?:$name)["']?\s*(?:[:=]|\bis\b|คือ)\s*\S/ or $s =~ /--?[\w-]*(?:$name)[\s=]+\S/ or $s =~ m{://[^\s/:@]*:[^\s/@]+@};
+  return 1 if $s =~ /\bbearer\s+[A-Za-z0-9._~+\/=-]{8}/i or $s =~ /(?:password|passwd|รหัสผ่าน|รหัส)\s+(?=[\x21-\x7e]*\d)[\x21-\x7e]{6}/i;
   return 1 if $s =~ /\b(?:sk|pk|rk|gh[pousr]|github_pat|glpat|xox[a-z]|npm|hf)[-_][A-Za-z0-9_-]{10}|\b(?:AKIA|ASIA|AIza|eyJ)[A-Za-z0-9_-]{10}|BEGIN [A-Z ]*PRIVATE KEY|\b[0-9a-f]{32}/;
   for ($s =~ /[A-Za-z0-9_+=-]{24,}/g) { return 1 if /\d/ and /[a-z]/ and /[A-Z]/ }
   return 0;
@@ -110,7 +111,7 @@ sub count {
     my $answer = index($_, '"type":"assistant"') >= 0 && index($_, '"usage":{') >= 0;
     my $said = !$answer && index($_, '"type":"user"') >= 0;
     next unless $answer or $said;
-    if (!$side and /"sessionId":"([^"]+)"/ and $1 ne $own) { next if $copy{$1} //= -e "$dir/$1.jsonl" ? 1 : 0 }
+    if (!$side and /"sessionId":"([^"]+)"/ and $1 ne $own) { next if $copy{$1} //= (-e "$dir/$1.jsonl" or exists $kept{"$dir/$1.jsonl"}) ? 1 : 0 }
     my ($day, $t) = at(/.*"timestamp":"([^"]+)"/ ? $1 : '') or next;
     $folder //= $1 if /"cwd":"((?:[^"\\]|\\.)*)"/;
     $chat //= $1 if /"sessionId":"([^"]+)"/;

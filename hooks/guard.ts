@@ -354,6 +354,32 @@ export const dangerous = (line: string): boolean => {
     return read
   })
 }
+/** Command lines a program is handed as arguments and runs itself: `git rebase -x`, `git submodule foreach`,
+ * `git bisect run`, `env -S`, `trap`. */
+const handed = ({ words }: Command): string[] => {
+  const i = words.findIndex(w => /^(?:git|env|trap)$/.test(base(w)))
+  if (i < 0 || i > programOf(words).at) return []
+  const name = base(words[i]!)
+  const args = words.slice(i + 1)
+  if (name === 'trap') return args.filter(w => !w.startsWith('-')).slice(0, 1)
+  if (name === 'env') {
+    const j = args.findIndex(w => /^(?:-\w*S|--split-string)/.test(w))
+    if (j < 0) return []
+    const stuck = args[j]!.replace(/^(?:-\w*?S|--split-string=?)/, '')
+    return [[stuck, ...args.slice(j + 1)].join(' ')]
+  }
+  let k = 0
+  while (args[k]?.startsWith('-')) k += args[k] === '-C' || args[k] === '-c' ? 2 : 1
+  const [verb, ...rest] = args.slice(k)
+  if (verb === 'submodule' && rest.includes('foreach')) {
+    const after = rest.slice(rest.indexOf('foreach') + 1)
+    return [after.slice(after.findIndex(w => !w.startsWith('-'))).join(' ')]
+  }
+  if (verb === 'rebase') return rest.flatMap((w, j) => (w === '-x' || w === '--exec' ? [rest[j + 1] ?? ''] : /^(?:-x|--exec=)./.test(w) ? [w.replace(/^(?:-x|--exec=)/, '')] : []))
+  // Its words are a command's own, not a shell line: each is kept whole.
+  if (verb === 'bisect' && rest[0] === 'run') return [rest.slice(1).map(w => `'${w.replace(/'/g, `'\\''`)}'`).join(' ')]
+  return []
+}
 /** `reading` reads each text once, however often it is asked about; null once enough has been read. */
 const risky = (line: string, reading: (text: string) => Command[][] | null): boolean => {
   const pipelines = reading(line)
@@ -396,6 +422,7 @@ const risky = (line: string, reading: (text: string) => Command[][] | null): boo
     return inner.some(i => isReader(i) || (/^(?:cat|tee)$/.test(base(i.words[programOf(i.words).at] ?? '')) && !i.input.length && written(i).some(f => ran.has(f))))
   }
   const isRisky = (c: Command) => {
+    if (handed(c).some(deeper)) return true
     const ws = acting(c)
     const { text } = runs(c)
     // What stands after `ssh host` is a command line of its own, read as one.

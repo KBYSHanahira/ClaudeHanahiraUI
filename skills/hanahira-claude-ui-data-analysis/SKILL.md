@@ -6,7 +6,7 @@ license: "Hanahira Claude UI License 1.0 — Copyright (c) 2026 Hanahira. No mod
 
 # One row is one what?
 
-Finish this sentence for every table, file and result you touch: *one row is one* ___. Most bad databases have a table where nobody can finish it, and most wrong reports joined two tables whose sentences differ. Write it down before anything else, and check it by counting: rows, and distinct keys. If the two differ, the sentence is wrong.
+Finish this sentence for every table, file and result you touch: *one row is one* ___. Most bad databases have a table where nobody can finish it, and most wrong reports joined two tables whose sentences differ. Write it down before anything else, and check it by counting: rows, and distinct keys. If the two differ, the sentence is wrong or rows are doubled.
 
 ## Look at the data itself
 
@@ -29,7 +29,7 @@ Patterns, engine notes, large tables, and moving live data without stopping: `re
 
 ## Moving and changing it
 
-Work on a copy, or beside the old, and keep the old until the new has proved itself. Changing or deleting real data is asked for first, with the count of rows. Make it safe to run twice. Afterwards settle the account: rows in = rows out + rows set aside, each with a reason (a row kept but repaired, or kept in part, is counted as out and listed too), and the sums of the important columns agree on both sides.
+Work on a copy, or beside the old, and keep the old until the new has proved itself. Changing or deleting real data is asked for first, with the count of rows. Make it safe to run twice. Afterwards settle the account: rows in = rows out + rows set aside, each with a reason (a row kept but repaired, or kept in part, is counted as out and listed too), and the sums of the important columns agree once the rows set aside and repairs are counted.
 
 ## Getting a figure right
 

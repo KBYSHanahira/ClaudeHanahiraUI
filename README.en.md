@@ -4,7 +4,7 @@
 
 <h3>See your whole session at a glance, and have Claude do more with less.</h3>
 
-![Version](https://img.shields.io/badge/version-2.1.2-d97757?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.1.3-d97757?style=for-the-badge)
 ![Skills](https://img.shields.io/badge/skills-Version_39-b23a63?style=for-the-badge)
 ![Themes](https://img.shields.io/badge/themes-20-6d4ab5?style=for-the-badge)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-262624?style=for-the-badge)
@@ -158,7 +158,7 @@ scripts/install-ssh.sh
 
 Then open a **new session** in Desktop.
 
-- The band's foot shows `v2.1.2` with `SSH` when this copy is in use.
+- The band's foot shows `v2.1.3` with `SSH` when the skills come from this copy, and `Account` when they come from your account.
 - Skills come from this clone, under the name `hanahira-claude-ui-ssh:`. The account's copy is switched off on this host only.
 - To take the skills from your account instead, run `HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh`. The choice is remembered; `HANAHIRA_SSH_SKILLS=1` takes it back.
 
@@ -186,6 +186,12 @@ Then open a **new session**. If nothing changes, quit and reopen Claude Code onc
 | SSH host | `git pull` in the clone, then `scripts/install-ssh.sh` |
 
 </details>
+
+### New in 2.1.3
+
+- Fixes: switching one part of the plugin off no longer turns the mode off; the guard reads command lines handed to `git`, `env` and `trap`, and those run by Monitor; a background command no longer keeps the clock running; the settings page shows what was just pressed, and keeps session titles in narrower windows
+- Festival themes: their main subjects now stand above the band instead of behind it
+- Skills: mistakes corrected across eight companions
 
 ### New in 2.1.2
 
@@ -277,7 +283,7 @@ hooks/
   ledger.ts         the usage figures and charts
   usage.pl          reads the chats kept on this machine, deletes a project's
   festivals.ts      the festival scenes
-  themes.ts         the ten themes' colours (written by scripts/themes.ts)
+  themes.ts         the twenty themes' colours (written by scripts/themes.ts)
   scenes.ts         the themes' scenes and message styles
   agents.ts         agent cards, price table
   chat.ts           palette, motion, number formats

@@ -349,9 +349,20 @@ const stopTurnClock = async ($: EngineInterface, ranMs: number | null = null) =>
 // when the octopus is due to fall asleep.
 const SLEEP_AFTER_MS = 90_000
 let idleSince = 0
+// While idle, a limit's time to reset still runs: one redraw a minute until Claude works again.
+const countDown = ($: EngineInterface, mine: number) => {
+  $.clock.after(60_000, () => void (async () => {
+    if (mine !== idleSince || turnBeat) return
+    const now = await $.clock.now()
+    if (!(await read($, usage)).limits.some(l => typeof l.resetsAt === 'string' && Date.parse(l.resetsAt) > now - 60_000)) return
+    await update($, tick, n => (n ?? 0) + 1)
+    countDown($, mine)
+  })().catch(() => undefined))
+}
 const startRest = async ($: EngineInterface) => {
   idleSince = await $.clock.now()
   redrawAfter($, SLEEP_AFTER_MS + 200)
+  countDown($, idleSince)
   // The theme's scene holds still from then too, and costs nothing until Claude works again.
   const mine = idleSince
   $.clock.after(SLEEP_AFTER_MS, () => {
@@ -602,7 +613,8 @@ const pickTheme = async ($: EngineInterface, id: string | null) => {
 }
 /** One of the theme's effects changed on the settings page: worn at once, and kept for the account. */
 const pickLook = async ($: EngineInterface, change: Partial<Look>) => {
-  const to = asLook({ ...look, ...change })
+  // Read again first: another session may have changed an effect since this one last looked.
+  const to = asLook({ ...(await lookNow($)), ...change })
   await $.store.set(keyFor('look', await personTag($)), to)
   await setLook($, to)
   if (worn && wearing(worn) !== wornAs) await putOn($, worn)
@@ -677,6 +689,7 @@ export const saveDefault = async ($: EngineInterface, picked?: Level | 'off') =>
   const where = root ? ` in ${root.split(/[\\/]/).filter(Boolean).pop() ?? root}` : ''
   $.ui.toast(value === 'off' ? `Hanahira Claude UI: new sessions${where} start OFF` : `Hanahira Claude UI: new sessions${where} start at ${LEVEL_LABEL[value]}`)
   await update($, tick, n => (n ?? 0) + 1)
+  await update($, counted, n => (n ?? 0) + 1)
 }
 const LEVEL_LABEL: Record<Level | 'off', string> = { off: 'OFF', lite: 'LITE', full: 'FULL', ultra: 'ULTRA' }
 // The words on the level buttons: sentence case.
@@ -822,9 +835,13 @@ const reconcileShells = async ($: EngineInterface) => {
 // Nothing running any more: the beat stops. Every path that settles a card ends here, so the
 // beat never outlives the last running card (a background command settled by its notification).
 const restAgentBeat = async ($: EngineInterface) => {
-  if (asList(await read($, agents)).some(a => a.status === 'running')) return
-  agentTicker?.cancel()
-  agentTicker = null
+  const running = asList(await read($, agents)).filter(a => a.status === 'running')
+  if (!running.length) {
+    agentTicker?.cancel()
+    agentTicker = null
+  }
+  // A background command (a dev server) may never end: it keeps its card, not the clock.
+  if (running.some(a => a.kind !== 'shell')) return
   // The main turn ended while this card still ran: its clock stops now, with the agent's time in,
   // and the octopus's rest starts now, not back when the turn ended.
   if (trailing) {
@@ -1217,6 +1234,9 @@ export const register: Register = on => {
       cacheRead: 0,
       cacheWrite: 0,
     }
+    // A finished agent sent another message goes on from what its card had counted.
+    const resumed = (e as { resume?: unknown }).resume ? asList(await read($, agents)).find(x => x.id === agentId) : undefined
+    if (resumed) Object.assign(a, { tools: resumed.tools, input: resumed.input, output: resumed.output, cacheRead: resumed.cacheRead, cacheWrite: resumed.cacheWrite })
     await update($, agents, list => keepCards([...asList(list).filter(x => x.id !== agentId), a]))
     agentBeat($)
     })
@@ -1226,6 +1246,22 @@ export const register: Register = on => {
     .catch(($, e, next) => next(e))
 
   on('tool.call', { tool: 'Bash' }, ($, e, next) => {
+    let risky: boolean
+    try {
+      risky = typeof e.command === 'string' && dangerous(e.command)
+    } catch {
+      // The reader itself failed: a crude look still refuses the two commands it guards, so a
+      // command built to break the reader does not pass because of it.
+      risky = crudeRisk(String(e.command ?? ''))
+    }
+    if (risky) return { deny: `${$.plugin.name}: blocked (compose down -v / firewall enable)` }
+    return next(e)
+  })
+    // A guard that overran its budget must not pass what it guards: the crude look decides.
+    .catch(($, e, next) => (next.called || !crudeRisk(String(e.command ?? '')) ? next(e) : { deny: `${$.plugin.name}: blocked (compose down -v / firewall enable)` }))
+
+  // Monitor runs a command line too.
+  on('tool.call', { tool: 'Monitor' }, ($, e, next) => {
     let risky: boolean
     try {
       risky = typeof e.command === 'string' && dangerous(e.command)
@@ -1500,10 +1536,10 @@ export const register: Register = on => {
     // last one settles (restAgentBeat), so the time it takes is counted. Otherwise it stops here,
     // at the turn's length as the engine reports it.
     // The clock first, and on its own: whatever else fails below, the turn's beat does not run on.
-    const stillRunning = await read($, agents).then(l => asList(l).some(a => a.status === 'running'), () => false)
-    if (stillRunning) {
+    const running = await read($, agents).then(l => asList(l).filter(a => a.status === 'running'), () => [])
+    if (running.length) await quiet(() => agentBeat($))
+    if (running.some(a => a.kind !== 'shell')) {
       trailing = true
-      await quiet(() => agentBeat($))
     } else {
       await quiet(() => stopTurnClock($, Number.isFinite(e.durationMs) && e.durationMs >= 0 ? e.durationMs : null))
     }
@@ -1633,7 +1669,7 @@ export const register: Register = on => {
       onPress: i => press(LEVELS[i]!)(),
     })
     // Opened without the focus: a focused control brought back into view at a redraw undoes a scroll.
-    const openBoard = () => void $.ui.open({ id: BOARD, title: 'Hanahira Claude UI', placement: 'full', closeOnEscape: true }).catch(failed('settings', 'the settings page could not be opened'))
+    const openBoard = () => void quiet(async () => setLook($, await lookNow($))).then(() => $.ui.open({ id: BOARD, title: 'Hanahira Claude UI', placement: 'full', closeOnEscape: true })).catch(failed('settings', 'the settings page could not be opened'))
     const modeRow = Svg ? (
       // Held whole on its line: the header wraps before this gives way.
       <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={1} flexShrink={0}>
@@ -1925,7 +1961,8 @@ export const register: Register = on => {
       view: { ...FIRST_VIEW, ...view },
       level: sk.on ? (sk.level ?? 'full') : 'off',
       saved,
-      project: where?.name ?? 'this project',
+      // The level is kept for the project's root, wherever Claude has gone inside it.
+      project: base(await projectRoot($)) || 'this project',
       now,
       columns: e.props.bodyColumns,
       bodyRows: e.props.scroll?.bodyRows ?? 40,

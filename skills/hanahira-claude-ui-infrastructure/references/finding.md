@@ -30,7 +30,7 @@ Look only at the layer in question. Commands are Linux first; on Windows use `Te
 
 ## Names
 
-- `dig +short name @resolver`, `dig +trace name`, `resolvectl status`, `getent hosts name` (what programs really get, `/etc/hosts` included).
+- `dig +short name @resolver`, `dig +trace name`, `resolvectl status`, `getent ahosts name` (what programs really get, `/etc/hosts` included).
 - An `AAAA` record for a host without working IPv6 gives delays or failures for some people only. Old answers live for their whole lifetime, also "does not exist".
 - Different answers inside and outside are often on purpose. Ask the resolver the user has.
 

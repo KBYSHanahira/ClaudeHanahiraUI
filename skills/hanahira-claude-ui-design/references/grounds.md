@@ -8,7 +8,7 @@ Read the section for the ground at hand. Where the platform's current guidelines
 - Targets 44px for thumbs, never under 24px. Real `button`, `a`, `label` and `input` elements bring focus and keys free.
 - `min-width: 0` on flex and grid children that hold text; `font-variant-numeric: tabular-nums` for figures; `prefers-reduced-motion` and `prefers-color-scheme` obeyed.
 - Tokens are custom properties: `--ink-quiet`. To see focus in a still picture, call `.focus()`.
-- `contrast.js`, run in the page, lists every text that falls short.
+- `contrast.js`, run in the page, lists the text it can measure that falls short; its header says what it misses.
 
 ## Phone and tablet
 

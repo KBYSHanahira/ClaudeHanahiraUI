@@ -20,7 +20,7 @@ Then settle with yourself: for each fact both sides hold, which side is right wh
 
 1. **How long do we wait?** Always a limit, shorter than the patience of whoever waits for us.
 2. **Which answers are worth trying again?** Silence, "busy" and "my fault" are. "Your request is wrong" never is. Wait longer each time, unevenly, as long as they tell you to, and stop at a set count.
-3. **What if it arrives twice?** Make a key for the *intention*, not for the attempt. Save it before the first try, and send the same one every time, after a crash too. If the other side takes no key, ask it what it has before sending again.
+3. **What if it arrives twice?** Make a key for the *intention*, not for the attempt. Save it before the first try, and send the same one every time, after a crash too, while the other side still remembers it; after that, ask first. If the other side takes no key, ask it what it has before sending again.
 4. **What if we never learn?** Keep it as "unknown", never as "failed". Something later asks the other side and settles it.
 5. **What does the person see meanwhile?** "On its way" is honest. A second button press is not a second order.
 

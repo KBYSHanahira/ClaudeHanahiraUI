@@ -13,7 +13,7 @@ Read the section that fits. Written in December 2026: check store and registry r
 
 ## A live database
 
-Four releases, or steps with a pause between: add the new column or table, empty allowed; write to both; fill the old rows in small batches and compare; read from the new, and later remove the old. Before each, ask what it locks and for how long, on a copy as large as the real one. Set a short lock limit, so that a waiting change does not stop everyone behind it.
+Separate releases, or steps with a pause between: add the new column or table, empty allowed; write to both; fill the old rows in small batches and compare; read from the new; stop writing the old, and in a later release remove it. Before each, ask what it locks and for how long, on a copy as large as the real one. Set a short lock limit, so that a waiting change does not stop everyone behind it.
 
 ## Libraries and packages
 
@@ -30,7 +30,7 @@ Four releases, or steps with a pause between: add the new column or table, empty
 
 ## Phone and tablet stores
 
-- A review takes days and there is no going back, only forward. Send early, release by hand, spread out by percent, and halt at the first bad sign.
+- A review can take days and there is no going back, only forward. Send early, release by hand, spread out by percent, and halt at the first bad sign.
 - Old versions live for years. The service behind them keeps serving them, and can tell a very old one to update.
 - Build number up on every upload. The signing key is kept in two places: losing it can mean losing the app.
 - Permissions, privacy forms and pictures belong to the release.

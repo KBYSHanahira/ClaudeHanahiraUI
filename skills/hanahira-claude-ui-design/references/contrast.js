@@ -1,11 +1,15 @@
 // Run in the page (console, or a browser tool's evaluate). Returns the visible texts whose contrast
-// falls short of WCAG AA, worst first. Text over a picture or gradient, and text inside an SVG, is
-// listed with ratio null: look at that by eye. Run it again for each theme and each state.
+// falls short of WCAG AA, worst first. Text over a CSS background image or gradient, or inside an
+// SVG, is listed with ratio null. Text over an img, video, canvas, sibling or pseudo-element, field
+// values and placeholders are not judged, and a faded block with its own background reads too high:
+// look at those by eye. Run it again for each theme and each state.
 // With only a headless Chromium: in a copy of the page, write the result into an element once the
 // page has loaded, and read it with --dump-dom.
 (() => {
   const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
   const rgba = c => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255] }
+  // The page's own ground: a canvas element off the page would always answer with the light one.
+  const canvas = () => { const p = document.body.appendChild(document.createElement('i')); p.style.color = 'Canvas'; const c = getComputedStyle(p).color; p.remove(); return c }
   const over = (top, under) => [0, 1, 2].map(i => top[i] * top[3] + under[i] * (1 - top[3]))
   const light = c => c.slice(0, 3).map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0)
   const ground = el => {
@@ -17,7 +21,7 @@
       if (c[3]) layers.push(c)
       if (c[3] === 1) break
     }
-    return layers.reverse().reduce((under, c) => over(c, under), rgba('Canvas'))
+    return layers.reverse().reduce((under, c) => over(c, under), rgba(canvas()))
   }
   const seen = new Map()
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)

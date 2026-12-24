@@ -31,9 +31,9 @@ Read the section that fits. Written in December 2026: the service's own current 
 
 ## Timed jobs
 
-- Two copies start at once, or the last run is still going: take a lock that ends by itself.
+- Two copies start at once, or the last run is still going: take a lock that ends by itself, renewed while the job runs.
 - The machine was off at the hour: decide whether to catch up or skip. Work from "since the last success", not from "yesterday".
-- Name the time zone. An hour is missing one night a year and comes twice on another.
+- Name the time zone. With summer time, an hour is missing one night a year and comes twice on another.
 - Tell someone when it did *not* run. A job that fails loudly is the easy case.
 
 ## Keeping two systems the same
@@ -63,7 +63,7 @@ Wait until the file is whole: a marker file, a rename, or a size that holds stil
 
 ## Chat bots
 
-Answer within the platform's few seconds, then follow up. The platform sends again when it hears nothing. Respect limits for each room and each person. Never answer yourself.
+Answer within the platform's few seconds, then follow up. Some platforms send again when they hear nothing, others just drop it. Respect limits for each room and each person. Never answer yourself.
 
 ## AI models
 

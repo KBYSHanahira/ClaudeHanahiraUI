@@ -17,7 +17,7 @@ Usual suspects, to check against the bill and not to apply unseen.
 
 ## Databases
 
-- An index for what is filtered, joined and sorted, equality columns first. Every index slows writes and takes room, so drop the unused ones after looking at a full business cycle.
+- An index for what is filtered, joined and sorted, equality columns first. Every index slows writes and takes room, so after looking at a full business cycle propose dropping the unused ones, never one that keeps values unique.
 - A function around a column, a leading `%`, or a differing type hides the index. `OFFSET 100000` reads all it skips: go on from the last key.
 - Many writes: one transaction in reasonable batches, or the bulk loader. Long ones hold locks.
 - On a live table build indexes the way that does not block (`CONCURRENTLY` in PostgreSQL), and ask first.

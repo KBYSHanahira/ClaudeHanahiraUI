@@ -98,6 +98,8 @@ const LEAD = /(?:^|[-*•→]|[^\x00-\x7f]|\b(?:please|pls|kindly|now|then|and|b
 const AROUND = /\b(?:when(?:ever)?|after|before|once|while|until|unless|since|because)\b/i
 // `use the Hanahira Claude UI plugin` is about the plugin, not the mode.
 const OF_THE_PLUGIN = /^\s+(?:repo|repository|plugin|skills?|code|band|mod|extension|logos?|icons?|name|title|themes?|colou?rs?|banner|images?|screenshots?|styles?|fonts?|palette|pages?|site|readme|docs?|in\s+(?:the|our|my|a)\s+(?!chat|session|conversation|project|repo)|as\s+(?:a|an|the|our|my)\b|yourself)\b/i
+// `turn off … theme`, `… band`: one part of the plugin is switched, whatever the verb, and the mode stays.
+const OF_A_PART = /^\s+(?:(?:band|themes?(?:\s+motion)?|(?:mode\s+)?notifications?|sounds?|animations?|effects?|scenes?|background|logo)\b|dark\s+mode\b)/i
 // `turn off … fails`, `the turn off … button`.
 const OF_THE_SWITCH = /^\s+(?:mode\s+)?(?:buttons?|settings?|options?|flags?|labels?|commands?|docs?|readme|tests?|fail(?:s|ed)?|do(?:es)?|did|is|was|has|had|won|still|never|crash\w*|breaks?|broke|throws?|threw|shows?|costs?|takes|makes|gives|needs|requires|means|causes?|slows|saves|works?|sometimes|often|usually|by\s+\w+ing|from\s+(?:the|a|its|your)\b)\b/i
 // `you can turn on …` gives leave when nothing comes after it, else it tells how the thing works.
@@ -132,14 +134,14 @@ const TH_NEVER = /(?:ไม่|อย่า|ห้าม)\s*(?:(?:ต้อง�
 const TH_ABOUT = /(?:(?:ว่า|แนะนำให้|(?:เพื่อน|เขา|เธอ|หัวหน้า|ลูกค้า|ทีม|คนอื่น)\s*(?:บอก|สั่ง|ชวน|ขอ)ให้|(?:ผม|ฉัน|เรา|เขา|เธอ|เพื่อน|ลูกค้า|ผู้ใช้|คนอื่น)\s*(?:(?:ก็|จะ|ได้|ไป|มา|เลย)\s*)*|เมื่อ(?:วาน|กี้|เช้า|คืน)(?:นี้)?|วันก่อน|ก่อนหน้านี้|คู่มือ|เอกสาร|บทความ|ขั้นตอน|ข้อความ|ทดสอบ|เทสต์?|ฟังก์ชัน|เมนู|คำสั่ง|อธิบาย|ความหมาย|แปล|เกี่ยวกับ|เรื่อง|เปรียบเทียบ|เทียบ)\s*|(?:ทำไม|ใคร|วิธี|ถ้า|หาก|เมื่อไหร่|เมื่อไร|เคย|เพิ่ง|ปุ่ม|พอ|ตอน|เวลา|กด|หลัง(?:จาก)?|ระหว่าง|ขณะ|โดน|ถูก|สามารถ|ที่|(?<!ต้อง)การ)\s*(?:(?:การ|เป็นคน|ผม|เรา|ฉัน|คุณ|มัน|ต้อง|จะ|ไป|ถึง|หาก)\s*)*|ก่อน(?:ที่)?(?:จะ)?|(?:แก้(?:ไข)?|ทำ|ปรับ|เขียน|ตั้ง|เพิ่ม)ให้(?:มัน)?\s*)$/
 const TH_ASKED = /^\s*(?:โหมด\s*)?(?:อยู่|(?:แล้ว\s*)?(?:หรือ|รึ|ไหม|มั้ย|มัย|ยังไง|อย่างไร|ทำไม|ทำอะไร|เมื่อไ|ตอนไหน|ดีไหม|ดีมั้ย|คืออะไร|ได้ยังไง|ได้อย่างไร|จะเกิด|จะเป็น)|(?:แล้ว\s*)?(?:(?:มัน|band|แบนด์|แถบ)\s*)?(?:ก็\s*)?(?:ยัง|ไม่(?!ต้อง)|หาย|ค้าง|พัง|ช้า|เด้ง|error|เปลือง|ประหยัด|กิน|หน่วง|เร็ว|แย่|งง|ดี(?:ขึ้น|กว่า|มาก)|เสีย|หมด)|ไปแล้ว|(?:ใช้(?:งาน)?|ทำ(?:งาน)?|กด|เปิด|ปิด|สั่ง)\s*ไม่|ต่าง|ขึ้น|เอง|ตลอด|ทุกครั้ง|คือ|หมายถึง|แปลว่า|(?:กับ|หรือ|และ)\s*(?:on|off|lite|full|ultra)\b)/i
 // `เปิด … README`: a file or a page of that name is opened or closed, not the mode.
-const TH_THING = /^\s*(?:readme|repo|pr|pull|issue|branch|file|folder|docs?|page|link|tab|ไฟล์|โฟลเดอร์|หน้า(?!ต่อ|จอ)|ลิงก์|เว็บ|รีโป|แท็บ|เอกสาร|คู่มือ|ที่ติดตั้ง|(?:ใน|จาก|บน)\s*(?:github|เว็บ|vs\s*code|editor|browser|เบราว์เซอร์))/i
+const TH_THING = /^\s*(?:ธีม|แถบ|แบนด์|แจ้งเตือน|เสียง|พื้นหลัง|โลโก้|เอฟเฟกต์|band|theme|readme|repo|pr|pull|issue|branch|file|folder|docs?|page|link|tab|ไฟล์|โฟลเดอร์|หน้า(?!ต่อ|จอ)|ลิงก์|เว็บ|รีโป|แท็บ|เอกสาร|คู่มือ|ที่ติดตั้ง|(?:ใน|จาก|บน)\s*(?:github|เว็บ|vs\s*code|editor|browser|เบราว์เซอร์))/i
 // `ใช้` alone (to use) mostly tells of using it: an order only at the start or after a word that asks
 // or leads on, and with nothing after the name about how it went or what it can do.
 const TH_USE = /^ใช้/
 const TH_USE_LEAD = /(?:^|(?:ช่วย|ขอ(?:ให้)?|กรุณา|โปรด|รบกวน|อยาก(?:ให้)?|ต้องการ(?:ให้)?|ให้|แล้ว|และ|ก็|งั้น|นี้|ต่อไป|มา|ครับ|ค่ะ|คะ|นะ|หน่อย|เลย|ลอง|เอา|จะ))\s*$/
 const TH_USED = /^\s*(?:แล้ว(?!\s*(?:ช่วย|ขอ|ให้))|บน|มา|เป็น(?!\s*(?:lite|full|ultra)))|ได้(?:\s|$|แล้ว|บ้าง|ไม่|ยัง)/i
 // Japanese, after the name: `をオンにして`, `onでお願いします`, `を止めて`; not `オフにしないで`.
-const JA_WORD = /^\s*(?:モード)?\s*[をは]?\s*(?:(on|off|オン|オフ|有効化?|無効化?|lite|full|ultra|ライト|フル|ウルトラ)\s*(?:モード|レベル)?\s*(?:に?\s*(?:して|しといて)|に\s*(?:変えて|変更して|切り替えて|設定して)|[にで]?\s*お願い|で\s*(?=$|[、。\n])|\s*(?=$|[、。！!\n]))|(止めて|やめて|停止して|終了して|切って))/i
+const JA_WORD = /^\s*(?:モード)?\s*[をは]?\s*[、,]?\s*(?:(on|off|オン|オフ|有効化?|無効化?|lite|full|ultra|ライト|フル|ウルトラ)\s*(?:モード|レベル)?\s*(?:に?\s*(?:して|しといて)|に\s*(?:変えて|変更して|切り替えて|設定して)|[にで]?\s*お願い|で\s*(?=$|[、。\n])|\s*(?=$|[、。！!\n]))|(止めて|やめて|停止して|終了して|切って|解除して)|(つけて|起動して|使って))/i
 // What makes the rest of the sentence an order still: nothing, a courtesy, or another order (`…して、
 // バグを直して`). `…してしまった`, `…して困った`, `…しておくと遅い` tell of it, and end in none of these.
 const JA_COURTESY = /^(?:\s*(?:ください(?:ませ)?|下さい|くれ(?:る|ますか|ませんか|ない(?:か|ですか)?)?|ちょうだい|頂戴|(?:ほ|欲)しい(?:です|んですが|のですが)?|おいて|もら(?:える|えますか|えませんか|いたい(?:です)?)|いただけ(?:ますか|ませんか|ますでしょうか|ると(?:助かります|幸いです))|頂け(?:ますか|ませんか)|します|いたします|しますね|できますか|ね|よ))*\s*$/
@@ -174,7 +176,7 @@ const switchAt = (before: string, after: string): Switch | null => {
   if (m) {
     const said = lead(m)
     const english = m[1]?.toLowerCase()
-    if (!isOrder(said) || TH_ASKED.test(after)) return null
+    if (!isOrder(said) || TH_ASKED.test(after) || OF_A_PART.test(after)) return null
     if (english) {
       if (!isLed(said) || OF_THE_SWITCH.test(after) || (TOLD.test(said) && !NO_MORE_SAID.test(after))) return null
       const isPlain = /^(?:turn|switch)/.test(english)
@@ -198,7 +200,7 @@ const switchAt = (before: string, after: string): Switch | null => {
     const rest = after.slice(japanese[0].length)
     const sentence = rest.split(/[。！？!?\n]/)[0]!
     if (JA_ABOUT.test(before) || JA_TOLD.test(rest) || !(JA_COURTESY.test(sentence) || JA_ORDER.test(sentence))) return null
-    return toSwitch(japanese[2] ? 'off' : (JA_SAYS[japanese[1]!] ?? japanese[1]!))
+    return toSwitch(japanese[2] ? 'off' : japanese[3] ? 'on' : (JA_SAYS[japanese[1]!] ?? japanese[1]!))
   }
   if (word && (split || !word[1])) {
     const rest = after.slice(word[0].length)

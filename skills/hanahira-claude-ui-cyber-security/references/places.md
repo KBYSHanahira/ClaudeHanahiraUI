@@ -4,7 +4,7 @@ Read only the section for the job. Written in December 2026: for versions, known
 
 ## Web and APIs
 
-- Fetching an address someone gave: compare the parsed host, never the start of the text (`shop.example.evil.net` begins well). Resolve it, refuse private and link-local addresses, connect to the address you checked, and check again after each redirect.
+- Fetching an address someone gave: compare the parsed host, never the start of the text (`shop.example.evil.net` begins well). Resolve it, refuse every address that is not public (loopback, private, link-local and the rest), connect to the address you checked, and check again after each redirect.
 - Cookies: `HttpOnly`, `Secure`, `SameSite`. Changes made with a cookie also need a check of the origin or a token. New session at login, dead session at logout.
 - CORS that reflects any origin and allows credentials gives the data to every site.
 - Tokens: fix the algorithm on the server, check issuer, audience and expiry. Decoding is not verifying.
@@ -26,7 +26,7 @@ Read only the section for the job. Written in December 2026: for versions, known
 
 - Run programs with a list of arguments, not a shell line. A name beginning with `-` is an option: put `--` before it.
 - Paths from outside are resolved first, then checked to lie inside the folder allowed. Links count.
-- Unpacking an archive writes wherever its names say, so refuse absolute paths, `..` and links leading out, and cap the total size. In Python use `extractall(filter='data')`.
+- Unpacking an archive writes wherever its names say, so refuse absolute paths, `..` and links leading out, and cap the total size. For tar files in Python use `tarfile`'s `extractall(filter='data')`; `zipfile` has no such option.
 - Temporary files come from the system's safe maker, not from a guessable name in a shared folder. Backups, logs and dumps are made readable by their owner alone (`umask 077`).
 - Formats that can build any object (`pickle`, Java serialisation, YAML's full loader) never read outside data.
 - Secrets on a command line show in the process list. Use a file only the owner can read, or standard input.
@@ -50,7 +50,7 @@ Read only the section for the job. Written in December 2026: for versions, known
 
 - Whatever the model reads may try to give it orders: pages, mails, files, tool results. No wording stops that for sure, so limit what it can do.
 - Its output is outside input: check it before it becomes a query, a command, a page or a payment.
-- Private data, outside text and a way to send things out are safe two at a time, not all three.
+- Never give it private data, outside text and a way to send things out all at once, or private data leaks; any two still need limits.
 - Tools act with the rights of the person asking, and what cannot be undone waits for a person.
 
 ## Games and devices

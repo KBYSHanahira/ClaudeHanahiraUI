@@ -9,6 +9,7 @@ import { pressLevel, register, saveDefault, savedLevel } from './register'
 import { accentFor, prettyModel } from './agents'
 
 type Handler = (...a: any[]) => any
+declare const setTimeout: (f: (value: unknown) => void, ms: number) => unknown
 const handlers = new Map<string, Handler[]>()
 const catches = new Map<string, Handler>()
 register(((event: string, a: unknown, b?: unknown) => {

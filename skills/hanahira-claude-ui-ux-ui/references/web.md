@@ -6,7 +6,7 @@ Written in December 2026. Check the installed version first; when this file and 
 
 - What someone would link to, reload into or go Back to belongs in the URL. A search box that filters as you type is both: the letters belong to the field at once, and the URL follows when the typing pauses. Replace the history entry while someone types, and add one when they choose a page, tab or filter.
 - `fetch` does not throw on a 500; look at `ok`. Give it a time limit with an abort signal.
-- For Enter during Japanese, Chinese or Korean input check `isComposing`.
+- For Enter during Japanese, Chinese or Korean input check `isComposing` or `keyCode === 229`.
 - Use `form`, `dialog`, `details`, a real `a` with an `href` before building your own.
 - HTML from outside is cleaned before it is inserted, and a link from outside is checked for its scheme.
 - Everything in the bundle, its environment variables and every field of a payload is public, even fields no screen shows.
@@ -33,7 +33,7 @@ Both runs must draw the same thing. Time, locale, random values, `window` and st
 - Caching defaults have changed between majors: 14 cached `fetch` by default, 15 does not. State the caching you want, and check it in a production build.
 - A Server Action is a public endpoint. Check who is calling and validate its input inside the action.
 - `redirect()` and `notFound()` work by throwing: do not swallow them in a `try`.
-- After a write, refresh what it changed (`revalidatePath`, `revalidateTag`).
+- After a write, refresh what it changed (`revalidatePath`; from Next 16, `updateTag` in an action, or `revalidateTag(tag, 'max')` where stale for a moment is fine).
 - `NEXT_PUBLIC_` values are written into the bundle when it is built, and are readable by all.
 - `useSearchParams` in a page rendered ahead of time needs a `Suspense` boundary around it.
 

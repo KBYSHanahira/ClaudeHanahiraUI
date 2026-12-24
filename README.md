@@ -4,7 +4,7 @@
 
 <h3>セッションのすべてをひと目で。Claude は、より少ない手数でより多くを。</h3>
 
-![Version](https://img.shields.io/badge/version-2.1.2-d97757?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.1.3-d97757?style=for-the-badge)
 ![Skills](https://img.shields.io/badge/skills-Version_39-b23a63?style=for-the-badge)
 ![Themes](https://img.shields.io/badge/themes-20-6d4ab5?style=for-the-badge)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-262624?style=for-the-badge)
@@ -164,7 +164,7 @@ scripts/install-ssh.sh
 
 その後、Desktop で **新しいセッション** を開きます。
 
-- このコピーが使われているときは、バンドのフッターに `v2.1.2` と `SSH` が表示されます。
+- バンドのフッターには `v2.1.3` とともに、このコピーのスキルを使うときは `SSH`、アカウントのスキルを使うときは `Account` が表示されます。
 - スキルはこのクローンのもの（`hanahira-claude-ui-ssh:` の名前）になります。アカウントのコピーは、このホストでだけ無効になります。
 - スキルをアカウントのものに戻すには `HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh` を実行します。選択は記憶され、`HANAHIRA_SSH_SKILLS=1` で取り消せます。
 
@@ -192,6 +192,12 @@ curl -fsSL https://raw.githubusercontent.com/KBYSHanahira/ClaudeHanahiraUI/main/
 | SSH 接続先 | クローンで `git pull` のあと `scripts/install-ssh.sh` |
 
 </details>
+
+### 2.1.3 の新しい点
+
+- 不具合の修正：プラグインの一部をオフにしてもモード全体がオフにならないように。ガードは `git`、`env`、`trap` に渡されるコマンドと Monitor のコマンドも確認します。バックグラウンドのコマンドで時計が動き続けないように。設定ページは押した内容がすぐ反映され、狭いウィンドウでもセッション名が表示されます
+- 行事テーマ：主な絵がバンドの後ろに隠れず、その上に立つようになりました
+- スキル：8 つのコンパニオンの誤りを修正しました
 
 ### 2.1.2 の新しい点
 
