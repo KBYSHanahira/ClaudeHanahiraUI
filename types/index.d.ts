@@ -35,7 +35,7 @@ export type Look = {
 // What the settings page shows: how many days back (0: all), the figure it ranks and draws by (`newest`: projects by last use instead), the
 // project picked (its folder; null: all), what is searched for, the part shown (`tab`), the table's page, the first project listed (`from`), and whether
 // the page is asking if the project's history should go; `note` says what came of that.
-export type Board = { festive?: boolean; days: 7 | 30 | 90 | 0; metric: 'usd' | 'ms' | 'tok'; newest: boolean; project: string | null; find: string; tab: 'overview' | 'sessions' | 'activity' | 'projects' | 'theme' | 'effects'; page: number; from: number; asking: boolean; note: string }
+export type Board = { group?: string; days: 7 | 30 | 90 | 0; metric: 'usd' | 'ms' | 'tok'; newest: boolean; project: string | null; find: string; tab: 'overview' | 'sessions' | 'activity' | 'projects' | 'theme' | 'effects'; page: number; from: number; asking: boolean; note: string }
 
 export type Tokens = { input: number; output: number; cacheRead: number; cacheWrite: number }
 

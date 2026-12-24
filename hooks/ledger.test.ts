@@ -33,6 +33,7 @@ describe('the history', () => {
     const week = summary(rows, at(10, 1), 7, 'usd')
     expect([week.total.usd, week.total.chats, week.before, week.projects.map(p => p.p)]).toEqual([28, 2, null, ['/site', '/shop']])
     expect(week.projects.map(p => p.at)).toEqual(week.projects.map(p => Math.max(...rows.filter(r => r.p === p.p).map(r => r.at))))
+    expect(week.projects.map(p => p.bars.slice(-2))).toEqual([[0, 20], [4, 4]])
     expect(week.stacks.map(s => s.values.slice(-2))).toEqual([[0, 20], [4, 4]])
     expect(summary(rows, at(10, 1), 3, 'usd').before).toMatchObject({ usd: 0, chats: 0 })
     const shop = summary(rows, at(11, 1), 0, 'usd', '/shop')

@@ -3,7 +3,7 @@
 import type { Agent } from '../types'
 import { clip, EASE, fmtClock, fmtSpeed, fmtTokens, HUE, INK, labelWidth, MOTION, motionStyle, oneShot } from './chat'
 import { CREW, helperArt, terminalArt } from './bots'
-import { esc, FACE, SERIF_FACE } from './hud'
+import { esc, FACE, ROUND_FACE } from './hud'
 import { iconGroup } from './icons'
 
 // The efforts and the families tell apart on one cool-to-warm scale: sky, sand, clay, brick.
@@ -277,7 +277,7 @@ export const agentChipParts = (a: Agent, opts: { padBottom?: number; motion?: bo
     .map(p => `<tspan font-weight="${p.weight}" fill="${p.fill}">${esc(p.t)}</tspan>`)
     .join(`<tspan fill="${INK.detail}">\u00a0\u00a0·\u00a0\u00a0</tspan>`)
   const words =
-    `<text x="${x}" y="19" ${SERIF_FACE} font-size="${nameFs}" font-weight="600" fill="${end ? INK.label : INK.value}">${esc(name)}</text>` +
+    `<text x="${x}" y="19" ${ROUND_FACE} font-size="${nameFs}" font-weight="600" fill="${end ? INK.label : INK.value}">${esc(name)}</text>` +
     `<text x="${x}" y="34" ${FACE} font-size="${specFs}">${spec}</text>`
 
   // The state, over what it is.

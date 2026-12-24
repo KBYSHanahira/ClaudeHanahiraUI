@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AGENT_CHIP, agentChipParts, prettyModel } from '../hooks/agents'
 import { HUE, INK, fmtClock, fmtElapsed } from '../hooks/chat'
-import { CELL, FOOT, SANS, SERIF, cellNeed, cellSvg, dividerSvg, fillSvg, headSvg, metaSvg, saveSvg, skillChipSvg, skillsLabelSvg, stateSvg, switchSvgs } from '../hooks/hud'
+import { CELL, FOOT, ROUND, SANS, cellNeed, cellSvg, fillSvg, headSvg, metaSvg, saveSvg, skillChipSvg, skillsLabelSvg, stateSvg, switchSvgs } from '../hooks/hud'
 import { CREW, crewSvg, markSvg } from '../hooks/bots'
 import { sceneCard, sceneSvg } from '../hooks/scenes'
 import { THEMES } from '../hooks/themes'
@@ -62,7 +62,7 @@ parts.push(nest(dark(head.svg), X0 + mark.width, top))
 const toggle = switchSvgs(['Off', 'Lite', 'Full', 'Ultra'], 3)
 const save = saveSvg(true)
 let bx = R - save.width
-parts.push(nest(dark(save.svg), bx, top + 2))
+parts.push(nest(dark(save.svg), bx, top))
 bx -= 8 + toggle.top.width
 const levelsX = bx
 parts.push(nest(dark(toggle.top.svg), bx, top), nest(dark(toggle.bottom.svg), bx, top + toggle.top.height + toggle.seats[0]!.height))
@@ -72,11 +72,11 @@ for (const k of toggle.seats) {
 }
 // the turn's state sits just left of the switch
 const state = stateSvg('Working', HUE.clay)
-parts.push(nest(dark(state.svg), levelsX - 16 - state.width, top + 2))
+parts.push(nest(dark(state.svg), levelsX - 16 - state.width, top))
 // the ledger: every column as wide as it needs, what is left shared by need, one hairline over all
-type Col = { label: string; value: string; sub: string; lead?: boolean; bars?: boolean; percent?: number; color?: string; more?: { percent: number; color: string; name: string }[] }
+type Col = { label: string; value: string; sub: string; bars?: boolean; percent?: number; color?: string; more?: { percent: number; color: string; name: string }[] }
 const cols: Col[] = [
-  { label: 'Context', value: '15%', sub: '849k left · 1M', lead: true, bars: true, percent: 15, color: HUE.clay },
+  { label: 'Context', value: '15%', sub: '849k left · 1M', bars: true, percent: 15, color: HUE.clay },
   { label: '5h limit', value: '4%', sub: 'resets 3h 59m', bars: true, percent: 4, color: HUE.clay },
   { label: '7d limit', value: '22%', sub: '2d 8h', bars: true, percent: 22, color: HUE.clay, more: [{ percent: 41, color: HUE.sky, name: 'fable' }] },
   { label: 'Speed', value: '58', sub: 'tok/s · peak 81', bars: true, percent: 72, color: INK.label },
@@ -91,10 +91,7 @@ const total = needs.reduce((n, w) => n + w, 0)
 parts.push(`<svg x="${X0}" y="${ty}" width="${BAND}" height="${CELL.height}" viewBox="0 0 ${BAND} ${CELL.height}">${dark(fillSvg().svg)}</svg>`)
 let cx = X0
 cols.forEach((c, i) => {
-  if (i > 0) {
-    parts.push(nest(dark(dividerSvg().svg), cx, ty))
-    cx += 8
-  }
+  if (i > 0) cx += 8
   parts.push(nest(dark(cellSvg(c.label, c.value, c).svg), cx, ty))
   cx += needs[i]! - (i > 0 ? 8 : 0) + (Math.max(0, BAND - total) * needs[i]!) / total
 })
@@ -160,7 +157,7 @@ shoot(doc('icon.svg'), fileURLToPath(new URL('../.claude-plugin/icon.png', impor
 const pasted = (art: string, x: number, y: number, w: number, h: number) =>
   `<image x="${x}" y="${y}" width="${w}" height="${h}" href="data:image/svg+xml;base64,${Buffer.from(art).toString('base64')}"/>`
 // Without the button in the theme's colour, which covers the art at this size.
-const scene = (...of: Parameters<typeof sceneCard>) => sceneCard(...of).svg.replace(/<rect [^>]*rx="3.5"[^>]*\/>/, '')
+const scene = (...of: Parameters<typeof sceneCard>) => sceneCard(...of).svg.replace(/<rect x="8" y="47"[^>]*\/>/, '')
 const still = (art: string) => art.replace(/<style>[\s\S]*?<\/style>/g, '')
 const drawn = (name: string, w: number, h: number, body: string) => {
   const from = doc(`${name}.tmp.svg`)
@@ -168,7 +165,7 @@ const drawn = (name: string, w: number, h: number, body: string) => {
   shoot(from, doc(`${name}.png`), w, h, 2)
   rmSync(from)
 }
-const serif = `font-family="${SERIF}" font-style="italic" font-weight="600"`
+const round = `font-family="${ROUND}" font-weight="600"`
 
 const crew = readdirSync(new URL('../skills', import.meta.url)).map(n => n.replace(/^hanahira-claude-ui-?/, '') || 'core').sort((a, b) => Number(b === 'core') - Number(a === 'core') || a.localeCompare(b))
 rmSync(doc('crew'), { recursive: true, force: true })
@@ -183,7 +180,7 @@ for (const name of crew) writeFileSync(doc(`crew/${name}.svg`), still(crewSvg(na
   const gap = (w - 120 - seat * crew.length) / (crew.length - 1)
   drawn('banner', w, h,
     `<clipPath id="r"><rect width="${w}" height="${h}" rx="22"/></clipPath><g clip-path="url(#r)"><rect width="${w}" height="${h}" fill="${THEMES[0]!.dark.page}"/>${pasted(night, w - 690, -24, 720, 450)}` +
-      `<g transform="translate(60 72) scale(2.6)">${still(mark.svg)}</g><text x="236" y="154" ${serif} font-size="60" fill="${THEMES[0]!.dark.ink}">Hanahira Claude UI</text>` +
+      `<g transform="translate(60 72) scale(2.6)">${still(mark.svg)}</g><text x="236" y="154" ${round} font-size="60" fill="${THEMES[0]!.dark.ink}">Hanahira Claude UI</text>` +
       `<rect x="60" y="${h - 32}" width="${w - 120}" height="1.5" fill="${THEMES[0]!.dark.quiet}" opacity=".5"/>` +
       crew.map((name, i) => `<g transform="translate(${60 + i * (seat + gap)} ${h - 33 - CREW.height * 1.9}) scale(1.9)">${still(crewSvg(name).svg)}</g>`).join('') + '</g>')
 }
@@ -197,6 +194,6 @@ for (const name of crew) writeFileSync(doc(`crew/${name}.svg`), still(crewSvg(na
   drawn('themes', w, h, `<rect width="${w}" height="${h}" rx="22" fill="#262624"/>` + THEMES.map((t, i) => {
     const [x, y] = [pad + (i % 5) * (tw + gap), pad + Math.floor(i / 5) * row]
     return `<clipPath id="t${i}"><rect x="${x}" y="${y}" width="${tw}" height="${th * 2}" rx="12"/></clipPath><g clip-path="url(#t${i})">${pasted(scene(t.id, 'light', t.light, t.accent, 4), x, y, tw, th)}${pasted(scene(t.id, 'dark', t.dark, t.accent, 4), x, y + th, tw, th)}</g>` +
-      `<text x="${x + 2}" y="${y + th * 2 + 25}" ${serif} font-size="18" fill="#faf9f5">${t.name}</text>`
+      `<text x="${x + 2}" y="${y + th * 2 + 25}" ${round} font-size="18" fill="#faf9f5">${t.name}</text>`
   }).join(''))
 }

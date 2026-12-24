@@ -112,6 +112,11 @@ export const summary = (all: readonly LedgerRow[], now: number, count: number, m
   const colors = projectColors(all)
   const stacks = [...SERIES, REST].map(color => ({ color, values: new Array<number>(slots).fill(0) }))
   const spark = { usd: new Array<number>(slots).fill(0), ms: new Array<number>(slots).fill(0), tok: new Array<number>(slots).fill(0), chats: new Array<number>(slots).fill(0) }
+  const bars = new Map<string, number[]>()
+  for (const r of within(all, days[0]!, today)) {
+    if (!bars.has(r.p)) bars.set(r.p, new Array<number>(slots).fill(0))
+    bars.get(r.p)![slot.get(r.d)!]! += r[metric]
+  }
   const met = new Set<string>()
   for (const r of rows) {
     const i = slot.get(r.d)!
@@ -140,7 +145,7 @@ export const summary = (all: readonly LedgerRow[], now: number, count: number, m
     total: { ...sums(rows), chats: chats.length },
     before: before && { ...sums(before), chats: chatsOf(before) },
     // Every project of the stretch, whichever is picked: the list one picks from.
-    projects: [...groupBy(within(all, days[0]!, today), r => r.p)].map(([p, g]) => ({ p, color: colors.get(p)!, chats: chatsOf(g), at: Math.max(...g.map(r => r.at)), ...sums(g) })).sort((a, b) => b[metric] - a[metric]),
+    projects: [...groupBy(within(all, days[0]!, today), r => r.p)].map(([p, g]) => ({ p, color: colors.get(p)!, bars: bars.get(p)!, chats: chatsOf(g), at: Math.max(...g.map(r => r.at)), ...sums(g) })).sort((a, b) => b[metric] - a[metric]),
     colors,
     chats,
     activity: { days: activityDays, values: activity, active: activity.filter(v => v > 0).length, streak, longest, busiest: top > 0 ? { d: activityDays[activity.indexOf(top)]!, value: top } : null },
@@ -177,6 +182,15 @@ export const sparkSvg = (values: number[], height = 36) => {
   const at = (v: number, i: number) => `${px((i / Math.max(1, values.length - 1)) * 2400)} ${px(height - 2 - (top > 0 ? v / top : 0) * (height - 5))}`
   const line = values.map(at).join('L')
   return wideSvg(height, `<path d="M0 ${height}L${line}L2400 ${height}Z" fill="${HUE.clay}" fill-opacity=".14"/><path d="M${line}" fill="none" stroke="${HUE.clay}" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`)
+}
+
+/** A project's course in its row: a bar a day (or week), against its own highest. */
+export const barsSvg = (values: number[], color: string) => {
+  const [width, height] = [190, 24]
+  const top = Math.max(0, ...values)
+  const step = width / Math.max(1, values.length)
+  const body = values.map((v, i) => (v > 0 ? `<rect x="${px(i * step)}" y="${px(height - Math.max(1.5, (v / top) * height))}" width="${px(Math.max(0.8, step * 0.68))}" height="${px(Math.max(1.5, (v / top) * height))}" fill="${color}"/>` : '')).join('') + `<rect y="${height - 0.5}" width="${width}" height="0.5" fill="${INK.detail}"/>`
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${body}${themeStyle(body)}</svg>`, width, height }
 }
 
 /** One cell of a honeycomb, its middle at x, y. */

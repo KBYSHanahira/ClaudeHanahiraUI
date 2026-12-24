@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 
 import { HUE, INK, LIGHT } from './chat'
-import { CELL, CTRL, FOOT, cellNeed, cellSvg, dividerSvg, esc, fillSvg, headSvg, metaSvg, saveSvg, skillChipSvg, stateSvg, switchSvgs } from './hud'
+import { CELL, CTRL, FOOT, STRING_W, cellNeed, cellSvg, esc, fillSvg, headSvg, metaSvg, saveSvg, skillChipSvg, stateSvg, switchSvgs } from './hud'
 
 // Every colour is one the light theme swaps, but the mark's cream (the same on its clay tile in both themes).
 const followsLight = (svg: string) => {
@@ -11,8 +11,9 @@ const followsLight = (svg: string) => {
 
 const fable = { percent: 12, color: HUE.sky, name: 'fable' }
 const ys = (svg: string) => [...svg.matchAll(/<text x="[^"]*" y="([\d.]+)"/g)].map(m => Number(m[1]))
-/** The filled part of each meter: the rects in `fill`, as [x, width]. */
-const filled = (svg: string, fill: string) => [...svg.matchAll(new RegExp(`<rect x="0" y="[\\d.]+" width="([\\d.]+)" height="[\\d.]+" fill="${fill}"`, 'g'))].map(m => Number(m[1]))
+/** The beads drawn, and of those in `fill` how many are full and how many part full. */
+const strung = (svg: string) => (svg.match(/<circle [^>]*fill="none"/g) ?? []).length
+const filled = (svg: string, fill: string) => ['full', 'part'].map(c => (svg.match(new RegExp(`class="${c}"[^>]*fill="${fill}"`, 'g')) ?? []).length)
 
 describe('cellSvg', () => {
   test('a caption, the figure and its line, escaped; a meter only for a gauge', () => {
@@ -20,19 +21,16 @@ describe('cellSvg', () => {
     expect(t.svg).toContain('>Cost</text>')
     expect(t.svg).toContain('$1 &lt;2&gt;')
     expect(t.svg).toContain('a &amp; b')
-    expect(t.svg).not.toContain(`fill="${INK.track}"`)
-    expect(cellSvg('Context', '42%', { percent: 42 }).svg).not.toContain(`fill="${INK.track}"`)
-    expect(cellSvg('Context', '42%', { percent: 42, bars: true }).svg).toContain(`fill="${INK.track}"`)
+    expect([t, cellSvg('Context', '42%', { percent: 42 }), cellSvg('Context', '42%', { percent: 42, bars: true })].map(c => strung(c.svg))).toEqual([0, 0, CELL.beads])
   })
 
-  test('every column sets its words on the same three baselines and is as tall, the lead one too', () => {
+  test('every column sets its words on the same three baselines and is as tall', () => {
     const plain = cellSvg('Cost', '$1', { sub: 'x' })
-    for (const c of [cellSvg('5h limit', '4%', { sub: 'x', percent: 4, bars: true }), cellSvg('Context', '18%', { sub: 'x', percent: 18, bars: true, lead: true })]) {
+    for (const c of [cellSvg('5h limit', '4%', { sub: 'x', percent: 4, bars: true }), cellSvg('Context', '18%', { sub: 'x', percent: 18, bars: true })]) {
       expect(ys(c.svg)).toEqual(ys(plain.svg))
       expect(c.height).toBe(plain.height)
     }
     expect(fillSvg().height).toBe(plain.height)
-    expect(dividerSvg().height).toBe(plain.height)
   })
 
   test('a column is as wide as it asks for, and the hairline runs on over what is left', () => {
@@ -43,39 +41,33 @@ describe('cellSvg', () => {
     expect(fillSvg().svg).toContain(`<rect width="${CELL.wide}" height="1" fill="${INK.line}"/>`)
   })
 
-  test('a meter fills by its share, never past its track, a sliver of use still showing', () => {
+  test('the beads fill by the share used, never past the last, a sliver of use still showing', () => {
     const at = (percent: number | null) => cellSvg('5h limit', '1%', { percent, color: HUE.clay, bars: true }).svg
-    const [track] = filled(at(0), INK.track)
-    expect(filled(at(50), HUE.clay)).toEqual([track! / 2])
-    expect(filled(at(140), HUE.clay)).toEqual([track!])
-    expect(filled(at(0.1), HUE.clay)).toEqual([CELL.meterH])
-    expect(filled(at(0), HUE.clay)).toEqual([])
-    // Not known yet: the track alone.
-    expect(filled(at(null), HUE.clay)).toEqual([])
-    expect(filled(at(null), INK.track)).toEqual([track!])
+    expect([50, 45, 140, 0.1, 0, null].map(p => filled(at(p), HUE.clay))).toEqual([[5, 0], [4, 1], [10, 0], [0, 1], [0, 0], [0, 0]])
+    // Empty or not known yet: the string keeps its beads.
+    expect([0, 45, null].map(p => strung(at(p)))).toEqual([CELL.beads, CELL.beads, CELL.beads])
   })
 
   test('the figure is ink until its meter is careful or in danger', () => {
-    const figure = (color?: string, value = '18%') => cellSvg('Context', value, { percent: 18, bars: true, color }).svg.match(/font-style="italic" fill="([^"]+)">(?:18%|—)</)?.[1]
+    const figure = (color?: string, value = '18%') => cellSvg('Context', value, { percent: 18, bars: true, color }).svg.match(/font-weight="600" fill="([^"]+)">(?:18%|—)</)?.[1]
     expect(figure(HUE.clay)).toBe(INK.value)
     expect(figure(HUE.sand)).toBe(HUE.sand)
     expect(figure(HUE.brick)).toBe(HUE.brick)
     expect(figure(HUE.clay, '—')).toBe(INK.detail)
   })
 
-  test("a model's own week is a second meter under the week's, named in the line after a dot of its colour", () => {
+  test("a model's own week is a second row of beads under the week's, named in the line after a dot of its colour", () => {
     const one = cellSvg('7d limit', '34%', { percent: 34, bars: true, sub: '4d 11h' })
     const two = cellSvg('7d limit', '34%', { percent: 34, bars: true, sub: '4d 11h', more: [fable] })
-    expect(filled(one.svg, INK.track).length).toBe(1)
-    expect(filled(two.svg, INK.track).length).toBe(2)
-    expect(filled(two.svg, HUE.sky).length).toBe(1)
+    expect([strung(one.svg), strung(two.svg)]).toEqual([CELL.beads, CELL.beads * 2])
+    expect(filled(two.svg, HUE.sky)).toEqual([1, 1])
     expect(two.svg).toMatch(new RegExp(`<circle [^>]*fill="${HUE.sky}"`))
     expect(two.svg).toContain('>Fable 12%</text>')
     expect(two.height).toBe(one.height)
     // Two models: both named, the meter and the dot the most used one's.
     const both = cellSvg('7d limit', '34%', { percent: 34, bars: true, sub: '4d 11h', more: [fable, { percent: 88, color: HUE.brick, name: 'opus' }] })
     expect(both.svg).toContain('>Opus 88% · Fable 12%</text>')
-    expect(filled(both.svg, HUE.brick).length).toBe(1)
+    expect(filled(both.svg, HUE.brick)).toEqual([8, 1])
     expect(both.width).toBeGreaterThan(two.width)
     // The week's own share unknown: the model's is still told.
     expect(cellSvg('7d limit', '—', { percent: null, bars: true, more: [fable] }).svg).toContain('>Fable 12%</text>')
@@ -83,18 +75,17 @@ describe('cellSvg', () => {
   })
 
   test('every colour it draws follows the light theme, the hairline too', () => {
-    followsLight(cellSvg('7d limit', '34%', { sub: 'x', percent: 34, bars: true, lead: true, more: [fable] }).svg)
+    followsLight(cellSvg('7d limit', '34%', { sub: 'x', percent: 34, bars: true, more: [fable] }).svg)
     followsLight(cellSvg('Cost', '—').svg)
     followsLight(fillSvg().svg)
-    followsLight(dividerSvg().svg)
   })
 })
 
 describe('cellNeed', () => {
-  test('a longer figure or line asks for more room; a meter keeps its own width', () => {
+  test('a longer figure or line asks for more room; a gauge keeps room for its beads', () => {
     expect(cellNeed('Model', 'Opus 5.5')).toBeGreaterThan(cellNeed('Model', '5'))
     expect(cellNeed('Tokens', '1M', { sub: '117k out · 36.1M cached' })).toBeGreaterThan(cellNeed('Tokens', '1M', { sub: 'x' }))
-    expect(cellNeed('5h', '1%', { bars: true })).toBe(CELL.meterW + CELL.gutter)
+    expect(cellNeed('5h', '1%', { bars: true })).toBe(Math.ceil(STRING_W) + CELL.gutter)
     expect(cellNeed('7d', '1%', { bars: true, percent: 1, sub: 'resets 4d 11h', more: [fable] })).toBeGreaterThan(cellNeed('7d', '1%', { bars: true, percent: 1, sub: 'resets 4d 11h' }))
   })
 })
@@ -107,18 +98,24 @@ describe('switchSvgs and saveSvg', () => {
     expect([s.top.width, s.bottom.width]).toEqual([CTRL.seat * 4, CTRL.seat * 4])
     for (const p of [s.top, ...s.seats, s.bottom]) followsLight(p.svg)
     const box = (svg: string) => svg.match(/viewBox="([^"]+)"/)![1]!.split(' ').map(Number)
-    expect(s.seats.map(k => box(k.svg)[0])).toEqual([0, 50, 100, 150])
+    expect(s.seats.map(k => box(k.svg)[0])).toEqual([0, 1, 2, 3].map(i => i * CTRL.seat))
     // The strip above ends where the seats start, and the seats end where the strip below starts.
     expect(box(s.top.svg)[3]).toBe(box(s.seats[0]!.svg)[1])
     expect(box(s.seats[0]!.svg)[1]! + CTRL.key).toBe(box(s.bottom.svg)[1])
   })
 
-  test('only the level in use is slanted, coloured and underlined', () => {
+  test('a line between two levels, none at the ends, whole in every piece it runs through', () => {
     const s = switchSvgs(LEVELS, 2)
-    expect(s.seats.map(k => k.svg.includes('font-style="italic"'))).toEqual([false, false, true, false])
-    expect(s.seats.map(k => k.svg.includes(`height="1.5" fill="${HUE.clay}"`))).toEqual([false, false, true, false])
+    for (const p of [s.top, ...s.seats, s.bottom])
+      expect([...p.svg.matchAll(/<path d="M([\d.]+) 1V/g)].map(m => Number(m[1]))).toEqual([1, 2, 3].map(i => i * CTRL.seat + 0.5))
+  })
+
+  test('only the level in use is bold, coloured and has a bead', () => {
+    const s = switchSvgs(LEVELS, 2)
+    expect(s.seats.map(k => k.svg.includes('font-weight="700"'))).toEqual([false, false, true, false])
+    expect(s.seats.map(k => k.svg.includes(`r="3" fill="${HUE.clay}"`))).toEqual([false, false, true, false])
     LEVELS.forEach((l, i) => expect(s.seats[i]!.svg).toContain(`>${l}<`))
-    expect(switchSvgs(LEVELS, 0, { litColor: INK.detail }).seats[0]!.svg).toContain(`height="1.5" fill="${INK.detail}"`)
+    expect(switchSvgs(LEVELS, 0, { litColor: INK.detail }).seats[0]!.svg).toContain(`r="3" fill="${INK.detail}"`)
   })
 
   test('Save is clay print to press, and a quiet "Saved" once the level is the default; its marks are strokes', () => {
@@ -135,7 +132,8 @@ describe('stateSvg and metaSvg', () => {
   test('the state is a diamond and its word in one colour, escaped; it moves only while Claude works', () => {
     const still = stateSvg('Working', HUE.clay)
     expect(still.svg).toContain(`fill="${HUE.clay}">Working<`)
-    expect(still.height).toBe(CTRL.key)
+    // As tall as the switch beside it, so their frames line up.
+    expect([still.height, saveSvg(true).height]).toEqual([CTRL.key + CTRL.inset * 2, CTRL.key + CTRL.inset * 2])
     expect(still.svg).not.toContain('@keyframes')
     expect(stateSvg('Working', HUE.clay, true).svg).toContain('@keyframes dot')
     expect(stateSvg('a<b', HUE.clay).svg).toContain('a&lt;b')
@@ -152,7 +150,7 @@ describe('stateSvg and metaSvg', () => {
 })
 
 describe('headSvg', () => {
-  test('the project slanted, the branch after it; escaped; wider for longer names', () => {
+  test('the project, the branch after it; escaped; wider for longer names', () => {
     const a = headSvg('a<b', 'main')
     expect(a.svg).toContain('a&lt;b')
     expect(a.svg).toContain('>main<')

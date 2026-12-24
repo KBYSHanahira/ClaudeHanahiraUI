@@ -1,0 +1,25 @@
+// Written by scripts/themes.ts; change the paints there.
+import type { Tones } from './pen'
+
+export const LATER_TONES: Record<string, Record<'light' | 'dark', Tones>> = {
+  aurora: {"light":{"sky":"#fafdfc","far":"#cee5df","a":"#6edeb5","b":"#9faef1","c":"#e3a1db","leaf":"#80b6a6","line":"#96b2ba"},"dark":{"sky":"#1a374d","far":"#142b3b","a":"#20775f","b":"#5666ab","c":"#8c548c","leaf":"#316f61","line":"#506d79"}},
+  galaxy: {"light":{"sky":"#fbf9fd","far":"#d5c9e9","a":"#ad93ed","b":"#f1bcdc","c":"#f3d18c","leaf":"#82b9e2","line":"#aaa4cc"},"dark":{"sky":"#261a4d","far":"#1e143b","a":"#6c51b2","b":"#825a7b","c":"#7b623e","leaf":"#386a94","line":"#66608c"}},
+  saturn: {"light":{"sky":"#fdfbfa","far":"#e6dbcd","a":"#ecbf8c","b":"#f4dcb4","c":"#db997d","leaf":"#9ab9d3","line":"#b7abb4"},"dark":{"sky":"#262145","far":"#1d1a35","a":"#826042","b":"#716254","c":"#97533e","leaf":"#4c6989","line":"#6f6374"}},
+  moonbase: {"light":{"sky":"#fafbfc","far":"#d2d7e1","a":"#b4becf","b":"#f0d083","c":"#ed9582","leaf":"#81b9e0","line":"#a2aabb"},"dark":{"sky":"#242d42","far":"#1c2333","a":"#5e6778","b":"#796536","c":"#a34e3e","leaf":"#386b91","line":"#5e677a"}},
+  reef: {"light":{"sky":"#f9fdfd","far":"#c9e5e9","a":"#f1a177","b":"#f2c1cc","c":"#efd783","leaf":"#6ac5b6","line":"#87b8cc"},"dark":{"sky":"#143d52","far":"#102f3f","a":"#9c5734","b":"#806370","c":"#706a38","leaf":"#20756c","line":"#3d6f85"}},
+  deepsea: {"light":{"sky":"#f9fafd","far":"#c9d3e9","a":"#9fabf6","b":"#dcaaed","c":"#80d9e2","leaf":"#75a2c7","line":"#93a7d2"},"dark":{"sky":"#142152","far":"#10193f","a":"#5662b0","b":"#805798","c":"#2c7080","leaf":"#30608a","line":"#506596"}},
+  storm: {"light":{"sky":"#fafbfc","far":"#d3d8e0","a":"#a6b3c3","b":"#f2d983","c":"#e49588","leaf":"#8caeb6","line":"#9fadbc"},"dark":{"sky":"#263140","far":"#1e2631","a":"#5c697a","b":"#766935","c":"#a25145","leaf":"#4a6e78","line":"#5c6b7b"}},
+  desert: {"light":{"sky":"#fdfbf9","far":"#ecdbc7","a":"#f1be87","b":"#f7daa8","c":"#e69675","leaf":"#98b88d","line":"#c3a78d"},"dark":{"sky":"#422e24","far":"#33241c","a":"#8b6137","b":"#7a6444","c":"#a55231","leaf":"#517047","line":"#80644a"}},
+  volcano: {"light":{"sky":"#fdfafa","far":"#e6d2cd","a":"#f28d6a","b":"#f7c574","c":"#b09497","leaf":"#84b488","line":"#b39893"},"dark":{"sky":"#452621","far":"#351d1a","a":"#ae4725","b":"#885f26","c":"#705255","leaf":"#427446","line":"#735651"}},
+  arctic: {"light":{"sky":"#f9fcfd","far":"#cbdfe8","a":"#9fd3eb","b":"#f1cb81","c":"#8ba4b9","leaf":"#acdbdc","line":"#9eb8c9"},"dark":{"sky":"#1f3647","far":"#182a37","a":"#456f85","b":"#7d6636","c":"#49637a","leaf":"#4a6e73","line":"#536e80"}},
+  cats: {"light":{"sky":"#fdfbfa","far":"#e6d8cd","a":"#efb788","b":"#cdbbb2","c":"#eca3b1","leaf":"#a5c3a6","line":"#b09d92"},"dark":{"sky":"#3d3029","far":"#2f2520","a":"#8d5f3a","b":"#75665e","c":"#985662","leaf":"#576f56","line":"#705c50"}},
+  bakery: {"light":{"sky":"#fdfbf9","far":"#ecdcc7","a":"#e3b07c","b":"#f4d6a8","c":"#eda0a8","leaf":"#b1c89d","line":"#bca084"},"dark":{"sky":"#423024","far":"#33261c","a":"#8f6134","b":"#7d6647","c":"#9c555c","leaf":"#5f704c","line":"#7c5f42"}},
+  candy: {"light":{"sky":"#fdf9fb","far":"#ecc7d9","a":"#f697c9","b":"#b1d9f3","c":"#facc83","leaf":"#abdbba","line":"#d2a8ca"},"dark":{"sky":"#42243d","far":"#331c2f","a":"#a04c7a","b":"#546b81","c":"#856235","leaf":"#4f6c5a","line":"#805a7b"}},
+  arcade: {"light":{"sky":"#fafafd","far":"#cfcde6","a":"#8ca0f5","b":"#f3d47a","c":"#ee88a0","leaf":"#76cdad","line":"#a2a1cc"},"dark":{"sky":"#201c4a","far":"#191639","a":"#495ebb","b":"#7a6431","c":"#a8425d","leaf":"#2a725e","line":"#605f8f"}},
+  vapor: {"light":{"sky":"#fdf9fd","far":"#e8cbe8","a":"#f28dd2","b":"#fac290","c":"#85d3ed","leaf":"#b093f2","line":"#bc9ed7"},"dark":{"sky":"#371a4d","far":"#2b143b","a":"#a44389","b":"#875b42","c":"#376e8b","leaf":"#6f51b7","line":"#785997"}},
+  dragon: {"light":{"sky":"#fafcfb","far":"#d3e0d5","a":"#82c09e","b":"#f1cb7e","c":"#e89583","leaf":"#adcb8d","line":"#aaa99e"},"dark":{"sky":"#264035","far":"#1e3129","a":"#397757","b":"#7f6932","c":"#aa4833","leaf":"#587542","line":"#69695e"}},
+  witch: {"light":{"sky":"#fbfafd","far":"#dccee5","a":"#b68ee1","b":"#99d8ac","c":"#f4bc7b","leaf":"#8ab7ac","line":"#a89cb6"},"dark":{"sky":"#392145","far":"#2c1a35","a":"#774ba5","b":"#457056","c":"#885c32","leaf":"#456f67","line":"#685b77"}},
+  library: {"light":{"sky":"#fdfcf9","far":"#e8dccb","a":"#cd9177","b":"#e7c58c","c":"#85ab9e","leaf":"#9ba3c2","line":"#af9881"},"dark":{"sky":"#423224","far":"#33271c","a":"#8e4c30","b":"#806439","c":"#426a5d","leaf":"#596284","line":"#6d533c"}},
+  robots: {"light":{"sky":"#fafbfc","far":"#d2dbe1","a":"#a2bcd1","b":"#f1c979","c":"#ec957d","leaf":"#87c4b7","line":"#a1abb5"},"dark":{"sky":"#263340","far":"#1e2831","a":"#546c80","b":"#7f652f","c":"#a75039","leaf":"#3b7167","line":"#5f6b76"}},
+  balloons: {"light":{"sky":"#f9fcfd","far":"#c7ddec","a":"#ed948e","b":"#f3d48d","c":"#87beed","leaf":"#9cce9f","line":"#a8b7c7"},"dark":{"sky":"#212645","far":"#1a1d35","a":"#a44b48","b":"#77623b","c":"#3d6b99","leaf":"#496f4e","line":"#5c677a"}},
+}

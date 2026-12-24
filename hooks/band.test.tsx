@@ -173,6 +173,11 @@ describe('the band in the engine', () => {
     await page.press({ key: 'looks-festivals' })
     await page.press({ key: 'theme-christmas' })
     expect(worn.at(-1)).toBe('Christmas night')
+    for (const [key, theme] of [['looks-skies', 'theme-aurora'], ['looks-stories', 'theme-dragon']] as const) {
+      await page.press({ key })
+      await page.press({ key: theme })
+    }
+    expect(worn.splice(2)).toEqual(['Northern lights', 'Dragon castle'])
     await page.press({ key: 'looks-places' })
     await page.press({ key: 'theme-own' })
     expect(worn).toEqual(['Cherry blossom', 'Christmas night', 'own'])
@@ -289,10 +294,15 @@ describe('the band in the engine', () => {
     const pane = { plugin: 'hanahira-claude-ui', component: 'Pane', requestId: 'hanahira-board', props: { title: 'x', isFocused: true, bodyColumns: 160, placement: 'full', scroll: { offset: 0, bodyRows: 40 }, view: {} } }
     for (const surface of ['desktop', 'terminal'] as const) {
       const ui = await $.ui.mount({ ...pane, surface } as never)
-      for (let i = 0; i < 20 && !(await shows(ui, 'Agent time by')) && !(await shows(ui, 'Cost by day')); i++) await Promise.resolve()
+      for (let i = 0; i < 20 && !(await shows(ui, 'Projects by cost')); i++) await Promise.resolve()
+      expect([surface, await shows(ui, '≈$14.00')]).toEqual([surface, true])
       await ui.press({ key: 'tab-sessions' })
-      expect([surface, await shows(ui, 'Fix the till'), await shows(ui, 'New landing page'), await shows(ui, '≈$14.00'), await shows(ui, 'Mali')]).toEqual([surface, true, true, true, true])
+      expect([surface, await shows(ui, 'Fix the till'), await shows(ui, 'New landing page'), await shows(ui, 'Mali')]).toEqual([surface, true, true, true])
+      // A project is picked from the overview, and stays picked in the other parts.
+      await ui.press({ key: 'tab-overview' })
       await ui.press({ key: 'project-0' })
+      expect([surface, await shows(ui, 'Cost by day')]).toEqual([surface, true])
+      await ui.press({ key: 'tab-sessions' })
       expect([await shows(ui, 'Fix the till'), await shows(ui, 'New landing page')]).toEqual([false, true])
       // Deleting asks first, and Keep takes the question away.
       await ui.press({ key: 'forget' })
@@ -310,11 +320,11 @@ describe('the band in the engine', () => {
       }
       await ui.press({ key: 'project-all' })
       await ui.press({ key: 'tab-overview' })
-      expect(await shows(ui, 'Last active')).toBe(false)
+      expect(await shows(ui, 'last used first')).toBe(false)
       await ui.press({ key: 'metric-newest' })
-      expect([surface, await shows(ui, 'Last active')]).toEqual([surface, true])
+      expect([surface, await shows(ui, 'last used first')]).toEqual([surface, true])
       await ui.press({ key: 'metric-usd' })
-      expect(await shows(ui, 'Last active')).toBe(false)
+      expect(await shows(ui, 'last used first')).toBe(false)
       await ui.unmount()
     }
     const ui = await $.ui.mount({ ...pane, surface: 'desktop' } as never)

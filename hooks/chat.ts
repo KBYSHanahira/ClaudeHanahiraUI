@@ -50,7 +50,7 @@ export const INK = { value: '#faf9f5', label: '#b0aea5', detail: '#a3a199', line
 export const LIGHT: Record<string, string> = {
   [INK.value]: '#141413',
   [INK.label]: '#5e5d59',
-  [INK.detail]: '#76746d',
+  [INK.detail]: '#706e67',
   [INK.line]: '#dedbcf',
   [INK.track]: '#e2dfd3', // every track: meters, agent marks
   // A tile's ground; its edge, caption and words are INK's.

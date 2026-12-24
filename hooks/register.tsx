@@ -25,7 +25,7 @@ import { CREW, crewMembers, crewSvg, markSvg, type Mood } from './bots'
 import { boardView } from './board'
 import { pictureButton, plateButton, switchRow } from './controls'
 import { crudeRisk, dangerous } from './guard'
-import { cellNeed, cellSvg, dividerSvg, fillSvg, headSvg, metaSvg, saveSvg, seamSvg, skillChipSvg, skillWord, settingsSvg, skillsLabelSvg, stateSvg } from './hud'
+import { cellNeed, cellSvg, fillSvg, headSvg, metaSvg, saveSvg, seamSvg, skillChipSvg, skillWord, settingsSvg, skillsLabelSvg, stateSvg } from './hud'
 import { readLedger, type Ledger } from './ledger'
 import { asLevel, asSkill, compactInstructions, defaultNote, fromPerson, hanahiraPart, levelIn, modeFrom, modeNote, modeSwitch, noteMode, skillCommand, summaryNoted, turnNote, type ModeRow, tagOf } from './mode'
 import { ARRIVAL, arrivalSvg, SCENE_IDS, sceneSvg, spriteSvg, STYLES, type Stir } from './scenes'
@@ -1650,7 +1650,7 @@ export const register: Register = on => {
       .filter(l => !(weekly && weeklyModel(l.kind)))
       .map(l => ({ ...l, models: l.kind === 'seven_day' ? use.limits.filter(m => weeklyModel(m.kind)) : [] }))
 
-    // The mode's level as one segmented switch (one frame, a line between the levels, the one in use a clay key)
+    // The mode's level as one segmented switch (one frame, a line between the levels, a bead before the one in use)
     // and, after it, Save. Each segment is a real Button under its picture.
     // A press that comes to nothing says so: the person sees no log.
     const failed = (what: string, more: string) => (err: unknown) => {
@@ -1671,8 +1671,8 @@ export const register: Register = on => {
     // Opened without the focus: a focused control brought back into view at a redraw undoes a scroll.
     const openBoard = () => void quiet(async () => setLook($, await lookNow($))).then(() => $.ui.open({ id: BOARD, title: 'Hanahira Claude UI', placement: 'full', closeOnEscape: true })).catch(failed('settings', 'the settings page could not be opened'))
     const modeRow = Svg ? (
-      // Held whole on its line: the header wraps before this gives way.
-      <Box flexDirection="row" flexWrap="nowrap" alignItems="center" columnGap={1} flexShrink={0}>
+      // The header wraps before this gives way; on a pane narrower than all three, what follows the levels goes under them.
+      <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} rowGap={0.25} flexShrink={1} minWidth={0}>
         {levels}
         {saved ? (
           <Svg source={saveSvg(true).svg} alt={`Saved: ${LEVEL_LABEL[levelNow]} is the default for new chats in this project`} width={saveSvg(true).width} height={saveSvg(true).height} />
@@ -1740,7 +1740,7 @@ export const register: Register = on => {
     // hairline. Every column keeps the width its words need, so nothing is cut or shrunk.
     const GAUGE = new Set(['context', 'speed', ...limitTiles.map(l => l.kind)])
     const strips = [cols.filter(c => GAUGE.has(c.key)), cols.filter(c => !GAUGE.has(c.key))].filter(r => r.length > 0)
-    const cellOpts = (c: (typeof cols)[number]) => ({ sub: c.line ?? c.sub, bars: c.percent !== undefined, percent: c.percent, color: c.color, more: c.more, lead: c.key === 'context' })
+    const cellOpts = (c: (typeof cols)[number]) => ({ sub: c.line ?? c.sub, bars: c.percent !== undefined, percent: c.percent, color: c.color, more: c.more })
     const needOf = (c: (typeof cols)[number]) => cellNeed(c.label, c.value, cellOpts(c))
     const working = status === 'working'
     // The octopus's mood: at work the whole time Claude is, until the turn ends or is stopped; asleep once idle a while.
@@ -1801,7 +1801,7 @@ export const register: Register = on => {
               ) : null}
             </Box>
             {/* The controls, grouped at the right: how the turn stands, and the level switch. */}
-            <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={0} flexShrink={1} minWidth={0}>
+            <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} rowGap={0.25} flexShrink={1} minWidth={0}>
               {Svg ? (
                 <Box flexShrink={0}>
                   {(() => { const c = stateSvg(statusWord, STATUS_INK[status], working, ended); return <Svg source={c.svg} alt={`${statusWord}${levelNow === 'off' ? ', mode off' : ''}`} width={c.width} height={c.height} {...(working ? { isInteractive: true } : {})} /> })()}
@@ -1817,7 +1817,7 @@ export const register: Register = on => {
             </Box>
           </Box>
           {Svg ? (
-            // Every row's first column starts one cell left of the band, out of sight: so its small line is
+            // Every row's first column starts one cell left of the band, out of sight: so its air is
             // cut and its words stand on the band's edge, wherever the columns wrap.
             <Box position="relative" flexDirection="column" overflow="hidden">
             <Box flexDirection="row" flexWrap="wrap" marginLeft={-1}>
@@ -1826,12 +1826,11 @@ export const register: Register = on => {
                   {row.map(c => {
                     const art = cellSvg(c.label, c.value, { ...cellOpts(c), alert: c.key === 'speed' || c.percent === undefined ? null : alertAge(c.key, c.percent) })
                     const fill = fillSvg()
-                    const divider = dividerSvg()
                     return (
-                      // The column: the small line before it, its words, then the hairline alone over its share of what is left (by need).
+                      // The column: a cell of air, its words, then the hairline alone over its share of what is left (by need).
                       <Box key={`cell-${c.key}`} flexDirection="row" flexWrap="nowrap" flexGrow={art.width} flexShrink={0}>
                         <Box width={1} flexShrink={0} overflow="hidden">
-                          <Svg source={divider.svg} alt="divider" width={divider.width} height={divider.height} />
+                          <Svg source={fill.svg} alt="rule" width={fill.width} height={fill.height} />
                         </Box>
                         <Box flexShrink={0}>
                           <Svg source={art.svg} alt={`${c.label} ${c.value}${c.sub ? `, ${c.sub}` : ''}`} width={art.width} height={art.height} />
@@ -1864,7 +1863,7 @@ export const register: Register = on => {
             </Box>
           )}
           {/* The foot: the skills in use at the left, wrapping on a narrow pane; at the right what the band runs on. */}
-          <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={0}>
+          <Box flexDirection="row" flexWrap="wrap" alignItems="center" justifyContent="flex-end" columnGap={2} rowGap={0}>
             <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} rowGap={0} flexGrow={1} flexShrink={1} minWidth={0}>
               {sk.on ? (Svg ? <Box flexShrink={0}>{(() => { const c = skillsLabelSvg(); return <Svg source={c.svg} alt="Skills in use" width={c.width} height={c.height} /> })()}</Box> : <Text color={INK.detail}>Skills</Text>) : null}
               {chips.map(name =>

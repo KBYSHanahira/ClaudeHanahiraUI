@@ -6,6 +6,7 @@
 //
 // Where a theme lives, so that only that part need be read (search by its id):
 //   hooks/scenes.ts, hooks/festivals.ts  const <id>: Scene (art, motion), its tones, sprite and shapes
+//   hooks/skies.ts, hooks/stories.ts     const <id> = told(...): art and motion in short (hooks/pen.ts)
 //   scripts/themes.ts                    the app's colours; rewrites hooks/themes.ts
 //   hooks/board.tsx                      the settings page (const themes)
 import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'

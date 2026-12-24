@@ -1,7 +1,7 @@
 // The festival themes: Japan's year from New Year to Christmas, each a scene like those in scenes.ts,
 // with the same rules (the edges hold the art, the tones stay near the page, the middle stays open).
 import type { ThemeStyle } from 'claude-code'
-import { corner, mover, type Pen, put, type Scene, sheet, strew, times, type Tones } from './pen'
+import { shaped, ALT, BLOOM, bloom, burst, corner, FALL, GLOW, inset, lantern, many, mover, POP, raised, RISE, row, sheet, spun, star, strew, sway, times, TURN, whole, type Scene, type Tones } from './pen'
 
 export const FESTIVAL_TONES: Record<string, Record<'light' | 'dark', Tones>> = {
   shogatsu: {
@@ -46,37 +46,6 @@ export const FESTIVAL_TONES: Record<string, Record<'light' | 'dark', Tones>> = {
   },
 }
 
-const ALT = 'ease-in-out infinite alternate'
-// The app's side panels cover about a sixth of the window at each side, so a corner's art stands inside them.
-const inset: typeof corner = (at, w, h, share, body) => `<svg x="17%" width="66%" height="100%" overflow="visible">${corner(at, w, h, Math.round(share / 0.66), body)}</svg>`
-// The band and the prompt cover the bottom third of the middle: a subject stands on their top edge.
-const raised: typeof corner = (at, w, h, share, body) => `<svg y="-31%" width="100%" height="100%" overflow="visible">${inset(at, w, h, share, body)}</svg>`
-const whole = (body: string, at = 'xMidYMax') => `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="${at} slice">${body}</svg>`
-/** A group at its place, swinging or bobbing about a point of its own. */
-const sway = (p: Pen, name: string, x: number, y: number, secs: number, phase: number, body: string) => `<g transform="translate(${x} ${y})"><g style="${p.move(name, secs, phase, ALT)}">${body}</g></g>`
-const STAR = 'M0 -20L5 -6L20 -6L8 3L13 18L0 9L-13 18L-8 3L-20 -6L-5 -6Z'
-const star = (x: number, y: number, s: number, tone = 'b') => `<path d="${STAR}" class="${tone}" transform="translate(${x} ${y}) scale(${s})"/>`
-const BLOOM = 'M0 0C-12 -6 -13 -20 -5 -23L0 -18L5 -23C13 -20 12 -6 0 0Z'
-const bloom = (x: number, y: number, s: number, tone = 'b') => `<g transform="translate(${x} ${y}) scale(${s})">${times(5, i => `<path d="${BLOOM}" class="${tone}" transform="rotate(${i * 72})"/>`).join('')}<circle r="4" class="c"/></g>`
-/** A burst of dots in rings: one firework. */
-const burst = (s: number, tone: string, other = 'b') =>
-  `<g transform="scale(${s})">${([[100, 22, 11, tone], [68, 16, 10, other], [36, 10, 9, tone]] as const).map(([d, n, w, t]) => `<circle r="${d}" pathLength="${n}" stroke-width="${w}" class="dots ${t}s"/>`).join('')}<circle r="8" class="${other}"/></g>`
-const lantern = (p: Pen, tone: string, phase: number) =>
-  `<path d="M0 -12V6" class="stem"/><rect x="-18" y="4" width="36" height="9" rx="2" class="line"/><ellipse cy="44" rx="31" ry="34" class="${tone}"/><path d="M-27 28Q0 36 27 28M-31 44Q0 52 31 44M-27 60Q0 68 27 60" class="ring"/><ellipse cy="44" rx="13" ry="22" class="sky" opacity=".6" style="${p.move('glow', 3, phase, ALT)}"/><rect x="-18" y="75" width="36" height="9" rx="2" class="line"/>`
-const GLOW = '@keyframes glow{from{opacity:.2}to{opacity:.75}}'
-const POP = '@keyframes y{from{transform:scale(0) rotate(-60deg);opacity:0}30%{transform:scale(1) rotate(0);opacity:1}65%{opacity:1}to{transform:scale(1.15) rotate(30deg);opacity:0}}'
-const row = (t: Parameters<Scene['say']>[0], n: number, gap: number, body: (i: number) => string, step = 0.1) =>
-  times(n, i => put(20 + i * gap, [24, 36, 18][i % 3]!, t('y', i * step), body(i))).join('')
-/** Things crossing or filling the window, each going `name`'s way in its own time. */
-const many = (p: Pen, seed: number, n: number, name: string, secs: [number, number], body: (i: number, r: ReturnType<typeof strew>) => string, how = 'linear infinite') => {
-  const r = strew(seed)
-  return times(n, i => mover(r(20, 1580), r(60, 940), `style="${p.move(name, r(...secs), r(0, secs[1]), how)}"`, body(i, r))).join('')
-}
-const FALL = '@keyframes fall{from{transform:translate(60px,-70px)}to{transform:translate(-60px,1070px)}}'
-const RISE = '@keyframes rise{from{transform:translate(0,1080px)}50%{transform:translate(60px,500px)}to{transform:translate(-20px,-90px)}}'
-const TURN = '@keyframes turn{to{transform:rotate(360deg)}}'
-const spun = (p: Pen, secs: number, body: string) => `<g style="${p.move('turn', secs)}">${body}</g>`
-
 const shogatsu: Scene = {
   loose: 'Flying kites',
   crop: '688 0 640 427',
@@ -99,7 +68,7 @@ const shogatsu: Scene = {
 
 const setsubun: Scene = {
   loose: 'Flying beans',
-  crop: '272 560 660 440',
+  crop: '272 230 660 440',
   frames: '@keyframes peek{from{transform:translate(0,8px) rotate(-4deg)}to{transform:translate(0,-10px) rotate(5deg)}}' + GLOW + FALL + RISE + TURN + '@keyframes toss{from{transform:translate(-800px,260px)}50%{transform:translate(0,-160px)}to{transform:translate(800px,320px)}}',
   calm: p => {
     const bean = (s: number) => `<g transform="scale(${s})"><ellipse rx="13" ry="10" class="b"/><path d="M-6 -2Q0 2 6 -2" class="ring" style="stroke-width:2"/></g>`
@@ -124,7 +93,7 @@ const setsubun: Scene = {
 
 const hina: Scene = {
   loose: 'Peach blossoms',
-  crop: '272 520 720 480',
+  crop: '272 200 720 480',
   frames: '@keyframes nod{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}@keyframes sway{from{transform:rotate(-1deg)}to{transform:rotate(1.3deg)}}' + GLOW + FALL + RISE + TURN,
   calm: p => {
     const doll = (robe: string, under: string) => `<path d="M-58 0C-52 -46 -26 -70 0 -70S52 -46 58 0Z" class="${robe}"/><path d="M-20 -66L0 -30L20 -66Z" class="${under}"/><path d="M-30 0L0 -30L30 0Z" class="sky"/><circle cy="-92" r="24" class="sky"/><path d="M-26 -90C-30 -126 30 -126 26 -90C14 -108 -14 -108 -26 -90Z" class="line"/><path d="M-9 -90h6M3 -90h6" class="ring"/><path d="M-4 -81h8" class="ring"/>`
@@ -174,7 +143,7 @@ const tanabata: Scene = {
     const leaf = (x: number, y: number, turn: number) => `<path d="M0 0C30 -14 70 -10 96 8C62 14 26 12 0 0Z" class="leaf" transform="translate(${x} ${y}) rotate(${turn})"/>`
     const band = times(70, () => { const t = r(0, 1); return `<circle cx="${Math.round(t * 1600 + r(-60, 60))}" cy="${Math.round(520 - t * 480 + r(-70, 70))}" r="${r(1.5, 4)}" class="${r(0, 1) > 0.7 ? 'c' : 'a'}"/>` }).join('')
     return (
-      sheet(`<path d="M-60 600C300 420 560 460 820 300S1300 60 1660 -20" class="sweep" stroke-width="150" opacity=".3"/><path d="M-60 560C300 400 560 420 820 270S1300 40 1660 -50" class="sweep" stroke-width="60" opacity=".35"/>${band}${times(10, () => `<g transform="translate(${r(60, 1540)} ${r(40, 480)})"><path d="M0 -13Q0 0 13 0Q0 0 0 13Q0 0 -13 0Q0 0 0 -13Z" class="c" style="${p.move('wink', r(2, 4), r(0, 4), ALT)}"/></g>`).join('')}`) +
+      sheet(`<path d="M-60 600C300 420 560 460 820 300S1300 60 1660 -20" class="sweep" style="stroke-dasharray:none" stroke-width="150" opacity=".15"/><path d="M-60 560C300 400 560 420 820 270S1300 40 1660 -50" class="sweep" style="stroke-dasharray:none" stroke-width="60" opacity=".18"/>${band}${times(10, () => `<g transform="translate(${r(60, 1540)} ${r(40, 480)})"><path d="M0 -13Q0 0 13 0Q0 0 0 13Q0 0 -13 0Q0 0 0 -13Z" class="c" style="${p.move('wink', r(2, 4), r(0, 4), ALT)}"/></g>`).join('')}`) +
       whole(`<path class="far" d="M-20 900C300 850 620 930 900 920S1340 860 1640 890V1000H-20Z"/>`) +
       inset('xMinYMax', 560, 720, 52, `<g style="transform-origin:80px 720px;${p.move('bow', 9, 0, ALT)}"><path d="M70 720C90 520 80 340 130 100M100 380C200 300 300 280 420 300M108 260C180 180 250 150 350 160M88 520C180 470 250 460 330 490" class="cane"  style="stroke-width:11"/>${([[130, 110, -30], [140, 130, 20], [350, 160, -10], [330, 164, 40], [420, 300, 20], [400, 292, -30], [330, 490, 10], [300, 480, 50], [120, 180, 150], [230, 170, 100], [260, 292, -60], [220, 470, 120], [96, 400, 200], [190, 310, 30]] as const).map(([x, y, turn]) => leaf(x, y, turn)).join('')}${slip(190, 310, 'b', 3)}${slip(280, 286, 'c', 4)}${slip(390, 300, 'a', 3.5)}${slip(250, 168, 'c', 3.8)}${slip(340, 164, 'b', 4.2)}${slip(206, 470, 'a', 3.3)}${slip(316, 490, 'b', 3.9)}</g>`) +
       p.loose(sheet(times(5, i => `<g transform="translate(${260 + i * 290} ${80 + (i % 3) * 130})"><g style="${p.move('shoot', 9 + i, i * 2.3)}"><path d="M0 0L90 -58" class="ring" style="stroke-width:4"/>${star(0, 0, 0.6, 'c')}</g></g>`).join('')))
@@ -214,7 +183,7 @@ const matsuri: Scene = {
 
 const hanabi: Scene = {
   loose: 'Fireworks',
-  crop: '960 0 640 427',
+  crop: '780 0 640 427',
   frames: '@keyframes bloom{from{transform:scale(.08);opacity:0}8%{opacity:1}45%{transform:scale(1);opacity:1}to{transform:scale(1.12) translateY(30px);opacity:0}}@keyframes ripple{from{transform:translateX(-40px)}to{transform:translateX(40px)}}@keyframes ride{from{transform:translateX(-14px) rotate(-1deg)}to{transform:translateX(14px) rotate(1.5deg)}}' + GLOW,
   calm: p => {
     const r = strew(157)
@@ -330,20 +299,15 @@ export const FESTIVAL_SPRITES: Record<string, [string, string]> = {
 }
 
 /** The conversation's own rows, shaped to each festival. */
-const shaped = (user: [number, number, number, number], tool: number, width: number, serif = true): ThemeStyle => ({
-  ...(serif ? { Heading: { fontFamily: ['serif'] } } : {}),
-  UserMessage: { color: 'text-primary', backgroundColor: 'surface-2', radius: user, borderColor: 'border-accent', borderWidth: width, paddingX: 18, paddingY: 10 },
-  ToolUse: { backgroundColor: 'surface-1', radius: tool, paddingX: 10 },
-})
 export const FESTIVAL_STYLES: Record<string, ThemeStyle> = {
-  shogatsu: shaped([6, 6, 6, 6], 4, 2),
-  setsubun: shaped([16, 16, 6, 6], 8, 2, false),
-  hina: shaped([26, 26, 26, 4], 14, 1),
-  koinobori: shaped([4, 26, 26, 4], 10, 1, false),
-  tanabata: shaped([2, 2, 18, 18], 6, 1),
-  matsuri: shaped([24, 24, 24, 24], 12, 2, false),
-  hanabi: shaped([20, 4, 20, 20], 12, 1, false),
-  obon: shaped([10, 10, 14, 14], 8, 1),
-  tsukimi: shaped([30, 30, 30, 6], 16, 1),
-  christmas: shaped([14, 14, 4, 14], 10, 2),
+  shogatsu: shaped([6, 6, 6, 6], 4, 2, 'serif'),
+  setsubun: shaped([16, 16, 6, 6], 8, 2),
+  hina: shaped([26, 26, 26, 4], 14, 1, 'serif'),
+  koinobori: shaped([4, 26, 26, 4], 10, 1),
+  tanabata: shaped([2, 2, 18, 18], 6, 1, 'serif'),
+  matsuri: shaped([24, 24, 24, 24], 12, 2),
+  hanabi: shaped([20, 4, 20, 20], 12, 1),
+  obon: shaped([10, 10, 14, 14], 8, 1, 'serif'),
+  tsukimi: shaped([30, 30, 30, 6], 16, 1, 'serif'),
+  christmas: shaped([14, 14, 4, 14], 10, 2, 'serif'),
 }

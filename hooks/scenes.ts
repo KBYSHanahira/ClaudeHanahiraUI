@@ -3,6 +3,9 @@
 // the page, as words are read over it (scenes.test.ts holds the tones to that).
 import type { ThemeStyle } from 'claude-code'
 import { FESTIVALS, FESTIVAL_SPRITES, FESTIVAL_STYLES, FESTIVAL_TONES } from './festivals'
+import { SKIES, SKY_STYLES } from './skies'
+import { STORIES, STORY_STYLES } from './stories'
+import { LATER_TONES } from './tones'
 import { corner, mover, type Pen, put, type Scene, sheet, strew, times, type Tones } from './pen'
 
 type Mode = 'light' | 'dark'
@@ -51,6 +54,7 @@ export const TONES: Record<string, Record<Mode, Tones>> = {
     dark: { sky: '#1a1a1a', far: '#1c1c1c', a: '#3a3a3a', b: '#2c2c2c', c: '#84423a', leaf: '#454545', line: '#383838' },
   },
   ...FESTIVAL_TONES,
+  ...LATER_TONES,
 }
 
 const PETAL = 'M0 0C-9 -7 -9 -19 -3 -24L0 -20L3 -24C9 -19 9 -7 0 0Z'
@@ -354,7 +358,8 @@ const city: Scene = {
   say: t => times(20, i => put(i * 30 + 4, 28, t('y', i * 0.05), `<rect y="-${[16, 9, 22, 12][i % 4]}" width="16" height="${[32, 18, 44, 24][i % 4]}" class="${i % 3 ? 'c' : 'b'}"/>`)).join('') + `<rect y="49" width="140" height="4" rx="2" class="b" ${t('yr', 0)}/>`,
 }
 
-const SCENES: Record<string, Scene> = { cherry, hydrangea, wisteria, marigold, pine, ink, maple, snow, lotus, city, ...FESTIVALS }
+const LATER = { ...SKIES, ...STORIES }
+const SCENES: Record<string, Scene> = { cherry, hydrangea, wisteria, marigold, pine, ink, maple, snow, lotus, city, ...FESTIVALS, ...Object.fromEntries(Object.entries(LATER).map(([id, t]) => [id, t.scene])) }
 export const SCENE_IDS = Object.keys(SCENES)
 /** What falls or flies in a scene, in words. */
 export const looseName = (id: string) => SCENES[id]?.loose ?? null
@@ -473,6 +478,7 @@ export const spriteSvg = (id: string) => {
     lotus: ['@keyframes s{from{transform:scale(.7) translateY(2px)}to{transform:scale(1)}}@keyframes r{from{transform:scale(.2);opacity:1}to{transform:scale(1);opacity:0}}', `<g transform="translate(20 18)"><ellipse rx="19" ry="3" class="ring" style="stroke-width:1.3;animation:r 1.8s ease-out infinite"/><g style="animation:s 1.8s ease-in-out infinite alternate">${lotusFlower(0.36)}</g></g>`],
     city: ['@keyframes s{from{transform:scaleY(.25)}to{transform:scaleY(1)}}', times(6, i => `<g transform="translate(${3 + i * 6} 20)"><rect y="-${[12, 17, 9, 15, 18, 10][i]}" width="4" height="${[12, 17, 9, 15, 18, 10][i]}" class="${i % 2 ? 'c' : 'b'}" style="animation:s ${[0.9, 1.2, 0.8, 1.1, 1, 1.3][i]}s ${i * -0.3}s ease-in-out infinite alternate"/></g>`).join('')],
     ...FESTIVAL_SPRITES,
+    ...Object.fromEntries(Object.entries(LATER).map(([id, t]) => [id, t.sprite])),
   }
   const [frames, body] = parts[id]!
   // At its full tone: nothing is read over it.
@@ -528,4 +534,6 @@ export const STYLES: Record<string, ThemeStyle> = {
     ToolUse: { backgroundColor: 'surface-1', radius: 0, borderColor: 'border-strong', paddingX: 10 },
   },
   ...FESTIVAL_STYLES,
+  ...SKY_STYLES,
+  ...STORY_STYLES,
 }
