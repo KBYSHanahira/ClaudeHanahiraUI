@@ -2,11 +2,12 @@
 // while Claude writes code. Pure SVG and CSS, drawn here; the art keeps to the edges and to tones near
 // the page, as words are read over it (scenes.test.ts holds the tones to that).
 import type { ThemeStyle } from 'claude-code'
+import { FESTIVALS, FESTIVAL_SPRITES, FESTIVAL_STYLES, FESTIVAL_TONES } from './festivals'
+import { corner, mover, type Pen, put, type Scene, sheet, strew, times, type Tones } from './pen'
 
 type Mode = 'light' | 'dark'
 /** still, with nobody at work for a while; calm; Claude writes code, and just stopped, so the stir fades; or it writes words, and just stopped. */
 export type Stir = 'still' | 'calm' | 'busy' | 'ebb' | 'say' | 'hush'
-type Tones = Record<'sky' | 'far' | 'a' | 'b' | 'c' | 'leaf' | 'line', string>
 
 export const TONES: Record<string, Record<Mode, Tones>> = {
   cherry: {
@@ -49,37 +50,8 @@ export const TONES: Record<string, Record<Mode, Tones>> = {
     light: { sky: '#f7f7f7', far: '#e2e2e2', a: '#c4c4c4', b: '#d6d6d6', c: '#e0a39a', leaf: '#b2b2b2', line: '#c0c0c0' },
     dark: { sky: '#1a1a1a', far: '#1c1c1c', a: '#3a3a3a', b: '#2c2c2c', c: '#84423a', leaf: '#454545', line: '#383838' },
   },
+  ...FESTIVAL_TONES,
 }
-
-/** Numbers that look strewn and are the same each time. */
-const strew = (seed: number) => {
-  let s = seed
-  return (from: number, to: number) => {
-    s = (s * 16807) % 2147483647
-    return Math.round((from + ((s % 10007) / 10007) * (to - from)) * 10) / 10
-  }
-}
-const times = <T>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i))
-
-type Pen = {
-  /** An endless movement: its keyframes, how long one round takes, and where in it this one stands. */
-  move: (name: string, secs: number, phase?: number, how?: string) => string
-  /** What falls, flies or floats over the scene; a person can have it left out. */
-  loose: (body: string) => string
-}
-/** `loose` names what falls or flies in it. */
-type Scene = { loose: string; frames: string; calm: (p: Pen) => string; stir: (p: Pen) => string; crop: string; sayFrames: string; say: (t: Once) => string }
-/** How one part of a message's arrival plays: its keyframes, when it starts, and what else its style sets. At rest it is unseen. */
-type Once = (name: string, delay: number, more?: string) => string
-
-// A corner's art keeps to its corner whatever the window's shape.
-const corner = (at: string, w: number, h: number, share: number, body: string) =>
-  `<svg x="${at.startsWith('xMin') ? 0 : 100 - share}%" y="${at.endsWith('YMin') ? 0 : 100 - share}%" width="${share}%" height="${share}%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="${at} meet" overflow="visible">${body}</svg>`
-const sheet = (body: string) => `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">${body}</svg>`
-// One thing on its way: it stands at (x, y) when nothing moves, and the movement sets its own place in the column of x.
-const mover = (x: number, y: number, move: string, body: string) => `<g transform="translate(${x} 0)"><g transform="translate(0 ${y})" ${move}>${body}</g></g>`
-
-const put = (x: number, y: number, move: string, body: string) => `<g transform="translate(${x} ${y})"><g ${move}>${body}</g></g>`
 
 const PETAL = 'M0 0C-9 -7 -9 -19 -3 -24L0 -20L3 -24C9 -19 9 -7 0 0Z'
 const blossom = (x: number, y: number, s: number, turn: number, tone = 'b') =>
@@ -382,7 +354,7 @@ const city: Scene = {
   say: t => times(20, i => put(i * 30 + 4, 28, t('y', i * 0.05), `<rect y="-${[16, 9, 22, 12][i % 4]}" width="16" height="${[32, 18, 44, 24][i % 4]}" class="${i % 3 ? 'c' : 'b'}"/>`)).join('') + `<rect y="49" width="140" height="4" rx="2" class="b" ${t('yr', 0)}/>`,
 }
 
-const SCENES: Record<string, Scene> = { cherry, hydrangea, wisteria, marigold, pine, ink, maple, snow, lotus, city }
+const SCENES: Record<string, Scene> = { cherry, hydrangea, wisteria, marigold, pine, ink, maple, snow, lotus, city, ...FESTIVALS }
 export const SCENE_IDS = Object.keys(SCENES)
 /** What falls or flies in a scene, in words. */
 export const looseName = (id: string) => SCENES[id]?.loose ?? null
@@ -500,6 +472,7 @@ export const spriteSvg = (id: string) => {
     snow: ['@keyframes s{to{transform:rotate(360deg)}}@keyframes d{from{transform:translateY(-12px)}to{transform:translateY(13px)}}', `<g transform="translate(12 11)"><path d="${FLAKE}" class="flake" style="stroke-width:2;animation:s 7s linear infinite"/></g>${[27, 35].map((x, i) => `<g transform="translate(${x} 11)"><circle r="2.2" class="a" style="animation:d 1.9s ${i * -0.9}s linear infinite"/></g>`).join('')}`],
     lotus: ['@keyframes s{from{transform:scale(.7) translateY(2px)}to{transform:scale(1)}}@keyframes r{from{transform:scale(.2);opacity:1}to{transform:scale(1);opacity:0}}', `<g transform="translate(20 18)"><ellipse rx="19" ry="3" class="ring" style="stroke-width:1.3;animation:r 1.8s ease-out infinite"/><g style="animation:s 1.8s ease-in-out infinite alternate">${lotusFlower(0.36)}</g></g>`],
     city: ['@keyframes s{from{transform:scaleY(.25)}to{transform:scaleY(1)}}', times(6, i => `<g transform="translate(${3 + i * 6} 20)"><rect y="-${[12, 17, 9, 15, 18, 10][i]}" width="4" height="${[12, 17, 9, 15, 18, 10][i]}" class="${i % 2 ? 'c' : 'b'}" style="animation:s ${[0.9, 1.2, 0.8, 1.1, 1, 1.3][i]}s ${i * -0.3}s ease-in-out infinite alternate"/></g>`).join('')],
+    ...FESTIVAL_SPRITES,
   }
   const [frames, body] = parts[id]!
   // At its full tone: nothing is read over it.
@@ -554,4 +527,5 @@ export const STYLES: Record<string, ThemeStyle> = {
     UserMessage: { color: 'text-primary', backgroundColor: 'surface-2', radius: 1, borderColor: 'text-primary', borderWidth: 1, shadow: { x: 4, y: 4, color: 'border-stronger' }, paddingX: 16, paddingY: 10 },
     ToolUse: { backgroundColor: 'surface-1', radius: 0, borderColor: 'border-strong', paddingX: 10 },
   },
+  ...FESTIVAL_STYLES,
 }

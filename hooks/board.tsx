@@ -5,7 +5,7 @@ import { markSvg } from './bots'
 import { clip, fmtCost, fmtElapsed, fmtTokens, HUE, INK } from './chat'
 import { switchRow, type Kit as Controls } from './controls'
 import { looseName, sceneCard } from './scenes'
-import { THEMES } from './themes'
+import { type Theme, THEMES } from './themes'
 import { activitySvg, dotSvg, makerSvg, projectNames, sparkSvg, stackSvg, summary, waitSvg, type Ledger, type Metric } from './ledger'
 import type { EngineInterface } from 'claude-code'
 
@@ -13,8 +13,6 @@ export type Kit = Controls & Pick<ReturnType<EngineInterface['ui']['resolve']>, 
 
 const LEVELS = ['off', 'lite', 'full', 'ultra'] as const
 const WORD = { off: 'Off', lite: 'Lite', full: 'Full', ultra: 'Ultra' } as const
-// What the app's own colours look like, for their picture beside the others.
-const OWN = { accent: HUE.clay, light: { page: '#f5f4ef', card: '#ffffff', ink: '#141413', quiet: '#73726c' }, dark: { page: '#1f1e1d', card: '#30302e', ink: '#faf9f5', quiet: '#9c9a92' } }
 const RANGES = [7, 30, 90, 0] as const
 const METRICS: { key: Metric; word: string; title: string; show: (v: number) => string }[] = [
   { key: 'usd', word: 'Cost', title: 'Cost', show: v => (v < 1000 ? `≈${fmtCost(v)}` : `≈$${String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ',')}`) },
@@ -300,25 +298,44 @@ export const boardView = (kit: Kit, o: BoardProps) => {
     </Box>
   ) : null
   // Where the cards would run past the window's foot, smaller ones: a page taller than the window will not stay scrolled.
-  const perRow = Math.max(1, Math.floor((o.columns - (wide ? 42 : 4)) / 26))
-  const isSmall = 7 + Math.ceil((THEMES.length + 1) / perRow) * 6.6 > o.bodyRows
-  const look = (id: string | null, name: string, about: string, t: typeof OWN) => {
+  // The places and the festivals are told apart, so that the cards keep within the window.
+  const group = o.view.festive ?? THEMES.find(t => t.id === o.theme.id)?.festive ?? false
+  const shown = THEMES.filter(t => Boolean(t.festive) === group)
+  const perRow = Math.max(1, Math.floor((o.columns - (wide ? 48 : 10)) / 26))
+  const isSmall = 16 + Math.ceil(shown.length / perRow) * 7.2 > o.bodyRows
+  // Five to a row where there is room, so that each group of ten stands in two even rows.
+  const gridWidth = perRow >= 5 ? 5 * (isSmall ? 20 : 26) : undefined
+  const look = (id: string, name: string, about: string, t: Theme) => {
     const isOn = o.theme.id === id
     return (
-      <Box key={`look-${id ?? 'own'}`} flexShrink={0}>
-        <Button key={`theme-${id ?? 'own'}`} label={`${name}${isOn ? ', in use' : ''}`} plain onPress={() => o.onTheme(id)}>
+      <Box key={`look-${id}`} flexShrink={0}>
+        <Button key={`theme-${id}`} label={`${name}${isOn ? ', in use' : ''}`} plain onPress={() => o.onTheme(id)}>
           <Box flexDirection="column" width={isSmall ? 19 : 25} borderStyle="round" borderColor={isOn ? HUE.clay : 'promptBorder'} paddingX={1} paddingY={0.5}>
             <Box flexDirection="row">
-              {art(sceneCard(id ?? '', 'light', t.light, t.accent, isSmall ? 0.6 : 1), `${name} by day`)}
-              {art(sceneCard(id ?? '', 'dark', t.dark, t.accent, isSmall ? 0.6 : 1), 'and by night')}
+              {art(sceneCard(id, 'light', t.light, t.accent, isSmall ? 0.6 : 1), `${name} by day`)}
+              {art(sceneCard(id, 'dark', t.dark, t.accent, isSmall ? 0.6 : 1), 'and by night')}
             </Box>
-            <Text weight="semibold" wrap="truncate-end">{`${name}${isOn ? ' ✓' : ''}`}</Text>
+            <Box marginTop={0.5}>
+              <Text weight="semibold" wrap="truncate-end">{`${name}${isOn ? ' ✓' : ''}`}</Text>
+            </Box>
             {isSmall ? null : <Text dimColor wrap="truncate-end">{about}</Text>}
           </Box>
         </Button>
       </Box>
     )
   }
+  const countOf = (festive: boolean) => THEMES.filter(t => Boolean(t.festive) === festive).length
+  // A framed choice above the cards: which group is shown, or Claude's own look.
+  const tile = (key: string, title: string, about: string, isOn: boolean, onPress: () => void) => (
+    <Box key={`tile-${key}`} flexShrink={0}>
+      <Button key={key} label={`${title}${isOn ? ', chosen' : ''}`} plain onPress={onPress}>
+        <Box flexDirection="column" width={32} borderStyle="round" borderColor={isOn ? HUE.clay : 'promptBorder'} paddingX={2} paddingY={0.5} rowGap={0.25}>
+          <Text weight="semibold" {...(isOn ? { color: HUE.clay } : {})}>{`${title}${isOn ? ' ✓' : ''}`}</Text>
+          <Text dimColor wrap="truncate-end">{about}</Text>
+        </Box>
+      </Button>
+    </Box>
+  )
   const themes = (
     <Box flexDirection="column" flexGrow={1} flexShrink={1} width={0} minWidth={0} rowGap={1}>
       <Box flexDirection="column">
@@ -329,9 +346,19 @@ export const boardView = (kit: Kit, o: BoardProps) => {
             : 'Each has colours and a moving scene, by day and by night, that stirs in its own way as words arrive and as Claude writes code. This session names no Claude account, so it is kept for everyone who uses this login.'}
         </Text>
       </Box>
-      <Box flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1}>
-        {look(null, "Claude's own", 'As the app comes', OWN)}
-        {THEMES.map(t => look(t.id, t.name, t.about, t))}
+      <Box flexDirection="row" flexWrap="wrap" columnGap={2} rowGap={1}>
+        {tile('looks-places', 'Places', `${countOf(false)} themes · flowers and city`, !group, () => o.onView({ festive: false }))}
+        {tile('looks-festivals', 'Festivals', `${countOf(true)} themes · Japan's year`, group, () => o.onView({ festive: true }))}
+        {tile('theme-own', "Claude's own", o.theme.id === null ? 'In use now' : 'Press to go back to it', o.theme.id === null, () => o.onTheme(null))}
+      </Box>
+      <Box flexDirection="column" rowGap={1} {...card} {...(gridWidth ? { width: gridWidth + 6 } : {})}>
+        <Box flexDirection="column">
+          <Text weight="semibold">{group ? 'Festivals' : 'Places'}</Text>
+          <Text dimColor>{group ? 'In the order of the year, from New Year to Christmas.' : 'Flowers, woods, water and the city.'}</Text>
+        </Box>
+        <Box flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1}>
+          {shown.map(t => look(t.id, t.name, t.about, t))}
+        </Box>
       </Box>
     </Box>
   )

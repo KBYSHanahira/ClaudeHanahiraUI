@@ -4,9 +4,9 @@
 
 <h3>セッションのすべてをひと目で。Claude は、より少ない手数でより多くを。</h3>
 
-![Version](https://img.shields.io/badge/version-2.1.1-d97757?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.1.2-d97757?style=for-the-badge)
 ![Skills](https://img.shields.io/badge/skills-Version_39-b23a63?style=for-the-badge)
-![Themes](https://img.shields.io/badge/themes-10-6d4ab5?style=for-the-badge)
+![Themes](https://img.shields.io/badge/themes-20-6d4ab5?style=for-the-badge)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-262624?style=for-the-badge)
 
 **日本語** &nbsp;·&nbsp; [English](README.en.md)
@@ -69,13 +69,13 @@ Compose のボリュームの削除（`docker compose down -v` または `--volu
 
 ## テーマ
 
-ウィンドウ全体の見た目を 10 種類から選べます。それぞれに配色、メッセージの見た目、手描きの風景があり、昼と夜の姿を持っています。風景はゆっくり動き、Claude が書いている間は動きが増えます。**Settings → Theme** で選びます。
+ウィンドウ全体の見た目を 20 種類から選べます（場所の 10 種類と、日本の季節の行事の 10 種類）。それぞれに配色、メッセージの見た目、手描きの風景があり、昼と夜の姿を持っています。風景はゆっくり動き、Claude が書いている間は動きが増えます。**Settings → Theme** で選びます。
 
-<img src="docs/themes.png" alt="10 種類のテーマの昼と夜：桜、紫陽花、藤、マリーゴールド、松、墨、紅葉、雪椿、蓮池、夜の街" width="100%">
+<img src="docs/themes.png" alt="20 種類のテーマの昼と夜：桜、紫陽花、藤、マリーゴールド、松、墨、紅葉、雪椿、蓮池、夜の街、正月、節分、ひな祭り、こどもの日、七夕、夏祭り、花火、お盆の灯籠、お月見、クリスマス" width="100%">
 
 <div align="center">
 
-桜 · 紫陽花 · 藤 · マリーゴールド · 松<br>墨 · 紅葉 · 雪椿 · 蓮池 · 夜の街
+桜 · 紫陽花 · 藤 · マリーゴールド · 松<br>墨 · 紅葉 · 雪椿 · 蓮池 · 夜の街<br><br>正月 · 節分 · ひな祭り · こどもの日 · 七夕<br>夏祭り · 花火 · お盆の灯籠 · お月見 · クリスマス
 
 </div>
 
@@ -131,7 +131,7 @@ Compose のボリュームの削除（`docker compose down -v` または `--volu
 バンドの **Settings** を押します。
 
 - **使用量：** プロジェクト、セッション、日ごとの費用・時間・トークンを、7 日、30 日、90 日、全期間で表示します。Claude Code がこのマシンに残しているチャットからマシン上で集計し、外部には何も送りません。
-- **テーマと Effects：** 上の 10 種類と、その動き方。
+- **テーマと Effects：** 上の 20 種類と、その動き方。
 - **レベル：** 使用中のレベルと、このプロジェクトの新しいチャットが始まるレベル。
 - <a id="whose-settings"></a>**だれの設定か：** Claude Code はサインインしている人をプラグインに知らせないため、Desktop が各セッションに渡すアカウント ID（`CLAUDE_CODE_ACCOUNT_UUID`）を読みます。保存するのはそこから作った符号だけで、このマシンの外には送りません。ID のないセッション（ターミナルなど）は、ログインごとに一組の設定を共有します。2.1.1 より前の共有設定は、最初にセッションを開いたアカウントが引き継ぎます。
 - **履歴の削除：** 確認のうえ、選んだプロジェクトのチャットをこのマシンから削除します。元には戻せません。プロジェクト自体のファイルは残ります。
@@ -164,7 +164,7 @@ scripts/install-ssh.sh
 
 その後、Desktop で **新しいセッション** を開きます。
 
-- このコピーが使われているときは、バンドのフッターに `v2.1.1` と `SSH` が表示されます。
+- このコピーが使われているときは、バンドのフッターに `v2.1.2` と `SSH` が表示されます。
 - スキルはこのクローンのもの（`hanahira-claude-ui-ssh:` の名前）になります。アカウントのコピーは、このホストでだけ無効になります。
 - スキルをアカウントのものに戻すには `HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh` を実行します。選択は記憶され、`HANAHIRA_SSH_SKILLS=1` で取り消せます。
 
@@ -192,6 +192,11 @@ curl -fsSL https://raw.githubusercontent.com/KBYSHanahira/ClaudeHanahiraUI/main/
 | SSH 接続先 | クローンで `git pull` のあと `scripts/install-ssh.sh` |
 
 </details>
+
+### 2.1.2 の新しい点
+
+- 正月からクリスマスまで、日本の季節の行事のテーマを 10 種類追加。それぞれに動く風景があります
+- Theme ページは「Places」と「Festivals」の 2 グループになりました
 
 ### 2.1.1 の新しい点
 
@@ -277,7 +282,8 @@ hooks/
   controls.tsx      バンドと設定ページで共通のボタン
   ledger.ts         使用量の数字とグラフ
   usage.pl          このマシンのチャットの集計と、プロジェクトの履歴の削除
-  themes.ts         10 種類のテーマの配色（scripts/themes.ts が書き出す）
+  festivals.ts      季節の行事の風景
+  themes.ts         20 種類のテーマの配色（scripts/themes.ts が書き出す）
   scenes.ts         テーマの風景とメッセージの見た目
   agents.ts         エージェントカード、価格表
   chat.ts           配色、動き、数値の書式

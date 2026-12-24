@@ -169,8 +169,13 @@ describe('the band in the engine', () => {
       await drawn.unmount()
     }
     expect(await shows(page, 'Cherry blossom, in use')).toBe(true)
+    // The festivals are a group of their own on the same page.
+    await page.press({ key: 'looks-festivals' })
+    await page.press({ key: 'theme-christmas' })
+    expect(worn.at(-1)).toBe('Christmas night')
+    await page.press({ key: 'looks-places' })
     await page.press({ key: 'theme-own' })
-    expect(worn).toEqual(['Cherry blossom', 'own'])
+    expect(worn).toEqual(['Cherry blossom', 'Christmas night', 'own'])
   })
   test('the effects: each is worn at once, kept for the account, and read again by a new session', async ($, on) => {
     const { parts } = host(on, { account: 'me', store: { [`theme:${tagOf('me')}`]: 'pine', [`look:${tagOf('me')}`]: { fps: 60, shapes: false, scene: 'odd' } } })

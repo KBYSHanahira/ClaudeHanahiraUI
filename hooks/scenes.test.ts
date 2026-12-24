@@ -15,7 +15,7 @@ const contrast = (a: number[], b: number[]) => {
 describe('the scenes', () => {
   test('every theme has a scene, a sprite and a style of its own', () => {
     expect(THEMES.map(t => t.id)).toEqual(SCENE_IDS)
-    expect(new Set(SCENE_IDS.map(id => arrivalSvg(id)!.svg)).size).toBe(10)
+    expect(new Set(SCENE_IDS.map(id => arrivalSvg(id)!.svg)).size).toBe(THEMES.length)
     for (const { id } of THEMES) expect([id, !!TONES[id], !!spriteSvg(id), !!STYLES[id]]).toEqual([id, true, true, true])
     expect(sceneSvg('none', 'calm', 0)).toBe(null)
     // With what falls and flies left out, the rest of the picture stays, and no stir brings it back.

@@ -188,12 +188,12 @@ for (const name of crew) writeFileSync(doc(`crew/${name}.svg`), still(crewSvg(na
       crew.map((name, i) => `<g transform="translate(${60 + i * (seat + gap)} ${h - 33 - CREW.height * 1.9}) scale(1.9)">${still(crewSvg(name).svg)}</g>`).join('') + '</g>')
 }
 
-// The ten themes, each by day over by night.
+// Every theme, each by day over by night.
 {
   const [tw, th, gap, pad] = [204, 136, 18, 28]
   const w = pad * 2 + tw * 5 + gap * 4
   const row = th * 2 + 52
-  const h = pad + row * 2 + 6
+  const h = pad + row * Math.ceil(THEMES.length / 5) + 6
   drawn('themes', w, h, `<rect width="${w}" height="${h}" rx="22" fill="#262624"/>` + THEMES.map((t, i) => {
     const [x, y] = [pad + (i % 5) * (tw + gap), pad + Math.floor(i / 5) * row]
     return `<clipPath id="t${i}"><rect x="${x}" y="${y}" width="${tw}" height="${th * 2}" rx="12"/></clipPath><g clip-path="url(#t${i})">${pasted(scene(t.id, 'light', t.light, t.accent, 4), x, y, tw, th)}${pasted(scene(t.id, 'dark', t.dark, t.accent, 4), x, y + th, tw, th)}</g>` +

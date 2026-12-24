@@ -4,9 +4,9 @@
 
 <h3>See your whole session at a glance, and have Claude do more with less.</h3>
 
-![Version](https://img.shields.io/badge/version-2.1.1-d97757?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.1.2-d97757?style=for-the-badge)
 ![Skills](https://img.shields.io/badge/skills-Version_39-b23a63?style=for-the-badge)
-![Themes](https://img.shields.io/badge/themes-10-6d4ab5?style=for-the-badge)
+![Themes](https://img.shields.io/badge/themes-20-6d4ab5?style=for-the-badge)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-262624?style=for-the-badge)
 
 **English** &nbsp;·&nbsp; [日本語](README.md)
@@ -69,9 +69,9 @@ Removing Compose volumes (`docker compose down -v` or `--volumes`, with `docker-
 
 ## Themes
 
-Ten looks for the whole window, each with its own colours, message style and drawn scene, by day and by night. The scene moves slowly, and stirs while Claude writes. Pick one under **Settings → Theme**.
+Twenty looks for the whole window, ten places and ten Japanese festivals, each with its own colours, message style and drawn scene, by day and by night. The scene moves slowly, and stirs while Claude writes. Pick one under **Settings → Theme**.
 
-<img src="docs/themes.png" alt="The ten themes, each by day and by night: Cherry blossom, Hydrangea, Wisteria, Marigold, Pine, Ink, Maple, Snow camellia, Lotus pond, Night city" width="100%">
+<img src="docs/themes.png" alt="The twenty themes, each by day and by night: Cherry blossom, Hydrangea, Wisteria, Marigold, Pine, Ink, Maple, Snow camellia, Lotus pond, Night city, New Year, Setsubun, Hinamatsuri, Children's Day, Tanabata, Summer festival, Fireworks, Obon lanterns, Moon viewing, Christmas night" width="100%">
 
 Your theme, effects and levels are kept by your Claude account, so people who share a machine each keep their own (see [whose settings](#whose-settings)). Claude's own look stays until you pick one.
 
@@ -125,7 +125,7 @@ Nine companions work for any type of program: web, mobile, desktop, terminal, se
 Press **Settings** on the band.
 
 - **Usage:** cost, time and tokens by project, session and day, over 7, 30 or 90 days or all time. It is added up on your machine from the chats Claude Code keeps there, and nothing is sent anywhere.
-- **Theme** and **Effects:** the ten looks above, and how they behave.
+- **Theme** and **Effects:** the twenty looks above, and how they behave.
 - **Level:** the one in use, and the one new chats in this project start at.
 - <a id="whose-settings"></a>**Whose settings:** Claude Code does not tell plugins who is signed in, so this one reads the account id Desktop gives each session (`CLAUDE_CODE_ACCOUNT_UUID`). Only a scrambled mark made from it is kept, on this machine, and nothing is sent anywhere. A session without it, as in a terminal, shares one set of settings per login. What was shared before 2.1.1 goes to the first account that opens a session.
 - **Delete history:** removes one project's chats from this machine, after asking. They cannot be brought back. The project's own files stay.
@@ -158,7 +158,7 @@ scripts/install-ssh.sh
 
 Then open a **new session** in Desktop.
 
-- The band's foot shows `v2.1.1` with `SSH` when this copy is in use.
+- The band's foot shows `v2.1.2` with `SSH` when this copy is in use.
 - Skills come from this clone, under the name `hanahira-claude-ui-ssh:`. The account's copy is switched off on this host only.
 - To take the skills from your account instead, run `HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh`. The choice is remembered; `HANAHIRA_SSH_SKILLS=1` takes it back.
 
@@ -186,6 +186,11 @@ Then open a **new session**. If nothing changes, quit and reopen Claude Code onc
 | SSH host | `git pull` in the clone, then `scripts/install-ssh.sh` |
 
 </details>
+
+### New in 2.1.2
+
+- Ten Japanese festival themes, from New Year to Christmas, each with its own moving scene
+- The Theme page is in two groups, Places and Festivals
 
 ### New in 2.1.1
 
@@ -271,6 +276,7 @@ hooks/
   controls.tsx      the buttons the band and the settings page share
   ledger.ts         the usage figures and charts
   usage.pl          reads the chats kept on this machine, deletes a project's
+  festivals.ts      the festival scenes
   themes.ts         the ten themes' colours (written by scripts/themes.ts)
   scenes.ts         the themes' scenes and message styles
   agents.ts         agent cards, price table
