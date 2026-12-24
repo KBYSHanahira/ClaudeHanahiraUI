@@ -4,7 +4,7 @@
 
 <h3>セッションのすべてをひと目で。Claude は、より少ない手数でより多くを。</h3>
 
-![Version](https://img.shields.io/badge/version-2.1.3-d97757?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.1.4-d97757?style=for-the-badge)
 ![Skills](https://img.shields.io/badge/skills-Version_39-b23a63?style=for-the-badge)
 ![Themes](https://img.shields.io/badge/themes-40-6d4ab5?style=for-the-badge)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-262624?style=for-the-badge)
@@ -164,7 +164,7 @@ scripts/install-ssh.sh
 
 その後、Desktop で **新しいセッション** を開きます。
 
-- バンドのフッターには `v2.1.3` とともに、このコピーのスキルを使うときは `SSH`、アカウントのスキルを使うときは `Account` が表示されます。
+- バンドのフッターには `v2.1.4` とともに、このコピーのスキルを使うときは `SSH`、アカウントのスキルを使うときは `Account` が表示されます。
 - スキルはこのクローンのもの（`hanahira-claude-ui-ssh:` の名前）になります。アカウントのコピーは、このホストでだけ無効になります。
 - スキルをアカウントのものに戻すには `HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh` を実行します。選択は記憶され、`HANAHIRA_SSH_SKILLS=1` で取り消せます。
 
@@ -192,6 +192,13 @@ curl -fsSL https://raw.githubusercontent.com/KBYSHanahira/ClaudeHanahiraUI/main/
 | SSH 接続先 | クローンで `git pull` のあと `scripts/install-ssh.sh` |
 
 </details>
+
+### 2.1.4 の新しい点
+
+- テーマを 20 種類追加：「Sky & sea」（オーロラ、銀河、珊瑚礁など）と「Storybook」（猫の家、竜の城、ロボット工房など）。全部で 40 種類になり、Theme ページは 4 グループになりました
+- 設定ページを新しいデザインに：大きなボタンと枠付きのカード、プロジェクトごとの推移を示す小さなグラフ
+- バンドの目盛りがビーズになり、レベルの切り替えに区切り線が付きました
+- 七夕テーマの重さを解消しました。以前は CPU のコアを 3 つ以上使うことがありました
 
 ### 2.1.3 の新しい点
 

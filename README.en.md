@@ -4,7 +4,7 @@
 
 <h3>See your whole session at a glance, and have Claude do more with less.</h3>
 
-![Version](https://img.shields.io/badge/version-2.1.3-d97757?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.1.4-d97757?style=for-the-badge)
 ![Skills](https://img.shields.io/badge/skills-Version_39-b23a63?style=for-the-badge)
 ![Themes](https://img.shields.io/badge/themes-40-6d4ab5?style=for-the-badge)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-262624?style=for-the-badge)
@@ -158,7 +158,7 @@ scripts/install-ssh.sh
 
 Then open a **new session** in Desktop.
 
-- The band's foot shows `v2.1.3` with `SSH` when the skills come from this copy, and `Account` when they come from your account.
+- The band's foot shows `v2.1.4` with `SSH` when the skills come from this copy, and `Account` when they come from your account.
 - Skills come from this clone, under the name `hanahira-claude-ui-ssh:`. The account's copy is switched off on this host only.
 - To take the skills from your account instead, run `HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh`. The choice is remembered; `HANAHIRA_SSH_SKILLS=1` takes it back.
 
@@ -186,6 +186,13 @@ Then open a **new session**. If nothing changes, quit and reopen Claude Code onc
 | SSH host | `git pull` in the clone, then `scripts/install-ssh.sh` |
 
 </details>
+
+### New in 2.1.4
+
+- Twenty more themes: Sky & sea (northern lights, a galaxy, a coral reef and more) and Storybook (a cat house, a dragon's castle, a robot workshop and more). Forty in all, in four groups on the Theme page
+- The settings page has a new design: big buttons, framed cards, and small bars that show each project's course
+- The band's gauges are drawn as beads, and the level switch has lines between its levels
+- The Tanabata theme is light again: it could take more than three processor cores
 
 ### New in 2.1.3
 
