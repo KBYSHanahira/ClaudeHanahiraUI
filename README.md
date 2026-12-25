@@ -5,7 +5,7 @@
 <h3>セッションのすべてをひと目で。Claude は、より少ない手数でより多くを。</h3>
 
 ![Version](https://img.shields.io/badge/version-2.1.5-d97757?style=for-the-badge)
-![Skills](https://img.shields.io/badge/skills-Version_39-b23a63?style=for-the-badge)
+![Skills](https://img.shields.io/badge/skills-Version_40-b23a63?style=for-the-badge)
 ![Themes](https://img.shields.io/badge/themes-40-6d4ab5?style=for-the-badge)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-262624?style=for-the-badge)
 
