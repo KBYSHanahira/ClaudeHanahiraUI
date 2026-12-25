@@ -231,7 +231,7 @@ export const skillsLabelSvg = () => {
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${FOOT.height}" viewBox="0 0 ${w} ${FOOT.height}">${body}${themeStyle(body)}</svg>`, width: w, height: FOOT.height }
 }
 /** A skill's name as the band writes it: a skill's own name can hold no slash. */
-export const skillWord = (name: string) => ({ 'ux-ui': 'UX/UI', 'cyber-security': 'Cyber Security', 'bug-hunter': 'Bug Hunter', infrastructure: 'Infrastructure', performance: 'Performance', 'data-analysis': 'Data Analysis', release: 'Release', integration: 'Integration' })[name] ?? name
+export const skillWord = (name: string) => ({ 'ux-ui': 'UX/UI', 'cyber-security': 'Cyber Security', 'bug-hunter': 'Bug Hunter', infrastructure: 'Infrastructure', performance: 'Performance', 'data-analysis': 'Data Analysis', release: 'Release', integration: 'Integration', code: 'Code' })[name] ?? name
 /** One loaded skill: its name after a small diamond in the colour of its octopus (clay for the core). The band wraps them. */
 export const skillChipSvg = (name: string, loaded?: number | null) => {
   const h = FOOT.height

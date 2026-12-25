@@ -127,6 +127,10 @@ export const TOOLS = {
   // Two halves of a coupling about to meet: pins on the one, sockets in the other.
   plug:
     `<g transform="rotate(-35)">${line('M-7.4 0H-5', PAINT.shade, 1.8)}${box(-5.4, -3.6, 4, 7.2, 1.4, PAINT.green)}${line('M-1.4 -1.7H.7M-1.4 1.7H.7', PAINT.steel, 1.3)}${box(1.6, -3.6, 4, 7.2, 1.4, PAINT.blue)}${line('M5.6 0H7.4', PAINT.shade, 1.8)}</g>`,
+  // Two braces round three lines set in steps.
+  braces:
+    line('M-4.4 -6.4C-6.6 -6.4 -5.6 -1.6 -7.4 0C-5.6 1.6 -6.6 6.4 -4.4 6.4M4.4 -6.4C6.6 -6.4 5.6 -1.6 7.4 0C5.6 1.6 6.6 6.4 4.4 6.4', PAINT.shade, 1.9) +
+    line('M-2.9 -3.6H1.2', PAINT.blue, 1.9) + line('M-1.2 0H2.9', PAINT.green, 1.9) + line('M-2.9 3.6H.2', PAINT.red, 1.9),
   globe: dot(0, 0, 6.6, PAINT.blue) + line('M-6 -2H6M-6 2H6M0 -6.2C-3.6 -3 -3.6 3 0 6.2C3.6 3 3.6 -3 0 -6.2', PAINT.paper, 1.1),
   book: shape('M0 -4.2C-2 -5.8 -5 -5.8 -7.4 -5V4.6C-5 3.8 -2 3.8 0 5.4C2 3.8 5 3.8 7.4 4.6V-5C5 -5.8 2 -5.8 0 -4.2Z', PAINT.paper) + line('M0 -4V5M-5.2 -2.6L-2.2 -2.2M-5.2 .2L-2.2 .6M5.2 -2.6L2.2 -2.2M5.2 .2L2.2 .6', PAINT.shade, 1),
 } satisfies Record<string, string>
@@ -144,6 +148,7 @@ const PARTS: Record<string, readonly [string, Tool]> = {
   'data-analysis': [HUE.sky, 'drum'],
   release: [HUE.moss, 'crate'],
   integration: [HUE.plum, 'plug'],
+  code: [HUE.sand, 'braces'],
 }
 export const NAMED_PARTS = Object.keys(PARTS)
 const hashOf = (name: string) => [...name].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 0)

@@ -4,7 +4,7 @@
 
 <h3>セッションのすべてをひと目で。Claude は、より少ない手数でより多くを。</h3>
 
-![Version](https://img.shields.io/badge/version-2.1.4-d97757?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.1.5-d97757?style=for-the-badge)
 ![Skills](https://img.shields.io/badge/skills-Version_39-b23a63?style=for-the-badge)
 ![Themes](https://img.shields.io/badge/themes-40-6d4ab5?style=for-the-badge)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-262624?style=for-the-badge)
@@ -112,11 +112,12 @@ Compose のボリュームの削除（`docker compose down -v` または `--volu
 
 ### 仲間たち
 
-9 のコンパニオンが、Web、モバイル、デスクトップ、ターミナル、サーバー、ゲーム、スクリプトなど、あらゆる種類のプログラムを手伝います。必要なものは Claude が呼ぶので、名前を覚える必要はありません。
+10 のコンパニオンが、Web、モバイル、デスクトップ、ターミナル、サーバー、ゲーム、スクリプトなど、あらゆる種類のプログラムを手伝います。必要なものは Claude が呼ぶので、名前を覚える必要はありません。
 
 | コンパニオン | | 得意なこと |
 | :-- | :-: | :-- |
 | **Design** | <img src="docs/crew/design.svg" width="62" alt=""> | レイアウト、配色、書体（タイ語と日本語も）、動き、アクセシビリティ、デザインの変更 |
+| **Code** | <img src="docs/crew/code.svg" width="62" alt=""> | 順序が整い、コメントに頼らず読めるコード、既存コードの整理と分割 |
 | **UX/UI** | <img src="docs/crew/ux-ui.svg" width="62" alt=""> | 操作の流れ、画面、フォーム、入力、エラー、UI テスト |
 | **Cyber Security** | <img src="docs/crew/cyber-security.svg" width="62" alt=""> | セキュリティレビュー、ログイン、権限、シークレット、堅牢化、漏えいと侵入への対応 |
 | **Bug Hunter** | <img src="docs/crew/bug-hunter.svg" width="62" alt=""> | エラー、クラッシュ、誤った結果、フリーズ、失敗するテスト、未知のバグ探し |
@@ -164,7 +165,7 @@ scripts/install-ssh.sh
 
 その後、Desktop で **新しいセッション** を開きます。
 
-- バンドのフッターには `v2.1.4` とともに、このコピーのスキルを使うときは `SSH`、アカウントのスキルを使うときは `Account` が表示されます。
+- バンドのフッターには `v2.1.5` とともに、このコピーのスキルを使うときは `SSH`、アカウントのスキルを使うときは `Account` が表示されます。
 - スキルはこのクローンのもの（`hanahira-claude-ui-ssh:` の名前）になります。アカウントのコピーは、このホストでだけ無効になります。
 - スキルをアカウントのものに戻すには `HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh` を実行します。選択は記憶され、`HANAHIRA_SSH_SKILLS=1` で取り消せます。
 
@@ -192,6 +193,10 @@ curl -fsSL https://raw.githubusercontent.com/KBYSHanahira/ClaudeHanahiraUI/main/
 | SSH 接続先 | クローンで `git pull` のあと `scripts/install-ssh.sh` |
 
 </details>
+
+### 2.1.5 の新しい点
+
+- 新しいコンパニオン「Code」：上から下へ一度読めば分かる順序と名前でコードを書き、コメントは最小限にします。既存コードの整理や分割も手伝います
 
 ### 2.1.4 の新しい点
 

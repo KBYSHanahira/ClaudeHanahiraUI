@@ -4,7 +4,7 @@
 
 <h3>See your whole session at a glance, and have Claude do more with less.</h3>
 
-![Version](https://img.shields.io/badge/version-2.1.4-d97757?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.1.5-d97757?style=for-the-badge)
 ![Skills](https://img.shields.io/badge/skills-Version_39-b23a63?style=for-the-badge)
 ![Themes](https://img.shields.io/badge/themes-40-6d4ab5?style=for-the-badge)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-262624?style=for-the-badge)
@@ -106,11 +106,12 @@ Fine-tune it under **Settings → Effects**:
 
 ### The crew
 
-Nine companions work for any type of program: web, mobile, desktop, terminal, server, games, scripts. Claude calls the one a task needs, so you never have to name it.
+Ten companions work for any type of program: web, mobile, desktop, terminal, server, games, scripts. Claude calls the one a task needs, so you never have to name it.
 
 | Companion | | Good at |
 | :-- | :-: | :-- |
 | **Design** | <img src="docs/crew/design.svg" width="62" alt=""> | Layout, colour, type (Thai and Japanese too), motion, accessibility, restyling |
+| **Code** | <img src="docs/crew/code.svg" width="62" alt=""> | Code in a clear order that reads well with few comments, tidying and splitting old code |
 | **UX/UI** | <img src="docs/crew/ux-ui.svg" width="62" alt=""> | Flows, screens, forms, input, errors, UI tests |
 | **Cyber Security** | <img src="docs/crew/cyber-security.svg" width="62" alt=""> | Security review, logins, permissions, secrets, hardening, leaks and break-ins |
 | **Bug Hunter** | <img src="docs/crew/bug-hunter.svg" width="62" alt=""> | Errors, crashes, wrong results, freezes, failing tests, hunting for unknown bugs |
@@ -158,7 +159,7 @@ scripts/install-ssh.sh
 
 Then open a **new session** in Desktop.
 
-- The band's foot shows `v2.1.4` with `SSH` when the skills come from this copy, and `Account` when they come from your account.
+- The band's foot shows `v2.1.5` with `SSH` when the skills come from this copy, and `Account` when they come from your account.
 - Skills come from this clone, under the name `hanahira-claude-ui-ssh:`. The account's copy is switched off on this host only.
 - To take the skills from your account instead, run `HANAHIRA_SSH_SKILLS=0 scripts/install-ssh.sh`. The choice is remembered; `HANAHIRA_SSH_SKILLS=1` takes it back.
 
@@ -186,6 +187,10 @@ Then open a **new session**. If nothing changes, quit and reopen Claude Code onc
 | SSH host | `git pull` in the clone, then `scripts/install-ssh.sh` |
 
 </details>
+
+### New in 2.1.5
+
+- A new companion, Code: it writes code in an order and with names that make sense in one reading from top to bottom, with few comments, and helps tidy and split old code
 
 ### New in 2.1.4
 
